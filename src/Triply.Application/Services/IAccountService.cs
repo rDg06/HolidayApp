@@ -17,6 +17,12 @@ public interface IAccountService
     /// <summary>Muda o nome que os outros veem.</summary>
     Task<AccountResult> RenameAsync(Guid userId, string? name, CancellationToken ct = default);
 
+    /// <summary>Muda a biografia e o país.</summary>
+    Task<AccountResult> UpdateProfileAsync(Guid userId, UpdateProfileRequest request, CancellationToken ct = default);
+
+    /// <summary>O perfil público de alguém. Null se não existir.</summary>
+    Task<ProfileDto?> GetProfileAsync(string? username, Guid viewerId, CancellationToken ct = default);
+
     /// <summary>Muda o nome de utilizador (como os outros te encontram para te adicionar a uma viagem).</summary>
     Task<AccountResult> ChangeUsernameAsync(Guid userId, string? username, CancellationToken ct = default);
 

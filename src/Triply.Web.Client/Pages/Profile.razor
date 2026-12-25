@@ -1,0 +1,97 @@
+@* O perfil de alguém: quem é e as viagens que tornou públicas *@
+@page "/profile/{Username}"
+@inject ICalendarApi Api
+
+<PageTitle>@(_profile is null ? "Perfil" : $"{_profile.Name} (@{_profile.Username})") · Triply</PageTitle>
+
+<div class="profile-page">
+    @if (_profile is not null)
+    {
+        <header class="card profile-card">
+            <span class="avatar" aria-hidden="true">@Display.Initial(_profile.Name)</span>
+            <div class="profile-who">
+                <h1>@_profile.Name</h1>
+                <p class="muted">@@@_profile.Username</p>
+            </div>
+            @if (_profile.IsMe)
+            {
+                <a class="btn small" href="settings">Editar perfil</a>
+            }
+            @if (_profile.Bio is not null)
+            {
+                <p class="profile-bio">@_profile.Bio</p>
+            }
+            <ul class="plain-list profile-facts">
+                @if (Countries.NameOf(_profile.CountryCode) is { } country)
+                {
+                    <li>@country</li>
+                }
+                <li>@(_profile.PublicTrips == 1 ? "1 viagem pública" : $"{_profile.PublicTrips} viagens públicas")</li>
+                <li>No Triply desde @Display.Months[_profile.MemberSince.Month - 1].ToLowerInvariant() de @_profile.MemberSince.Year</li>
+            </ul>
+        </header>
+
+        <TripFeed @key="_profile.Username" Username="@_profile.Username">
+            <Empty>
+                <EmptyState Title="Sem viagens públicas">
+                    <ChildContent>
+                        @(_profile.IsMe ? "As viagens que tornares públicas aparecem aqui." : $"{_profile.Name} ainda não tornou nenhuma viagem pública.")
+                    </ChildContent>
+                </EmptyState>
+            </Empty>
+        </TripFeed>
+    }
+    else if (_error is not null)
+    {
+        <div class="alert" role="alert">
+            <span>@_error</span>
+            <button type="button" class="btn ghost small" @onclick="LoadAsync">Tentar outra vez</button>
+        </div>
+    }
+    else if (_loading)
+    {
+        <p class="muted">A carregar…</p>
+    }
+    else
+    {
+        <h1 class="visually-hidden">Perfil</h1>
+        <EmptyState Title="Não encontrámos este perfil">
+            <ChildContent>O nome de utilizador pode ter mudado, ou a conta já não existe.</ChildContent>
+            <Actions><a class="btn primary" href="feed">Voltar ao feed</a></Actions>
+        </EmptyState>
+    }
+</div>
+
+@code {
+    [Parameter] public string Username { get; set; } = "";
+
+    private ProfileDto? _profile;
+    private string? _loaded;
+    private string? _error;
+    private bool _loading = true;
+
+    /// <summary>De um perfil pode saltar-se para outro sem sair da página.</summary>
+    protected override Task OnParametersSetAsync() => _loaded == Username ? Task.CompletedTask : LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var username = _loaded = Username;
+        (_profile, _error, _loading) = (null, null, true);
+        try
+        {
+            var profile = await Api.GetProfileAsync(username);
+            if (username == Username)
+                _profile = profile;
+        }
+        catch (Exception ex)
+        {
+            if (username == Username)
+                _error = $"Não foi possível carregar o perfil. {ex.Message}";
+        }
+        finally
+        {
+            if (username == Username)
+                _loading = false;
+        }
+    }
+}

@@ -18,14 +18,13 @@ da secção 16.
 
 **Fase 2 (utilizadores): em curso.**
 
-Feito: confirmação de email e recuperação de password. Os emails passam pela `EmailQueue` e saem
+Feito: confirmação de email, recuperação de password, mudança de email e perfis
+(`/profile/{username}`, com biografia e país). Os emails passam pela `EmailQueue` e saem
 por SMTP (`Triply.Infrastructure/Email`). Publicar e comentar exigem o email confirmado
 (`TripAccess.CanPublishAsync`), e por email só se encontram contas confirmadas.
 
 Falta:
 
-- Mudar de email.
-- Perfil público em `/profile/{username}`.
 - Avatar, que precisa do `IFileStorageService`.
 - Privacidade.
 

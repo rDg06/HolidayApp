@@ -17,6 +17,18 @@ internal static class EmailTemplates
         button: "Escolher password nova", link,
         note: "O link é válido durante 1 hora e só funciona uma vez. Se não fizeste este pedido, ignora este email: a tua password não muda.");
 
+    public static EmailMessage ConfirmEmailChange(string to, string name, string link) => Build(to, name,
+        subject: "Confirma o teu email novo",
+        text: "Pediste para usar este email na tua conta do Triply. Confirma-o para fazermos a mudança.",
+        button: "Usar este email", link,
+        note: "O link é válido durante 24 horas. Se não fizeste este pedido, ignora este email.");
+
+    public static EmailMessage EmailChangeRequested(string to, string name, string link) => Build(to, name,
+        subject: "Pedido para mudar o email da tua conta",
+        text: "Alguém com a tua password pediu para mudar o email da tua conta no Triply. O email só muda quando o endereço novo for confirmado.",
+        button: "Não fui eu", link,
+        note: "Se foste tu, não tens de fazer nada. Se não foste, escolhe já uma password nova: isso cancela o pedido.");
+
     public static EmailMessage PasswordChanged(string to, string name, string link) => Build(to, name,
         subject: "A tua password foi alterada",
         text: "A password da tua conta no Triply foi alterada agora mesmo. As sessões que estavam abertas noutros dispositivos terminam dentro de um minuto.",

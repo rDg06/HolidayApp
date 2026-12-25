@@ -3,6 +3,11 @@
 
 .post-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
+/* Quem publicou: leva ao perfil */
+.post-author { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
+.post-author:hover strong, .comment-author:hover { text-decoration: underline; }
+.comment-author { color: inherit; text-decoration: none; }
+
 .avatar {
     flex: none;
     display: grid;

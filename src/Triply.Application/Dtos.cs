@@ -218,7 +218,8 @@ public sealed record VacationSummaryDto(
 }
 
 /// <summary>A conta com sessão iniciada.</summary>
-public sealed record AccountDto(string Name, string Email, string? Username = null, bool EmailConfirmed = true);
+public sealed record AccountDto(string Name, string Email, string? Username = null, bool EmailConfirmed = true,
+    string? Bio = null, string? CountryCode = null);
 
 /// <summary>
 /// Quem tem a sessão iniciada. O Triply.Web pergunta isto à API em cada página, para saber quem
@@ -231,6 +232,22 @@ public sealed record RegisterRequest(string Name, string Email, string Password,
 
 /// <summary>Iniciar sessão com email ou nome de utilizador.</summary>
 public sealed record LoginRequest(string Login, string Password, bool RememberMe = true);
+
+/// <summary>Mudar a biografia e o país do perfil (vazio: apaga).</summary>
+public sealed record UpdateProfileRequest(string? Bio, string? CountryCode);
+
+/// <summary>O perfil de alguém, como os outros o veem. Nunca inclui o email.</summary>
+public sealed record ProfileDto(
+    string Username,
+    string Name,
+    string? Bio,
+    string? CountryCode,
+    DateOnly MemberSince,
+    int PublicTrips,
+    bool IsMe);
+
+/// <summary>Mudar de email: pede a password atual. Só muda depois de confirmado o email novo.</summary>
+public sealed record ChangeEmailRequest(string NewEmail, string Password);
 
 /// <summary>Pedir um email para escolher uma password nova.</summary>
 public sealed record ForgotPasswordRequest(string Email);

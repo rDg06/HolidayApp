@@ -48,6 +48,7 @@ api.MapSettingsEndpoints();
 api.MapVisitedPlaceEndpoints();
 api.MapSharingEndpoints();
 api.MapFeedEndpoints();
+api.MapProfileEndpoints();
 
 app.Run();
 

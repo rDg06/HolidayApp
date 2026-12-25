@@ -43,7 +43,7 @@
         {
             <p class="share-owner no-print">
                 <span class="tag">@(_sharing.IsPublic && _sharing.MyRole == TripRole.PublicViewer ? "Viagem pública" : "Partilhada contigo")</span>
-                <span>de <strong>@_sharing.Owner.Name</strong> <span class="muted">@@@_sharing.Owner.Username</span></span>
+                <span>de <a href="profile/@_sharing.Owner.Username"><strong>@_sharing.Owner.Name</strong></a> <span class="muted">@@@_sharing.Owner.Username</span></span>
                 @if (!_sharing.CanEdit)
                 {
                     <span class="muted small">· só ver</span>

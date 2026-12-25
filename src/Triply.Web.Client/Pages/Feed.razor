@@ -15,55 +15,21 @@
         <ConfirmEmailNotice Email="@_me.Email" />
     }
 
-    @if (_trips.Count == 0 && _loading)
-    {
-        <p class="muted">A carregar…</p>
-    }
-    else if (_trips.Count == 0 && _error is null)
-    {
-        <div class="card empty-state">
-            <h2>Ainda não há viagens públicas</h2>
-            <p class="muted small">Abre uma das tuas viagens, escolhe quem a vê e põe-na <strong>Pública</strong> para aparecer aqui.</p>
-            <a class="btn primary" href="trips">As minhas viagens</a>
-        </div>
-    }
-    else
-    {
-        <ul class="plain-list feed-list" aria-label="Viagens públicas">
-            @foreach (var trip in _trips)
-            {
-                <li @key="trip.Id"><FeedPost Trip="trip" /></li>
-            }
-        </ul>
-    }
-
-    @if (_error is not null)
-    {
-        <div class="alert" role="alert">
-            <span>@_error</span>
-            <button type="button" class="btn ghost small" @onclick="LoadMoreAsync">Tentar outra vez</button>
-        </div>
-    }
-    else if (_hasMore)
-    {
-        <button type="button" class="btn feed-more" disabled="@_loading" @onclick="LoadMoreAsync">
-            @(_loading ? "A carregar…" : "Ver viagens mais antigas")
-        </button>
-    }
+    <TripFeed>
+        <Empty>
+            <EmptyState Title="Ainda não há viagens públicas">
+                <ChildContent>Abre uma das tuas viagens, escolhe quem a vê e põe-na <strong>Pública</strong> para aparecer aqui.</ChildContent>
+                <Actions><a class="btn primary" href="trips">As minhas viagens</a></Actions>
+            </EmptyState>
+        </Empty>
+    </TripFeed>
 </div>
 
 @code {
-    private readonly List<FeedTripDto> _trips = [];
-    private bool _hasMore;
-    private bool _loading;
-    private string? _error;
-
     private AccountDto? _me;
 
-    protected override Task OnInitializedAsync() => Task.WhenAll(LoadMoreAsync(), LoadMeAsync());
-
     /// <summary>Só para o aviso de confirmar o email: se falhar, o feed funciona na mesma.</summary>
-    private async Task LoadMeAsync()
+    protected override async Task OnInitializedAsync()
     {
         try
         {
@@ -72,30 +38,6 @@
         catch (Exception)
         {
             // sem aviso
-        }
-    }
-
-    /// <summary>A página seguinte (a primeira, quando a lista está vazia).</summary>
-    private async Task LoadMoreAsync()
-    {
-        _loading = true;
-        _error = null;
-        try
-        {
-            var page = await Api.GetFeedAsync(_trips.Count);
-
-            // Uma viagem tornada pública entretanto empurra as outras: nunca mostrar a mesma duas vezes
-            var shown = _trips.Select(t => t.Id).ToHashSet();
-            _trips.AddRange(page.Trips.Where(t => shown.Add(t.Id)));
-            _hasMore = page.HasMore;
-        }
-        catch (Exception ex)
-        {
-            _error = $"Não foi possível carregar o feed. {ex.Message}";
-        }
-        finally
-        {
-            _loading = false;
         }
     }
 }

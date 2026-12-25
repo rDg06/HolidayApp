@@ -1,0 +1,3 @@
+.trip-feed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.feed-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.feed-more { justify-self: center; }

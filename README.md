@@ -195,6 +195,8 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 - **Contas** com ASP.NET Core Identity:
   - registo;
   - login com email ou nome de utilizador;
+  - perfil com biografia e país;
+  - mudar de email, com confirmação no endereço novo;
   - confirmação de email, necessária para publicar viagens e comentar;
   - recuperação de password por email;
   - bloqueio após 5 tentativas erradas e limite de tentativas por IP;
@@ -202,6 +204,8 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
   - descarregar os dados e apagar a conta (RGPD).
 - **Feed** (`/feed`): as viagens públicas da comunidade, das mais recentes para as mais antigas,
   com o mapa dos locais, gostos e comentários.
+- **Perfis** (`/profile/{username}`): quem é a pessoa e as viagens que tornou públicas. Como o feed,
+  só os vê quem tem conta.
 - **Viagens** (`/trips`), cada uma com:
   - o resumo (`/trips/{id}`);
   - o planeador (`/trips/{id}/edit`), com locais no mapa, reservas, tarefas, orçamento e plano
@@ -233,7 +237,9 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | `/map` | Onde já estive |
 | `/calendar` | Calendário e feriados |
 | `/settings` | Perfil e definições |
-| `/account/password` | Mudar password |
+| `/profile/{username}` | Perfil de alguém |
+| `/account/password`, `/account/email` | Mudar password, mudar email |
+| `/confirm-email-change` | Confirmar o email novo (pública) |
 
 ### API
 
@@ -250,6 +256,10 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | PUT | `/api/me/username` | Mudar o nome de utilizador |
 | POST | `/api/me/password` | Mudar a password |
 | POST | `/api/me/confirmation-email` | Voltar a enviar o link de confirmação |
+| PUT | `/api/me/profile` | Mudar a biografia e o país |
+| POST | `/api/me/email` | Pedir para mudar de email (envia um link ao endereço novo) |
+| POST | `/api/auth/confirm-email-change` | Passar a usar o email novo |
+| GET | `/api/profiles/{username}` | O perfil de alguém |
 | GET | `/api/me/export` | Descarregar os meus dados (JSON) |
 | GET | `/api/events?year=2026` | Entradas do ano |
 | GET / POST / PUT / DELETE | `/api/events/{id}` | Uma entrada |
@@ -261,7 +271,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | GET / PUT | `/api/events/{id}/sharing` | Quem vê a viagem / pública ou privada (dono) |
 | POST | `/api/events/{id}/sharing/members` | Adicionar alguém por email ou nome de utilizador (dono) |
 | PUT / DELETE | `/api/events/{id}/sharing/members/{username}` | Pode editar ou só ver (dono) / tirar alguém ou sair |
-| GET | `/api/feed?skip=0` | O feed, 10 viagens de cada vez |
+| GET | `/api/feed?skip=0&user=ana` | O feed, 10 viagens de cada vez (`user`: só as de uma pessoa) |
 | PUT / DELETE | `/api/events/{id}/like` | Gostar / deixar de gostar |
 | GET / POST | `/api/events/{id}/comments` | Comentários / escrever um |
 | DELETE | `/api/events/{id}/comments/{commentId}` | Apagar um comentário (o autor ou o dono da viagem) |
@@ -274,7 +284,7 @@ As fases estão descritas na secção 16 da especificação.
 | Fase | Estado |
 | --- | --- |
 | 1. Fundação | **Concluída**: solução Triply, PostgreSQL, Identity, Blazor Web App (Interactive Auto), BFF, layout, Docker e CI. |
-| 2. Utilizadores | Em curso. Feito: confirmação de email e recuperação de password. Falta: mudar de email, perfil público (`/profile/{username}`), avatar e privacidade. |
+| 2. Utilizadores | Em curso. Feito: confirmação de email, recuperação de password, mudança de email e perfis. Falta: avatar e privacidade. |
 | 3. Rede social | Publicações com fotografias (`Post`, `PostMedia`, `IFileStorageService`), seguidores e guardados. |
 | 4. Viagens | Entidade `Trip` própria (a substituir as entradas de férias), destinos, itinerário por dias e participantes. |
 | 5. Gestão financeira | `Expense` e `Budget` em tabelas próprias, várias moedas e partilha de custos. |

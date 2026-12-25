@@ -74,5 +74,7 @@ public sealed class ApiSessionAuthenticationHandler(
         path.StartsWithSegments("/api")
         || path.StartsWithSegments("/_framework")
         || path.StartsWithSegments("/_content")
-        || (Path.HasExtension(path.Value) && !path.StartsWithSegments("/_blazor"));
+        || (Path.HasExtension(path.Value)
+            && !path.StartsWithSegments("/_blazor")
+            && !path.StartsWithSegments("/profile")); // "/profile/ana.silva" não é um ficheiro: o nome pode ter pontos
 }

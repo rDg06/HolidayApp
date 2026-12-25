@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
+using Triply.Api.Identity;
 using Triply.Infrastructure.Identity;
 
 namespace Triply.Api.Endpoints;
@@ -38,6 +39,12 @@ public static class AccountEndpoints
                 ? ToResult(await accounts.RenameAsync(id, request.Name, ct), "Name")
                 : Results.NotFound());
 
+        // PUT /api/me/profile — biografia e país
+        group.MapPut("/profile", async (UpdateProfileRequest request, ClaimsPrincipal user, IAccountService accounts, CancellationToken ct) =>
+            UserId(user) is { } id
+                ? ToResult(await accounts.UpdateProfileAsync(id, request, ct), "Profile")
+                : Results.NotFound());
+
         // PUT /api/me/username — muda o nome de utilizador
         group.MapPut("/username", async (ChangeUsernameRequest request, ClaimsPrincipal user, IAccountService accounts, CancellationToken ct) =>
             UserId(user) is { } id
@@ -59,7 +66,18 @@ public static class AccountEndpoints
             if (await users.FindByIdAsync(id.ToString()) is { } user)
                 await signIn.RefreshSignInAsync(user);
             return Results.NoContent();
-        });
+        })
+        .RequireRateLimiting(AuthenticationSetup.RateLimitPolicy); // pede a password: limitar tentativas
+
+        // POST /api/me/email — envia um link para o email novo; o email só muda ao abri-lo
+        group.MapPost("/email", async (ChangeEmailRequest request, ClaimsPrincipal user, IAccountEmailService emails, CancellationToken ct) =>
+        {
+            if (UserId(user) is not { } id)
+                return Results.NotFound();
+            var errors = await emails.SendEmailChangeAsync(id, request.NewEmail, request.Password, ct);
+            return errors.Count == 0 ? Results.NoContent() : Results.BadRequest(new AuthErrorDto(errors));
+        })
+        .RequireRateLimiting(AuthenticationSetup.RateLimitPolicy);
 
         // POST /api/me/confirmation-email — volta a enviar o link de confirmação
         group.MapPost("/confirmation-email", async (ClaimsPrincipal user, IAccountEmailService emails, CancellationToken ct) =>
@@ -87,6 +105,6 @@ public static class AccountEndpoints
             ? Results.Ok(result.Account)
             : Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [.. result.Errors] });
 
-    private static Guid? UserId(ClaimsPrincipal user) =>
+    internal static Guid? UserId(ClaimsPrincipal user) =>
         Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 }

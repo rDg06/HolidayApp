@@ -10,7 +10,10 @@
         <ConfirmEmailNotice Email="@_account.Email" />
     }
     <section class="card account" aria-labelledby="account-title">
-        <h2 id="account-title">Perfil</h2>
+        <div class="section-head">
+            <h2 id="account-title">Perfil</h2>
+            <a class="btn small" href="profile/@_account.Username">Ver o meu perfil</a>
+        </div>
         <form class="account-name" @onsubmit="RenameAsync">
             <label class="field">
                 <span>Nome</span>
@@ -45,10 +48,13 @@
             <p class="form-errors" role="alert">@_usernameError</p>
         }
 
+        <ProfileEditor @bind-Account="_account" />
+
         <p class="account-email"><span class="muted small">Email</span> @_account.Email</p>
 
         <div class="account-actions">
             @* Página estática no servidor: assim o cookie renovado chega ao browser (ver Triply.Web/Components/Pages/ChangePassword.razor) *@
+            <a class="btn small" href="account/email">Mudar email</a>
             <a class="btn small" href="account/password">Mudar password</a>
         </div>
 

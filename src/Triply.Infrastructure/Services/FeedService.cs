@@ -17,11 +17,18 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access) : IFeed
     /// <summary>Places sent for each trip's map (enough to see the trip; keeps the feed light).</summary>
     private const int MapPlaces = 60;
 
-    public async Task<FeedPageDto> GetFeedAsync(int skip, CancellationToken ct = default)
+    public async Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default)
     {
         var me = access.Me;
-        var trips = await db.Events.IgnoreQueryFilters().AsNoTracking()
-            .Where(e => e.IsPublic && e.Type == EventType.Vacation)
+        var publicTrips = db.Events.IgnoreQueryFilters().AsNoTracking()
+            .Where(e => e.IsPublic && e.Type == EventType.Vacation);
+        if (username is not null)
+        {
+            var name = AccountValidator.NormaliseUsername(username).ToUpperInvariant();
+            publicTrips = publicTrips.Where(e => db.Users.Any(u => u.Id == e.UserId && u.NormalizedUserName == name));
+        }
+
+        var trips = await publicTrips
             .OrderByDescending(e => e.PublishedAtUtc ?? e.CreatedAtUtc)
             .ThenByDescending(e => e.Id)
             .Skip(Math.Max(skip, 0))

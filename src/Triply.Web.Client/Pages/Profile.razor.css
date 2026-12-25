@@ -1,0 +1,25 @@
+.profile-page { max-width: 620px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+
+.profile-card { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+
+.avatar {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--c-vacation) 18%, var(--surface));
+    color: var(--c-vacation);
+    font-size: 1.8rem;
+    font-weight: 700;
+}
+
+.profile-who { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.profile-who h1 { font-size: 1.5rem; letter-spacing: -0.02em; }
+.profile-who p { margin: 2px 0 0; }
+
+/* As mudanças de linha da biografia ficam como a pessoa as escreveu */
+.profile-bio { flex: 1 1 100%; margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+
+.profile-facts { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 0.9rem; }

@@ -76,6 +76,21 @@ public sealed class AccountSectionTests : BunitContext
     }
 
     [Fact]
+    public void Bio_and_country_can_be_changed_and_cleared()
+    {
+        _api.Me = new AccountDto("Ana", "ana@example.com", "ana", Bio: "Antiga", CountryCode: "PT");
+        var cut = Render<AccountSection>();
+        Assert.True(cut.Find(".profile-editor button").HasAttribute("disabled"));
+
+        cut.Find("textarea[aria-label='Sobre mim']").Input(" Ilhas e comboios ");
+        cut.Find("select[aria-label='País']").Change("");
+        cut.Find(".profile-editor").Submit();
+
+        Assert.Equal(("Ilhas e comboios", null), (_api.Me.Bio, _api.Me.CountryCode));
+        Assert.Contains("Guardado", cut.Find(".profile-editor").TextContent);
+    }
+
+    [Fact]
     public void An_unconfirmed_email_shows_a_notice_that_sends_another_link()
     {
         _api.Me = new AccountDto("Ana", "ana@example.com", "ana", EmailConfirmed: false);

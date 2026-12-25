@@ -1,4 +1,6 @@
 using System.Text;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Caching.Memory;
@@ -14,6 +16,7 @@ internal sealed class AccountEmailService(
     UserManager<AppUser> users,
     EmailQueue queue,
     IMemoryCache cache,
+    IDataProtectionProvider dataProtection,
     IOptions<EmailOptions> options) : IAccountEmailService
 {
     private const string InvalidLink = "O link expirou ou já foi usado. Pede um novo.";
@@ -46,6 +49,57 @@ internal sealed class AccountEmailService(
         queue.Enqueue(EmailTemplates.ResetPassword(user.Email!, user.DisplayName, Link("reset-password", user.Id, token)));
         return true;
     }
+
+    public async Task<IReadOnlyList<string>> SendEmailChangeAsync(Guid userId, string? newEmail, string? password, CancellationToken ct = default)
+    {
+        if (!options.Value.Enabled)
+            return ["Este servidor ainda não envia emails. Pede ajuda a quem gere o Triply."];
+        if (!AccountValidator.IsValidEmail(newEmail))
+            return ["Escreve um email válido."];
+        if (await users.FindByIdAsync(userId.ToString()) is not { } user)
+            return ["A conta já não existe."];
+        if (!await users.CheckPasswordAsync(user, password ?? ""))
+            return ["A password está errada."];
+
+        var email = AccountValidator.NormaliseEmail(newEmail);
+        if (email == user.Email)
+            return ["Esse já é o email da tua conta."];
+        if (await users.FindByEmailAsync(email) is not null)
+            return ["Já existe uma conta com este email."];
+        if (!TryReserve("change-email", user.Id))
+            return ["Acabámos de te enviar um email. Espera um minuto antes de pedires outro."];
+
+        // O email novo vai cifrado no link, junto com o código, para não ficar em históricos e registos
+        var token = EmailChangeProtector.Protect($"{email}\n{await users.GenerateChangeEmailTokenAsync(user, email)}");
+        queue.Enqueue(EmailTemplates.ConfirmEmailChange(email, user.DisplayName, Link("confirm-email-change", user.Id, token)));
+
+        // Um email por confirmar pode ser de outra pessoa (enganos ao escrever): não a avisar
+        if (user.EmailConfirmed)
+            queue.Enqueue(EmailTemplates.EmailChangeRequested(user.Email!, user.DisplayName, $"{options.Value.PublicUrl.TrimEnd('/')}/forgot-password"));
+        return [];
+    }
+
+    public async Task<IReadOnlyList<string>> ConfirmEmailChangeAsync(Guid userId, string? token, CancellationToken ct = default)
+    {
+        if (Decode(token) is not { } code || await users.FindByIdAsync(userId.ToString()) is not { } user)
+            return [InvalidLink];
+
+        string[] parts;
+        try
+        {
+            parts = EmailChangeProtector.Unprotect(code).Split('\n', 2);
+        }
+        catch (CryptographicException)
+        {
+            return [InvalidLink]; // link cortado ou alterado
+        }
+
+        var result = await users.ChangeEmailAsync(user, parts[0], parts[1]);
+        return result.Succeeded ? []
+            : result.Errors.Select(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken) ? InvalidLink : e.Description).ToList();
+    }
+
+    private IDataProtector EmailChangeProtector => dataProtection.CreateProtector("Triply.EmailChange");
 
     public async Task<IReadOnlyList<string>> ConfirmAsync(Guid userId, string? token, CancellationToken ct = default)
     {
