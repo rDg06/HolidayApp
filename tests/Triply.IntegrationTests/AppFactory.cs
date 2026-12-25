@@ -26,10 +26,14 @@ public sealed class AppFactory : WebApplicationFactory<Program>
 
     private readonly string _environment;
     private readonly Dictionary<string, string?> _settings;
+    private string? _connection;
     private readonly string _database = $"triply_test_{Guid.NewGuid():N}";
 
     /// <summary>Os emails que a API enviou.</summary>
     public FakeMailbox Mailbox { get; } = new();
+
+    /// <summary>A pasta dos ficheiros enviados: uma por <see cref="AppFactory"/>, apagada no fim.</summary>
+    public string StoragePath { get; } = Path.Combine(Path.GetTempPath(), $"triply-test-{Guid.NewGuid():N}");
 
     public const string Password = "password-one-1";
 
@@ -41,6 +45,7 @@ public sealed class AppFactory : WebApplicationFactory<Program>
             // Nos testes, mudar a password termina as outras sessões logo no pedido seguinte
             ["Auth:SessionCheckInterval"] = "00:00:00",
             ["Database:MigrateOnStartup"] = "true",
+            ["Storage:LocalPath"] = StoragePath,
         };
         foreach (var (key, value) in settings ?? [])
             _settings[key] = value;
@@ -69,13 +74,29 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         var server = EnsureContainerAsync().GetAwaiter().GetResult();
-        var connection = new NpgsqlConnectionStringBuilder(server) { Database = _database }.ConnectionString;
+        _connection = new NpgsqlConnectionStringBuilder(server) { Database = _database }.ConnectionString;
 
         builder.UseEnvironment(_environment);
-        builder.UseSetting("ConnectionStrings:Triply", connection);
+        builder.UseSetting("ConnectionStrings:Triply", _connection);
         foreach (var (key, value) in _settings)
             builder.UseSetting(key, value);
         builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Mailbox));
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+
+        // Cada base de dados tem o seu conjunto de ligações, que ficava aberto até ao fim da
+        // execução e esgotava as do PostgreSQL
+        if (_connection is not null)
+        {
+            await using var connection = new NpgsqlConnection(_connection);
+            NpgsqlConnection.ClearPool(connection);
+        }
+
+        if (Directory.Exists(StoragePath))
+            Directory.Delete(StoragePath, recursive: true);
     }
 
     /// <summary>Acesso direto à base de dados, para verificar o que ficou guardado.</summary>

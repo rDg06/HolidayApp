@@ -20,6 +20,15 @@ public interface IAccountService
     /// <summary>Muda a biografia e o país.</summary>
     Task<AccountResult> UpdateProfileAsync(Guid userId, UpdateProfileRequest request, CancellationToken ct = default);
 
+    /// <summary>
+    /// Muda a fotografia de perfil. O ficheiro é validado, cortado em quadrado e convertido, e a
+    /// fotografia anterior é apagada.
+    /// </summary>
+    Task<AccountResult> SetAvatarAsync(Guid userId, byte[] file, CancellationToken ct = default);
+
+    /// <summary>Tira a fotografia de perfil.</summary>
+    Task<AccountResult> RemoveAvatarAsync(Guid userId, CancellationToken ct = default);
+
     /// <summary>O perfil público de alguém. Null se não existir.</summary>
     Task<ProfileDto?> GetProfileAsync(string? username, Guid viewerId, CancellationToken ct = default);
 

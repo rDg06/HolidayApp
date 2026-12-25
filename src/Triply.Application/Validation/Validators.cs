@@ -385,3 +385,11 @@ public static class SettingsValidator
         return errors;
     }
 }
+
+/// <summary>O que se aceita como fotografia de perfil. O conteúdo é verificado pela API.</summary>
+public static class AvatarRules
+{
+    public const int MaxBytes = 5 * 1024 * 1024;
+    public const string AcceptedTypes = "image/jpeg,image/png,image/webp";
+    public const string TooLarge = "A fotografia é demasiado grande: o máximo são 5 MB.";
+}

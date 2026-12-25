@@ -125,11 +125,11 @@ internal sealed class TripSharingService(TriplyDbContext db, TripAccess access, 
             .ToListAsync(ct);
         var people = await access.PeopleAsync(members.Select(m => m.UserId).Append(ev.UserId), ct);
 
-        // Someone who only sees it because it is public does not get the list of people
+        // Quem só a vê por ser pública não recebe a lista de pessoas
         var list = role == TripRole.PublicViewer
             ? []
             : members.Where(m => people.ContainsKey(m.UserId))
-                .Select(m => new TripMemberDto(people[m.UserId].Username, people[m.UserId].Name, m.CanEdit))
+                .Select(m => new TripMemberDto(people[m.UserId].Username, people[m.UserId].Name, m.CanEdit, people[m.UserId].AvatarUrl))
                 .ToList();
 
         return new TripSharingDto(role, ev.IsPublic, people.GetValueOrDefault(ev.UserId) ?? TripAccess.Unknown, list);

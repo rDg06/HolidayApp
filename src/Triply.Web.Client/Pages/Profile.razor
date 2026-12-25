@@ -8,7 +8,7 @@
     @if (_profile is not null)
     {
         <header class="card profile-card">
-            <span class="avatar" aria-hidden="true">@Display.Initial(_profile.Name)</span>
+            <UserAvatar Name="@_profile.Name" Url="@_profile.AvatarUrl" Size="96" />
             <div class="profile-who">
                 <h1>@_profile.Name</h1>
                 <p class="muted">@@@_profile.Username</p>

@@ -102,6 +102,20 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
     public Task<AccountDto> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct = default) =>
         SendAsync<UpdateProfileRequest, AccountDto>(HttpMethod.Put, "api/me/profile", request, ct);
 
+    public async Task<AccountDto> SetAvatarAsync(Stream image, CancellationToken ct = default)
+    {
+        using var content = new StreamContent(image);
+        content.Headers.ContentType = new("application/octet-stream"); // a API descobre o formato pelo conteúdo
+        using var response = await http.PutAsync("api/me/avatar", content, ct);
+        return await ReadAsync<AccountDto>(response, ct);
+    }
+
+    public async Task<AccountDto> RemoveAvatarAsync(CancellationToken ct = default)
+    {
+        using var response = await http.DeleteAsync("api/me/avatar", ct);
+        return await ReadAsync<AccountDto>(response, ct);
+    }
+
     public async Task<TripLikesDto> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default)
     {
         using var response = like
@@ -161,6 +175,13 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
         using var response = await http.SendAsync(request, ct);
         await EnsureSuccessAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<TResponse>(ct)
+               ?? throw new ApiException("O servidor devolveu uma resposta vazia.");
+    }
+
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct)
+    {
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<T>(ct)
                ?? throw new ApiException("O servidor devolveu uma resposta vazia.");
     }
 

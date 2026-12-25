@@ -1,0 +1,90 @@
+@* Escolher ou tirar a fotografia, na página "Perfil e definições" *@
+@inject ICalendarApi Api
+
+<div class="avatar-editor">
+    <UserAvatar Name="@Account.Name" Url="@Account.AvatarUrl" Size="72" />
+    <div class="avatar-options">
+        <div class="avatar-buttons">
+            <label class="btn small @(_busy ? "busy" : null)">
+                @(_busy ? "A guardar…" : Account.AvatarUrl is null ? "Escolher fotografia" : "Mudar fotografia")
+                <InputFile @key="_input" class="visually-hidden" accept="@AvatarRules.AcceptedTypes" disabled="@_busy"
+                           aria-label="Fotografia de perfil" OnChange="UploadAsync" />
+            </label>
+            @if (Account.AvatarUrl is not null)
+            {
+                <button type="button" class="btn ghost small" disabled="@_busy" @onclick="RemoveAsync">Tirar fotografia</button>
+            }
+        </div>
+        <p class="muted small">JPEG, PNG ou WebP. É vista por quem tem conta no Triply.</p>
+        @if (_error is not null)
+        {
+            <p class="form-errors" role="alert">@_error</p>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Lado máximo da imagem que sai do browser. A API corta-a depois em quadrado.</summary>
+    private const int UploadSide = 1024;
+
+    /// <summary>Até este tamanho não compensa reduzir: segue o original.</summary>
+    private const int SmallEnough = 1024 * 1024;
+
+    [Parameter, EditorRequired] public AccountDto Account { get; set; } = default!;
+    [Parameter] public EventCallback<AccountDto> AccountChanged { get; set; }
+
+    private bool _busy;
+    private string? _error;
+    private int _input;
+
+    private Task UploadAsync(InputFileChangeEventArgs e) => RunAsync(async () =>
+    {
+        var file = await ShrinkAsync(e.File);
+        if (file.Size > AvatarRules.MaxBytes)
+            throw new ApiException(AvatarRules.TooLarge);
+
+        await using var stream = file.OpenReadStream(AvatarRules.MaxBytes);
+        return await Api.SetAvatarAsync(stream);
+    });
+
+    private Task RemoveAsync() => RunAsync(() => Api.RemoveAvatarAsync());
+
+    /// <summary>
+    /// Reduz a imagem no browser: uma fotografia de telemóvel tem vários MB e o avatar é pequeno.
+    /// Se o browser não conseguir, segue o original e é a API que diz se serve. O limite de tempo é
+    /// preciso porque o Blazor fica à espera para sempre de uma imagem que o browser não abre.
+    /// </summary>
+    private static async Task<IBrowserFile> ShrinkAsync(IBrowserFile file)
+    {
+        if (file.Size <= SmallEnough)
+            return file;
+
+        try
+        {
+            return await file.RequestImageFileAsync("image/webp", UploadSide, UploadSide).AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        catch (Exception ex) when (ex is JSException or TimeoutException or InvalidOperationException or OperationCanceledException)
+        {
+            return file;
+        }
+    }
+
+    private async Task RunAsync(Func<Task<AccountDto>> action)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await AccountChanged.InvokeAsync(await action());
+        }
+        catch (Exception ex)
+        {
+            _error = ex is ApiException ? ex.Message : "Não foi possível guardar a fotografia. Tenta outra vez.";
+            _input++; // um campo novo: assim dá para voltar a escolher o mesmo ficheiro
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

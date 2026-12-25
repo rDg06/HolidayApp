@@ -106,6 +106,23 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
     public Task<ProfileDto?> GetProfileAsync(string username, CancellationToken ct = default) =>
         Task.FromResult(Profiles.GetValueOrDefault(username));
 
+    /// <summary>Se definido, enviar a fotografia falha com esta mensagem.</summary>
+    public string? AvatarError { get; set; }
+    public byte[]? UploadedAvatar { get; private set; }
+
+    public async Task<AccountDto> SetAvatarAsync(Stream image, CancellationToken ct = default)
+    {
+        if (AvatarError is not null)
+            throw new ApiException(AvatarError);
+        using var copy = new MemoryStream();
+        await image.CopyToAsync(copy, ct);
+        UploadedAvatar = copy.ToArray();
+        return Me = Me! with { AvatarUrl = "/api/files/avatars/new.webp" };
+    }
+
+    public Task<AccountDto> RemoveAvatarAsync(CancellationToken ct = default) =>
+        Task.FromResult(Me = Me! with { AvatarUrl = null });
+
     public Task<AccountDto> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct = default)
     {
         Me = Me! with

@@ -62,6 +62,10 @@ services:
       Email__Password: ${SMTP_PASSWORD:-}
       Email__FromAddress: ${EMAIL_FROM:-}
       Email__PublicUrl: ${PUBLIC_URL:-}
+      Storage__LocalPath: /data/uploads
+    volumes:
+      # Fotografias enviadas: inclui este volume nos backups, junto com a base de dados
+      - uploads:/data/uploads
     # Sem "ports": a API só é acessível dentro da rede do Docker, através da Web
 
   web:
@@ -84,4 +88,5 @@ services:
 
 volumes:
   postgres-data:
+  uploads:
   web-keys:

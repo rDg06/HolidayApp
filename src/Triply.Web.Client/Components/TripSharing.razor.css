@@ -32,18 +32,6 @@
 .people { display: grid; gap: 8px; }
 .people li { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
-.avatar {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--c-vacation) 18%, var(--surface));
-    color: var(--c-vacation);
-    font-weight: 700;
-}
-
 .person { display: grid; flex: 1; min-width: 0; }
 .person strong, .person span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .role { flex: none; }

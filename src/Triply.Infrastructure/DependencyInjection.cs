@@ -10,6 +10,7 @@ using Triply.Infrastructure.Email;
 using Triply.Infrastructure.Identity;
 using Triply.Infrastructure.Persistence;
 using Triply.Infrastructure.Services;
+using Triply.Infrastructure.Storage;
 
 namespace Triply.Infrastructure;
 
@@ -77,6 +78,15 @@ public static class DependencyInjection
         services.AddTransient<IEmailSender, SmtpEmailSender>();
         services.AddScoped<AccountEmailService>();
         services.AddScoped<IAccountEmailService>(sp => sp.GetRequiredService<AccountEmailService>());
+
+        // Ficheiros enviados: por agora, numa pasta do servidor. Um provider externo (R2, S3, Azure)
+        // só precisa de implementar IFileStorageService e ser registado aqui.
+        services.AddOptions<StorageOptions>()
+            .Bind(configuration.GetSection(StorageOptions.Section))
+            .Validate(o => !string.IsNullOrWhiteSpace(o.LocalPath), "Falta 'Storage:LocalPath': a pasta dos ficheiros enviados.")
+            .ValidateOnStart();
+        services.AddSingleton<LocalFileStorage>();
+        services.AddSingleton<IFileStorageService>(sp => sp.GetRequiredService<LocalFileStorage>());
 
         services.AddHealthChecks().AddDbContextCheck<TriplyDbContext>("postgresql");
 

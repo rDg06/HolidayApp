@@ -219,7 +219,7 @@ public sealed record VacationSummaryDto(
 
 /// <summary>A conta com sessão iniciada.</summary>
 public sealed record AccountDto(string Name, string Email, string? Username = null, bool EmailConfirmed = true,
-    string? Bio = null, string? CountryCode = null);
+    string? Bio = null, string? CountryCode = null, string? AvatarUrl = null);
 
 /// <summary>
 /// Quem tem a sessão iniciada. O Triply.Web pergunta isto à API em cada página, para saber quem
@@ -244,7 +244,8 @@ public sealed record ProfileDto(
     string? CountryCode,
     DateOnly MemberSince,
     int PublicTrips,
-    bool IsMe);
+    bool IsMe,
+    string? AvatarUrl = null);
 
 /// <summary>Mudar de email: pede a password atual. Só muda depois de confirmado o email novo.</summary>
 public sealed record ChangeEmailRequest(string NewEmail, string Password);
@@ -267,11 +268,11 @@ public sealed record AuthErrorDto(IReadOnlyList<string> Errors);
 /// <summary>Change the user name (how other people find you to add you to a trip).</summary>
 public sealed record ChangeUsernameRequest(string Username);
 
-/// <summary>Another person, as others see them: user name and display name (never the email).</summary>
-public sealed record PersonDto(string Username, string Name);
+/// <summary>Outra pessoa, como os outros a veem: nome de utilizador, nome e fotografia (nunca o email).</summary>
+public sealed record PersonDto(string Username, string Name, string? AvatarUrl = null);
 
-/// <summary>A person added to a trip.</summary>
-public sealed record TripMemberDto(string Username, string Name, bool CanEdit);
+/// <summary>Uma pessoa adicionada a uma viagem.</summary>
+public sealed record TripMemberDto(string Username, string Name, bool CanEdit, string? AvatarUrl = null);
 
 /// <summary>
 /// Who sees a trip: public or private, the owner and the people added to it, and what I can do.

@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Triply.Api.Endpoints;
 using Triply.Domain.Abstractions;
 
 namespace Triply.Api.Identity;
@@ -24,6 +25,7 @@ public static class AuthenticationSetup
 {
     public const string CookieName = "triply.session";
     public const string RateLimitPolicy = "auth";
+    public const string UploadPolicy = "uploads";
 
     public static IServiceCollection AddTriplyAuthentication(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
@@ -67,12 +69,26 @@ public static class AuthenticationSetup
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = async (context, ct) =>
+                await Results.Problem(title: "Demasiadas tentativas. Espera um minuto e tenta outra vez.",
+                    statusCode: StatusCodes.Status429TooManyRequests).ExecuteAsync(context.HttpContext);
             options.AddPolicy(RateLimitPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = configuration.GetValue("Auth:AttemptsPerMinute", 10),
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                    }));
+
+            // Enviar ficheiros: por conta, porque tratar imagens gasta processador e disco
+            options.AddPolicy(UploadPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    AccountEndpoints.UserId(context.User)?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = configuration.GetValue("Storage:UploadsPerMinute", 10),
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0,
                     }));
