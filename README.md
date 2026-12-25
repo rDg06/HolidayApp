@@ -59,6 +59,13 @@ Browser ──► Triply.Web (Blazor Web App, Interactive Auto) ──/api──
   - Check constraints e índices nas pesquisas frequentes.
   - O plano de cada viagem é guardado em `jsonb`.
   - As chaves que cifram os cookies (Data Protection) também ficam na base de dados.
+- **Fotografias fora da base de dados.** A base de dados só guarda a chave do ficheiro. Os bytes
+  passam pelo `IFileStorageService`, hoje com uma pasta do servidor (`LocalFileStorage`).
+  - Um provider externo (Cloudflare R2, S3 ou Azure Blob) só tem de implementar essa interface. É
+    preciso quando houver várias instâncias da API.
+  - A API nunca guarda o ficheiro original: verifica o formato e as dimensões, roda, corta em
+    quadrado e grava em WebP (`AvatarImage`, com o SkiaSharp). Isto tira os metadados, incluindo as
+    coordenadas GPS das fotografias de telemóvel.
 - **Sem MediatR nem repositórios genéricos.** Os serviços usam o `DbContext` diretamente, com
   filtros globais por utilizador e verificação de acesso (`TripAccess`) contra IDOR.
 
@@ -115,6 +122,8 @@ projects**, com o `Triply.Api` e o `Triply.Web` em **Start**.
 | `Email:RequireTls` | API | Exige ligação cifrada ao servidor SMTP (por omissão, `true`). |
 | `Email:FromAddress`, `Email:FromName` | API | Remetente dos emails. |
 | `Email:PublicUrl` | API | Endereço público da Web, usado nos links dos emails (ex.: `https://triply.pt`). |
+| `Storage:LocalPath` | API | Pasta das fotografias enviadas (por omissão, `App_Data/uploads`). No Docker é o volume `uploads`. |
+| `Storage:UploadsPerMinute` | API | Quantas fotografias cada conta pode enviar por minuto (por omissão, 10). |
 | `Api:BaseUrl` | Web | Endereço interno da API (por omissão, `http://localhost:5181/`). |
 
 Nunca ponhas segredos nos `appsettings`. Usa variáveis de ambiente, `dotnet user-secrets`
@@ -186,6 +195,8 @@ EMAIL_FROM=nao-responder@exemplo.pt
 PUBLIC_URL=https://exemplo.pt
 ```
 
+As fotografias ficam no volume `uploads`. Inclui-o nos backups, junto com a base de dados.
+
 Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como na Web.
 
 ## O que já faz
@@ -195,7 +206,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 - **Contas** com ASP.NET Core Identity:
   - registo;
   - login com email ou nome de utilizador;
-  - perfil com biografia e país;
+  - perfil com fotografia, biografia e país;
   - mudar de email, com confirmação no endereço novo;
   - confirmação de email, necessária para publicar viagens e comentar;
   - recuperação de password por email;
@@ -257,6 +268,8 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | POST | `/api/me/password` | Mudar a password |
 | POST | `/api/me/confirmation-email` | Voltar a enviar o link de confirmação |
 | PUT | `/api/me/profile` | Mudar a biografia e o país |
+| PUT / DELETE | `/api/me/avatar` | Mudar a fotografia (o ficheiro vai no corpo do pedido, até 5 MB) / tirá-la |
+| GET | `/api/files/avatars/{nome}` | Uma fotografia de perfil (só com sessão) |
 | POST | `/api/me/email` | Pedir para mudar de email (envia um link ao endereço novo) |
 | POST | `/api/auth/confirm-email-change` | Passar a usar o email novo |
 | GET | `/api/profiles/{username}` | O perfil de alguém |
@@ -284,7 +297,7 @@ As fases estão descritas na secção 16 da especificação.
 | Fase | Estado |
 | --- | --- |
 | 1. Fundação | **Concluída**: solução Triply, PostgreSQL, Identity, Blazor Web App (Interactive Auto), BFF, layout, Docker e CI. |
-| 2. Utilizadores | Em curso. Feito: confirmação de email, recuperação de password, mudança de email e perfis. Falta: avatar e privacidade. |
+| 2. Utilizadores | Em curso. Feito: confirmação de email, recuperação de password, mudança de email, perfis e avatar. Falta: privacidade. |
 | 3. Rede social | Publicações com fotografias (`Post`, `PostMedia`, `IFileStorageService`), seguidores e guardados. |
 | 4. Viagens | Entidade `Trip` própria (a substituir as entradas de férias), destinos, itinerário por dias e participantes. |
 | 5. Gestão financeira | `Expense` e `Budget` em tabelas próprias, várias moedas e partilha de custos. |

@@ -1,0 +1,19 @@
+@* A fotografia de alguém, ou a inicial do nome se não tiver. É decorativa: o nome aparece sempre ao lado. *@
+<span class="avatar" aria-hidden="true" style="--avatar-size: @(Size)px">
+    @if (Url is not null)
+    {
+        <img src="@Url" alt="" width="@Size" height="@Size" decoding="async" />
+    }
+    else
+    {
+        @Display.Initial(Name)
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public string? Url { get; set; }
+
+    /// <summary>Lado, em píxeis.</summary>
+    [Parameter] public int Size { get; set; } = 36;
+}

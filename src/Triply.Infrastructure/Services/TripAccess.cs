@@ -20,7 +20,7 @@ namespace Triply.Infrastructure.Services;
 /// Só as férias são viagens: as outras entradas nunca são partilhadas.
 /// Esta classe é a proteção contra IDOR: nenhum serviço lê uma viagem de outra pessoa sem passar por aqui.
 /// </summary>
-internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser, IOptions<EmailOptions> email)
+internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser, IOptions<EmailOptions> email, IFileStorageService storage)
 {
     public Guid Me => currentUser.UserId;
 
@@ -63,12 +63,19 @@ internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser, I
         if (ids.Count == 0)
             return [];
 
-        return await db.Users.AsNoTracking()
+        var users = await db.Users.AsNoTracking()
             .Where(u => ids.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, ToPerson, ct);
-    }
+            .Select(u => new { u.Id, u.UserName, u.DisplayName, u.AvatarUrl })
+            .ToListAsync(ct);
 
-    public static PersonDto ToPerson(AppUser user) => new(user.UserName ?? "", user.DisplayName);
+        var people = new Dictionary<Guid, PersonDto>();
+        foreach (var u in users)
+        {
+            var avatar = u.AvatarUrl is null ? null : await storage.GetReadUrlAsync(u.AvatarUrl, ct);
+            people[u.Id] = new PersonDto(u.UserName ?? "", u.DisplayName, avatar);
+        }
+        return people;
+    }
 
     /// <summary>Alguém cuja conta já não existe.</summary>
     public static PersonDto Unknown { get; } = new("", "Alguém");

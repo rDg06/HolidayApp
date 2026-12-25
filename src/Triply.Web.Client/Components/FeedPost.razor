@@ -6,7 +6,7 @@
 <article class="card feed-post" aria-labelledby="@($"post-{Trip.Id}")">
     <header class="post-who">
         <a class="post-author" href="profile/@Trip.Owner.Username">
-            <span class="avatar" aria-hidden="true">@Display.Initial(Trip.Owner.Name)</span>
+            <UserAvatar Name="@Trip.Owner.Name" Url="@Trip.Owner.AvatarUrl" />
             <span class="post-person">
                 <strong>@(Trip.IsMine ? "Tu" : Trip.Owner.Name)</strong>
                 @if (Trip.Owner.Username.Length > 0)

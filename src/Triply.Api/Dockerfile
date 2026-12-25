@@ -17,6 +17,8 @@ RUN dotnet publish src/Triply.Api/Triply.Api.csproj -c Release -o /app --no-rest
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
+# Ficheiros enviados (fotografias): o volume herda desta pasta o dono, que é o utilizador sem privilégios
+RUN mkdir -p /data/uploads && chown $APP_UID /data/uploads
 # Utilizador sem privilégios (já existe na imagem oficial)
 USER $APP_UID
 EXPOSE 8080

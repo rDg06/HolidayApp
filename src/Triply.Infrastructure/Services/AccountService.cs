@@ -1,14 +1,21 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Triply.Application.Services;
 using Triply.Application.Validation;
 using Triply.Infrastructure.Identity;
 using Triply.Infrastructure.Persistence;
+using Triply.Infrastructure.Storage;
 
 namespace Triply.Infrastructure.Services;
 
 /// <summary>Contas sobre o ASP.NET Core Identity (<see cref="UserManager{TUser}"/>).</summary>
-internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> users, AccountEmailService emails) : IAccountService
+internal sealed class AccountService(
+    TriplyDbContext db,
+    UserManager<AppUser> users,
+    AccountEmailService emails,
+    IFileStorageService storage,
+    ILogger<AccountService> logger) : IAccountService
 {
     private const string NoLongerExists = "A conta já não existe.";
 
@@ -29,14 +36,14 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
         var user = new AppUser { UserName = username, Email = email, DisplayName = request.Name.Trim() };
         var result = await users.CreateAsync(user, request.Password);
         return result.Succeeded
-            ? AccountResult.Ok(user.Id, ToDto(user))
+            ? AccountResult.Ok(user.Id, await ToDtoAsync(user, ct))
             : AccountResult.Failed(result.Errors.Select(e => e.Description));
     }
 
     public async Task<AccountDto?> GetAsync(Guid userId, CancellationToken ct = default) =>
-        await db.Users.AsNoTracking().Where(u => u.Id == userId)
-            .Select(u => new AccountDto(u.DisplayName, u.Email ?? "", u.UserName, u.EmailConfirmed, u.Bio, u.CountryCode))
-            .FirstOrDefaultAsync(ct);
+        await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct) is { } user
+            ? await ToDtoAsync(user, ct)
+            : null;
 
     public async Task<AccountResult> RenameAsync(Guid userId, string? name, CancellationToken ct = default)
     {
@@ -48,7 +55,7 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
             return AccountResult.Failed(NoLongerExists);
 
         user.DisplayName = name!.Trim();
-        return Done(user, await users.UpdateAsync(user));
+        return await DoneAsync(user, await users.UpdateAsync(user), ct);
     }
 
     public async Task<AccountResult> UpdateProfileAsync(Guid userId, UpdateProfileRequest request, CancellationToken ct = default)
@@ -62,7 +69,7 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
 
         user.Bio = string.IsNullOrWhiteSpace(request.Bio) ? null : request.Bio.Trim();
         user.CountryCode = string.IsNullOrWhiteSpace(request.CountryCode) ? null : request.CountryCode;
-        return Done(user, await users.UpdateAsync(user));
+        return await DoneAsync(user, await users.UpdateAsync(user), ct);
     }
 
     public async Task<ProfileDto?> GetProfileAsync(string? username, Guid viewerId, CancellationToken ct = default)
@@ -70,7 +77,7 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
         var name = users.NormalizeName(AccountValidator.NormaliseUsername(username));
         var user = await db.Users.AsNoTracking()
             .Where(u => u.NormalizedUserName == name)
-            .Select(u => new { u.Id, u.UserName, u.DisplayName, u.Bio, u.CountryCode, u.CreatedAt })
+            .Select(u => new { u.Id, u.UserName, u.DisplayName, u.Bio, u.CountryCode, u.CreatedAt, u.AvatarUrl })
             .FirstOrDefaultAsync(ct);
         if (user is null)
             return null;
@@ -80,7 +87,61 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
             .CountAsync(e => e.UserId == user.Id && e.IsPublic && e.Type == EventType.Vacation, ct);
 
         return new ProfileDto(user.UserName ?? "", user.DisplayName, user.Bio, user.CountryCode,
-            DateOnly.FromDateTime(user.CreatedAt.UtcDateTime), trips, user.Id == viewerId);
+            DateOnly.FromDateTime(user.CreatedAt.UtcDateTime), trips, user.Id == viewerId, await AvatarUrlAsync(user.AvatarUrl, ct));
+    }
+
+    public async Task<AccountResult> SetAvatarAsync(Guid userId, byte[] file, CancellationToken ct = default)
+    {
+        if (await users.FindByIdAsync(userId.ToString()) is not { } user)
+            return AccountResult.Failed(NoLongerExists);
+
+        var (image, error) = await AvatarImage.CreateAsync(file, ct);
+        if (image is null)
+            return AccountResult.Failed(error!);
+
+        // Nome novo a cada fotografia: o browser pode guardá-la, e não se adivinha a partir da conta
+        var key = $"avatars/{Guid.NewGuid():N}.{AvatarImage.Extension}";
+        await storage.UploadAsync(key, new MemoryStream(image), AvatarImage.ContentType, ct);
+        return await ReplaceAvatarAsync(user, key, ct);
+    }
+
+    public async Task<AccountResult> RemoveAvatarAsync(Guid userId, CancellationToken ct = default) =>
+        await users.FindByIdAsync(userId.ToString()) is { } user
+            ? await ReplaceAvatarAsync(user, null, ct)
+            : AccountResult.Failed(NoLongerExists);
+
+    /// <summary>Guarda a chave nova e só depois apaga o ficheiro que deixou de ser usado.</summary>
+    private async Task<AccountResult> ReplaceAvatarAsync(AppUser user, string? key, CancellationToken ct)
+    {
+        var previous = user.AvatarUrl;
+        user.AvatarUrl = key;
+
+        var saved = false;
+        try
+        {
+            var result = await users.UpdateAsync(user);
+            saved = result.Succeeded;
+            return await DoneAsync(user, result, ct);
+        }
+        finally
+        {
+            await DeleteFileAsync(saved ? previous : key);
+        }
+    }
+
+    /// <summary>Se falhar, fica um ficheiro a mais no disco, mas a conta está certa: basta registar.</summary>
+    private async Task DeleteFileAsync(string? key)
+    {
+        if (key is null)
+            return;
+        try
+        {
+            await storage.DeleteAsync(key, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Não foi possível apagar o ficheiro {Key}.", key);
+        }
     }
 
     public async Task<AccountResult> ChangeUsernameAsync(Guid userId, string? username, CancellationToken ct = default)
@@ -94,11 +155,11 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
 
         var clean = AccountValidator.NormaliseUsername(username);
         if (clean == user.UserName)
-            return AccountResult.Ok(user.Id, ToDto(user));
+            return AccountResult.Ok(user.Id, await ToDtoAsync(user, ct));
 
         // UpdateAsync e não SetUserNameAsync: este muda o security stamp e terminava a sessão
         user.UserName = clean;
-        return Done(user, await users.UpdateAsync(user));
+        return await DoneAsync(user, await users.UpdateAsync(user), ct);
     }
 
     public async Task<AccountResult> ChangePasswordAsync(Guid userId, string? current, string? replacement, CancellationToken ct = default)
@@ -114,13 +175,13 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
         var result = await users.ChangePasswordAsync(user, current ?? "", replacement!);
         if (result.Succeeded)
             emails.NotifyPasswordChanged(user);
-        return Done(user, result);
+        return await DoneAsync(user, result, ct);
     }
 
     public async Task DeleteAsync(Guid userId, CancellationToken ct = default)
     {
-        if (await users.FindByIdAsync(userId.ToString()) is { } user)
-            await users.DeleteAsync(user);
+        if (await users.FindByIdAsync(userId.ToString()) is { } user && (await users.DeleteAsync(user)).Succeeded)
+            await DeleteFileAsync(user.AvatarUrl);
     }
 
     public async Task<object?> ExportAsync(Guid userId, CancellationToken ct = default)
@@ -145,6 +206,7 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
                 user.EmailConfirmed,
                 user.Bio,
                 user.CountryCode,
+                avatarUrl = await AvatarUrlAsync(user.AvatarUrl, ct),
                 user.CreatedAt,
             },
             settings = await db.UserSettings.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId, ct),
@@ -176,10 +238,17 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
         };
     }
 
-    private static AccountDto ToDto(AppUser user) => new(user.DisplayName, user.Email ?? "", user.UserName, user.EmailConfirmed, user.Bio, user.CountryCode);
+    private async Task<AccountDto> ToDtoAsync(AppUser user, CancellationToken ct) => new(
+        user.DisplayName, user.Email ?? "", user.UserName, user.EmailConfirmed, user.Bio, user.CountryCode,
+        await AvatarUrlAsync(user.AvatarUrl, ct));
 
-    private static AccountResult Done(AppUser user, IdentityResult result) =>
-        result.Succeeded ? AccountResult.Ok(user.Id, ToDto(user)) : AccountResult.Failed(result.Errors.Select(e => e.Description));
+    private async Task<string?> AvatarUrlAsync(string? key, CancellationToken ct) =>
+        key is null ? null : await storage.GetReadUrlAsync(key, ct);
+
+    private async Task<AccountResult> DoneAsync(AppUser user, IdentityResult result, CancellationToken ct) =>
+        result.Succeeded
+            ? AccountResult.Ok(user.Id, await ToDtoAsync(user, ct))
+            : AccountResult.Failed(result.Errors.Select(e => e.Description));
 
     /// <summary>O próprio nome se estiver livre, senão com um número no fim ("ana2", "ana3"…).</summary>
     private async Task<string> FreeUsernameAsync(string wanted, CancellationToken ct)

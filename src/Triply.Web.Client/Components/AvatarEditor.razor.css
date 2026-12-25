@@ -1,0 +1,9 @@
+.avatar-editor { display: flex; align-items: center; gap: 14px; }
+.avatar-options { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.avatar-options p { margin: 0; }
+.avatar-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* O campo do ficheiro está escondido dentro do botão: o foco do teclado mostra-se no botão */
+label.btn { position: relative; cursor: pointer; }
+label.btn:focus-within { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+label.btn.busy { opacity: 0.6; cursor: default; }

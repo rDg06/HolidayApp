@@ -28,7 +28,10 @@ public sealed class AppUser : IdentityUser<Guid>
 
     public string? Bio { get; set; }
 
-    /// <summary>Chave da fotografia no armazenamento de ficheiros (entrega dos perfis).</summary>
+    /// <summary>
+    /// Chave da fotografia no armazenamento de ficheiros (ex.: "avatars/{guid}.webp"), e não um
+    /// endereço: o URL vem de <see cref="Application.Services.IFileStorageService.GetReadUrlAsync"/>.
+    /// </summary>
     public string? AvatarUrl { get; set; }
 
     /// <summary>País, em código ISO 3166-1 alfa-2 (ex.: "PT").</summary>

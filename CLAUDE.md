@@ -19,13 +19,16 @@ da secção 16.
 **Fase 2 (utilizadores): em curso.**
 
 Feito: confirmação de email, recuperação de password, mudança de email e perfis
-(`/profile/{username}`, com biografia e país). Os emails passam pela `EmailQueue` e saem
+(`/profile/{username}`, com fotografia, biografia e país). Os emails passam pela `EmailQueue` e saem
 por SMTP (`Triply.Infrastructure/Email`). Publicar e comentar exigem o email confirmado
 (`TripAccess.CanPublishAsync`), e por email só se encontram contas confirmadas.
+Os ficheiros enviados passam pelo `IFileStorageService` (hoje `LocalFileStorage`, em
+`Triply.Infrastructure/Storage`). `AppUser.AvatarUrl` guarda a chave do ficheiro, não um URL. O
+endpoint `/api/files/avatars` mostra os ficheiros a qualquer conta: as fotografias de viagens
+privadas vão precisar de verificar o acesso ou de URLs assinados.
 
 Falta:
 
-- Avatar, que precisa do `IFileStorageService`.
 - Privacidade.
 
 Já existe e não deve ser duplicado:

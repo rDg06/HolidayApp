@@ -14,6 +14,8 @@
             <h2 id="account-title">Perfil</h2>
             <a class="btn small" href="profile/@_account.Username">Ver o meu perfil</a>
         </div>
+        <AvatarEditor @bind-Account="_account" />
+
         <form class="account-name" @onsubmit="RenameAsync">
             <label class="field">
                 <span>Nome</span>

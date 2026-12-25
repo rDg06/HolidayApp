@@ -50,6 +50,10 @@ public interface ICalendarApi
     /// <summary>Muda a minha biografia e o meu país.</summary>
     Task<AccountDto> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct = default);
 
+    /// <summary>Muda a minha fotografia de perfil (o conteúdo do ficheiro).</summary>
+    Task<AccountDto> SetAvatarAsync(Stream image, CancellationToken ct = default);
+    Task<AccountDto> RemoveAvatarAsync(CancellationToken ct = default);
+
     /// <summary>Likes (or unlikes) a trip.</summary>
     Task<TripLikesDto> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default);
 
