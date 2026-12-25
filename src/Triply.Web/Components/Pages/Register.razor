@@ -47,7 +47,7 @@
 
         <input type="hidden" name="Input.ReturnUrl" value="@Input.ReturnUrl" />
         <button type="submit" class="btn primary large">Criar conta</button>
-        <p class="muted small">Ao criar conta aceitas os termos de utilização e a política de privacidade do Triply.</p>
+        <p class="muted small">Ao criares conta, aceitas os <a href="terms" target="_blank">termos de utilização</a> e confirmas que leste a <a href="privacy" target="_blank">política de privacidade</a>. Tens de ter 13 anos ou mais.</p>
         <p class="auth-switch">Já tens conta? <a href="@($"login?returnUrl={Uri.EscapeDataString(Input.ReturnUrl ?? "/feed")}")">Entrar</a></p>
     </EditForm>
 </div>

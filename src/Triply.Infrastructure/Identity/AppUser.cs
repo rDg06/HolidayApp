@@ -37,5 +37,17 @@ public sealed class AppUser : IdentityUser<Guid>
     /// <summary>País, em código ISO 3166-1 alfa-2 (ex.: "PT").</summary>
     public string? CountryCode { get; set; }
 
+    /// <summary>
+    /// Perfil privado: a biografia, o país e as viagens públicas só são vistos pelas pessoas que
+    /// este utilizador adicionou às suas viagens (ver <see cref="Services.TripAccess"/>).
+    /// </summary>
+    public bool IsPrivate { get; set; }
+
+    /// <summary>Quem souber o email não encontra esta conta (só pelo nome de utilizador).</summary>
+    public bool HideFromEmailSearch { get; set; }
+
+    /// <summary>Só pode ser adicionado a viagens por pessoas que já adicionou às suas.</summary>
+    public bool OnlyTrustedCanAdd { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

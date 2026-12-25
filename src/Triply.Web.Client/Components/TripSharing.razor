@@ -25,7 +25,18 @@
     </div>
 
     <p class="muted small sharing-hint">
-        @if (Sharing.IsPublic)
+        @if (Sharing.IsPublic && Sharing.OwnerIsPrivate)
+        {
+            <text>
+                Pública, mas @(Sharing.IsOwner ? "o teu perfil é privado" : $"o perfil de {Sharing.Owner.Name} é privado"): só a vê
+                quem @(Sharing.IsOwner ? "já adicionaste a uma viagem tua" : "já foi adicionado a uma das suas viagens").
+                @if (Sharing.IsOwner)
+                {
+                    <a href="settings">Mudar a privacidade</a>
+                }
+            </text>
+        }
+        else if (Sharing.IsPublic)
         {
             <text>Pública: qualquer pessoa com conta a vê (sem editar) no <a href="feed">feed</a>, além das pessoas abaixo.</text>
         }

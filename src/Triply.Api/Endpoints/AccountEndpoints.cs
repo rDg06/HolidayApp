@@ -46,6 +46,12 @@ public static class AccountEndpoints
                 ? ToResult(await accounts.UpdateProfileAsync(id, request, ct), "Profile")
                 : Results.NotFound());
 
+        // PUT /api/me/privacy — quem vê o perfil e quem me encontra
+        group.MapPut("/privacy", async (PrivacyDto privacy, ClaimsPrincipal user, IAccountService accounts, CancellationToken ct) =>
+            UserId(user) is { } id
+                ? ToResult(await accounts.UpdatePrivacyAsync(id, privacy, ct), "Privacy")
+                : Results.NotFound());
+
         // PUT /api/me/avatar — a fotografia vai no corpo do pedido, tal como está (sem multipart)
         group.MapPut("/avatar", async (HttpRequest request, ClaimsPrincipal user, IAccountService accounts, CancellationToken ct) =>
             UserId(user) is not { } id ? Results.NotFound()

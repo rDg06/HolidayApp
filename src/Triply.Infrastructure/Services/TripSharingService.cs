@@ -63,6 +63,9 @@ internal sealed class TripSharingService(TriplyDbContext db, TripAccess access, 
         if (await db.TripMembers.AnyAsync(m => m.EventId == eventId && m.UserId == account.Id, ct))
             return SharingResult.Invalid($"{account.DisplayName} já está nesta viagem.");
 
+        if (account.OnlyTrustedCanAdd && !await access.TrustsMeAsync(account.Id, ct))
+            return SharingResult.Invalid($"{account.DisplayName} só aceita convites de pessoas que já estão nas suas viagens.");
+
         db.TripMembers.Add(new TripMember { EventId = eventId, UserId = account.Id, CanEdit = canEdit });
         try
         {
@@ -132,7 +135,10 @@ internal sealed class TripSharingService(TriplyDbContext db, TripAccess access, 
                 .Select(m => new TripMemberDto(people[m.UserId].Username, people[m.UserId].Name, m.CanEdit, people[m.UserId].AvatarUrl))
                 .ToList();
 
-        return new TripSharingDto(role, ev.IsPublic, people.GetValueOrDefault(ev.UserId) ?? TripAccess.Unknown, list);
+        return new TripSharingDto(role, ev.IsPublic, people.GetValueOrDefault(ev.UserId) ?? TripAccess.Unknown, list)
+        {
+            OwnerIsPrivate = await db.Users.AnyAsync(u => u.Id == ev.UserId && u.IsPrivate, ct),
+        };
     }
 
     /// <summary>Por email ("ana@mail.com") ou nome de utilizador ("ana.silva" ou "@ana.silva").</summary>
@@ -148,7 +154,11 @@ internal sealed class TripSharingService(TriplyDbContext db, TripAccess access, 
         // Por email, só contas com o email confirmado: quem se registou com o email de outra
         // pessoa não pode receber as viagens privadas que eram para ela
         var user = await users.FindByEmailAsync(AccountValidator.NormaliseEmail(text));
-        return user is { EmailConfirmed: false } && email.Value.Enabled ? null : user;
+        if (user is { EmailConfirmed: false } && email.Value.Enabled)
+            return null;
+
+        // Quem se escondeu dá a mesma resposta que um email sem conta
+        return user is { HideFromEmailSearch: true } && user.Id != access.Me ? null : user;
     }
 
     private async Task<Guid?> UserIdOfAsync(string username) =>

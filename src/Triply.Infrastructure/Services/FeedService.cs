@@ -20,8 +20,9 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access) : IFeed
     public async Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default)
     {
         var me = access.Me;
+        var visiblePeople = access.VisiblePeople();
         var publicTrips = db.Events.IgnoreQueryFilters().AsNoTracking()
-            .Where(e => e.IsPublic && e.Type == EventType.Vacation);
+            .Where(e => e.IsPublic && e.Type == EventType.Vacation && visiblePeople.Contains(e.UserId));
         if (username is not null)
         {
             var name = AccountValidator.NormaliseUsername(username).ToUpperInvariant();

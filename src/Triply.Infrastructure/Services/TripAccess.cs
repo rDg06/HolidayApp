@@ -15,7 +15,8 @@ namespace Triply.Infrastructure.Services;
 /// <list type="bullet">
 /// <item>Dono: pode tudo.</item>
 /// <item>Adicionado com "pode editar": vê e muda o plano.</item>
-/// <item>Adicionado com "só ver": vê. Quando a viagem é pública, qualquer conta também vê.</item>
+/// <item>Adicionado com "só ver": vê. Quando a viagem é pública, qualquer conta também vê, exceto
+/// se o perfil do dono for privado: aí, só as pessoas de confiança dele.</item>
 /// </list>
 /// Só as férias são viagens: as outras entradas nunca são partilhadas.
 /// Esta classe é a proteção contra IDOR: nenhum serviço lê uma viagem de outra pessoa sem passar por aqui.
@@ -44,8 +45,32 @@ internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser, I
         if (member is not null)
             return (ev, member.CanEdit ? TripRole.Editor : TripRole.Viewer);
 
-        return ev.IsPublic ? (ev, TripRole.PublicViewer) : (null, TripRole.None);
+        return ev.IsPublic && await CanSeeProfileAsync(ev.UserId, ct) ? (ev, TripRole.PublicViewer) : (null, TripRole.None);
     }
+
+    /// <summary>
+    /// As pessoas que confiam em mim: as que me adicionaram a uma viagem delas. O contrário não
+    /// conta: senão, bastava alguém adicionar outra pessoa a uma viagem para lhe ver o perfil privado.
+    /// </summary>
+    private IQueryable<Guid> PeopleWhoTrustMe() =>
+        from member in db.TripMembers
+        join trip in db.Events.IgnoreQueryFilters() on member.EventId equals trip.Id
+        where member.UserId == Me
+        select trip.UserId;
+
+    public Task<bool> TrustsMeAsync(Guid userId, CancellationToken ct) => PeopleWhoTrustMe().AnyAsync(id => id == userId, ct);
+
+    /// <summary>
+    /// De quem posso ver o perfil e as viagens públicas: eu, os perfis que não são privados e as
+    /// pessoas que confiam em mim. É a única regra, usada pelo feed, pelos perfis e pelas viagens.
+    /// </summary>
+    public IQueryable<Guid> VisiblePeople()
+    {
+        var trusting = PeopleWhoTrustMe();
+        return db.Users.Where(u => !u.IsPrivate || u.Id == Me || trusting.Contains(u.Id)).Select(u => u.Id);
+    }
+
+    public Task<bool> CanSeeProfileAsync(Guid userId, CancellationToken ct) => VisiblePeople().AnyAsync(id => id == userId, ct);
 
     public const string ConfirmEmailFirst = "Confirma primeiro o teu email: abre o link que te enviámos, ou pede outro no teu perfil.";
 

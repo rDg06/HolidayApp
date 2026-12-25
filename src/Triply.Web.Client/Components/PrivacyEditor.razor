@@ -1,0 +1,87 @@
+@* Quem vê o meu perfil e quem me encontra, na página "Perfil e definições" *@
+@inject ICalendarApi Api
+
+<section class="card privacy" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">Privacidade</h2>
+    <form class="privacy-form" @onsubmit="SaveAsync">
+        <label class="check">
+            <input type="checkbox" @bind="_privateProfile" />
+            <span>
+                <strong>Perfil privado</strong>
+                <small class="muted">
+                    A tua biografia, o teu país e as tuas viagens públicas só são vistos por quem já adicionaste a uma
+                    viagem tua. O teu nome e a tua fotografia continuam visíveis, por exemplo nos teus comentários.
+                </small>
+            </span>
+        </label>
+        <label class="check">
+            <input type="checkbox" @bind="_hideFromEmailSearch" />
+            <span>
+                <strong>Não me encontrarem pelo email</strong>
+                <small class="muted">Para te adicionarem a uma viagem, os amigos têm de saber o teu nome de utilizador.</small>
+            </span>
+        </label>
+        <label class="check">
+            <input type="checkbox" @bind="_onlyTrustedCanAdd" />
+            <span>
+                <strong>Limitar quem me adiciona a viagens</strong>
+                <small class="muted">Só o pode fazer quem já adicionaste a uma viagem tua. As viagens em que já estás não mudam.</small>
+            </span>
+        </label>
+        <div class="privacy-actions">
+            <button type="submit" class="btn small" disabled="@(!Changed || _saving)">@(_saving ? "A guardar…" : "Guardar privacidade")</button>
+            @if (_saved && !Changed)
+            {
+                <span class="saved" role="status">Guardado ✓</span>
+            }
+        </div>
+        @if (_error is not null)
+        {
+            <p class="form-errors" role="alert">@_error</p>
+        }
+    </form>
+    <p class="muted small">
+        As viagens novas são sempre privadas. Lê a <a href="privacy">política de privacidade</a> e os <a href="terms">termos de utilização</a>.
+    </p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public AccountDto Account { get; set; } = default!;
+    [Parameter] public EventCallback<AccountDto> AccountChanged { get; set; }
+
+    private bool _privateProfile;
+    private bool _hideFromEmailSearch;
+    private bool _onlyTrustedCanAdd;
+    private bool _saving;
+    private bool _saved;
+    private string? _error;
+
+    private PrivacyDto Chosen => new(_privateProfile, _hideFromEmailSearch, _onlyTrustedCanAdd);
+    private bool Changed => Chosen != Account.Privacy;
+
+    protected override void OnInitialized() =>
+        (_privateProfile, _hideFromEmailSearch, _onlyTrustedCanAdd) = Account.Privacy;
+
+    private async Task SaveAsync()
+    {
+        if (!Changed)
+            return;
+
+        _saving = true;
+        _saved = false;
+        _error = null;
+        try
+        {
+            await AccountChanged.InvokeAsync(await Api.UpdatePrivacyAsync(Chosen));
+            _saved = true;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

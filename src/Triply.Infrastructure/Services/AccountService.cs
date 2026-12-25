@@ -15,6 +15,7 @@ internal sealed class AccountService(
     UserManager<AppUser> users,
     AccountEmailService emails,
     IFileStorageService storage,
+    TripAccess access,
     ILogger<AccountService> logger) : IAccountService
 {
     private const string NoLongerExists = "A conta já não existe.";
@@ -72,22 +73,38 @@ internal sealed class AccountService(
         return await DoneAsync(user, await users.UpdateAsync(user), ct);
     }
 
-    public async Task<ProfileDto?> GetProfileAsync(string? username, Guid viewerId, CancellationToken ct = default)
+    public async Task<AccountResult> UpdatePrivacyAsync(Guid userId, PrivacyDto privacy, CancellationToken ct = default)
+    {
+        if (await users.FindByIdAsync(userId.ToString()) is not { } user)
+            return AccountResult.Failed(NoLongerExists);
+
+        user.IsPrivate = privacy.PrivateProfile;
+        user.HideFromEmailSearch = privacy.HideFromEmailSearch;
+        user.OnlyTrustedCanAdd = privacy.OnlyTrustedCanAdd;
+        return await DoneAsync(user, await users.UpdateAsync(user), ct);
+    }
+
+    public async Task<ProfileDto?> GetProfileAsync(string? username, CancellationToken ct = default)
     {
         var name = users.NormalizeName(AccountValidator.NormaliseUsername(username));
         var user = await db.Users.AsNoTracking()
             .Where(u => u.NormalizedUserName == name)
-            .Select(u => new { u.Id, u.UserName, u.DisplayName, u.Bio, u.CountryCode, u.CreatedAt, u.AvatarUrl })
+            .Select(u => new { u.Id, u.UserName, u.DisplayName, u.Bio, u.CountryCode, u.CreatedAt, u.AvatarUrl, u.IsPrivate })
             .FirstOrDefaultAsync(ct);
         if (user is null)
             return null;
+
+        var avatar = await AvatarUrlAsync(user.AvatarUrl, ct);
+        var isMe = user.Id == access.Me;
+        if (!await access.CanSeeProfileAsync(user.Id, ct))
+            return new ProfileDto(user.UserName ?? "", user.DisplayName, null, null, null, 0, false, avatar, IsPrivate: true, IsHidden: true);
 
         // Só conta o que qualquer pessoa pode ver: o número de viagens privadas não se revela
         var trips = await db.Events.IgnoreQueryFilters()
             .CountAsync(e => e.UserId == user.Id && e.IsPublic && e.Type == EventType.Vacation, ct);
 
         return new ProfileDto(user.UserName ?? "", user.DisplayName, user.Bio, user.CountryCode,
-            DateOnly.FromDateTime(user.CreatedAt.UtcDateTime), trips, user.Id == viewerId, await AvatarUrlAsync(user.AvatarUrl, ct));
+            DateOnly.FromDateTime(user.CreatedAt.UtcDateTime), trips, isMe, avatar, user.IsPrivate);
     }
 
     public async Task<AccountResult> SetAvatarAsync(Guid userId, byte[] file, CancellationToken ct = default)
@@ -207,6 +224,7 @@ internal sealed class AccountService(
                 user.Bio,
                 user.CountryCode,
                 avatarUrl = await AvatarUrlAsync(user.AvatarUrl, ct),
+                privacy = PrivacyOf(user),
                 user.CreatedAt,
             },
             settings = await db.UserSettings.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId, ct),
@@ -240,7 +258,12 @@ internal sealed class AccountService(
 
     private async Task<AccountDto> ToDtoAsync(AppUser user, CancellationToken ct) => new(
         user.DisplayName, user.Email ?? "", user.UserName, user.EmailConfirmed, user.Bio, user.CountryCode,
-        await AvatarUrlAsync(user.AvatarUrl, ct));
+        await AvatarUrlAsync(user.AvatarUrl, ct))
+    {
+        Privacy = PrivacyOf(user),
+    };
+
+    private static PrivacyDto PrivacyOf(AppUser user) => new(user.IsPrivate, user.HideFromEmailSearch, user.OnlyTrustedCanAdd);
 
     private async Task<string?> AvatarUrlAsync(string? key, CancellationToken ct) =>
         key is null ? null : await storage.GetReadUrlAsync(key, ct);
