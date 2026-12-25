@@ -158,6 +158,8 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access) : IFeed
 
         if (TripCommentValidator.Validate(text) is { } error)
             return new CommentResult(SharingStatus.Invalid, Error: error);
+        if (!await access.CanPublishAsync(ct))
+            return new CommentResult(SharingStatus.Forbidden, Error: TripAccess.ConfirmEmailFirst);
 
         var comment = new TripComment { EventId = eventId, UserId = access.Me, Text = text!.Trim() };
         db.TripComments.Add(comment);

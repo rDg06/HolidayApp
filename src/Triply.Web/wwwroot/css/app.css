@@ -388,6 +388,8 @@ textarea.input { height: auto; padding: 8px 12px; resize: vertical; }
 .auth-card .input { height: 44px; }
 .auth-switch { text-align: center; font-size: 0.9rem; }
 .auth-switch a { color: var(--c-accent); font-weight: 600; }
+.auth-forgot { font-size: 0.9rem; }
+.auth-forgot a { color: var(--c-accent); font-weight: 600; }
 .form-error { margin: 0; padding: 10px 12px; border-radius: 10px; color: var(--c-danger); background: color-mix(in srgb, var(--c-danger) 9%, var(--surface)); font-weight: 500; }
 
 /* ---------- Estado vazio e "brevemente" ---------- */

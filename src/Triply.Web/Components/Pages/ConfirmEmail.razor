@@ -1,0 +1,63 @@
+@page "/confirm-email"
+@attribute [ExcludeFromInteractiveRouting]
+@layout PublicLayout
+@inject HttpClient Api
+
+<PageTitle>Confirmar email · Triply</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+</HeadContent>
+
+@* Com um botão, e não logo ao abrir: há programas de email que abrem os links sozinhos para os
+   verificar, e isso confirmava contas sem a pessoa fazer nada. *@
+<div class="auth-page">
+    @if (_confirmed)
+    {
+        <div class="card auth-card">
+            <h1>Email confirmado</h1>
+            <p role="status">Já podes publicar viagens e comentar.</p>
+            <a class="btn primary large" href="feed">Ir para o feed</a>
+        </div>
+    }
+    else
+    {
+        <EditForm Model="Input" FormName="confirm-email" OnValidSubmit="ConfirmAsync" class="card auth-card" Enhance="false">
+            <h1>Confirmar email</h1>
+
+            @foreach (var error in _errors)
+            {
+                <p class="form-error" role="alert">@error</p>
+            }
+
+            @if (_errors.Count > 0)
+            {
+                <p class="auth-switch"><a href="settings">Pedir outro no meu perfil</a></p>
+            }
+            else
+            {
+                <p class="muted">Carrega no botão para confirmares que este email é teu.</p>
+                <button type="submit" class="btn primary large">Confirmar</button>
+            }
+        </EditForm>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "user")]
+    private string? UserId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "token")]
+    private string? Token { get; set; }
+
+    private object Input { get; } = new();
+    private IReadOnlyList<string> _errors = [];
+    private bool _confirmed;
+
+    private async Task ConfirmAsync()
+    {
+        _ = Guid.TryParse(UserId, out var id);
+        _errors = await AuthRequests.PostAsync(Api, "api/auth/confirm-email", new ConfirmEmailRequest(id, Token ?? ""));
+        _confirmed = _errors.Count == 0;
+    }
+}

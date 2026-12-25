@@ -33,6 +33,7 @@
             <span>Manter a sessão iniciada neste dispositivo</span>
         </label>
 
+        <p class="auth-forgot"><a href="forgot-password">Esqueceste-te da password?</a></p>
         <input type="hidden" name="Input.ReturnUrl" value="@Input.ReturnUrl" />
         <button type="submit" class="btn primary large">Entrar</button>
         <p class="auth-switch">Ainda não tens conta? <a href="@($"register?returnUrl={Uri.EscapeDataString(Input.ReturnUrl ?? "/feed")}")">Criar conta</a></p>
@@ -44,7 +45,7 @@
     private HttpContext HttpContext { get; set; } = default!;
 
     [SupplyParameterFromForm]
-    private LoginForm Input { get; set; } = new();
+    private LoginForm Input { get; set; } = default!;
 
     [SupplyParameterFromQuery(Name = "returnUrl")]
     private string? ReturnUrl { get; set; }
@@ -53,6 +54,7 @@
 
     protected override void OnInitialized()
     {
+        Input ??= new();
         Input.ReturnUrl ??= ReturnUrl;
         if (HttpMethods.IsGet(HttpContext.Request.Method) && HttpContext.User.Identity?.IsAuthenticated == true)
             Navigation.NavigateTo(SafeReturnUrl.From(Input.ReturnUrl));

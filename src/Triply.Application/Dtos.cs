@@ -218,7 +218,7 @@ public sealed record VacationSummaryDto(
 }
 
 /// <summary>A conta com sessão iniciada.</summary>
-public sealed record AccountDto(string Name, string Email, string? Username = null);
+public sealed record AccountDto(string Name, string Email, string? Username = null, bool EmailConfirmed = true);
 
 /// <summary>
 /// Quem tem a sessão iniciada. O Triply.Web pergunta isto à API em cada página, para saber quem
@@ -231,6 +231,15 @@ public sealed record RegisterRequest(string Name, string Email, string Password,
 
 /// <summary>Iniciar sessão com email ou nome de utilizador.</summary>
 public sealed record LoginRequest(string Login, string Password, bool RememberMe = true);
+
+/// <summary>Pedir um email para escolher uma password nova.</summary>
+public sealed record ForgotPasswordRequest(string Email);
+
+/// <summary>Escolher uma password nova com o código do email.</summary>
+public sealed record ResetPasswordRequest(Guid UserId, string Token, string Password);
+
+/// <summary>Confirmar o email com o código do email.</summary>
+public sealed record ConfirmEmailRequest(Guid UserId, string Token);
 
 /// <summary>Como funciona o registo neste servidor.</summary>
 public sealed record RegistrationOptionsDto(bool InviteCodeRequired);

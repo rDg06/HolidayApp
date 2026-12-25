@@ -75,7 +75,7 @@ Browser ──► Triply.Web (Blazor Web App, Interactive Auto) ──/api──
 
 ## Executar em desenvolvimento
 
-O mais simples é o script, que arranca o PostgreSQL, a API e a Web:
+O mais simples é o script, que arranca o PostgreSQL, a caixa de correio local, a API e a Web:
 
 ```powershell
 .\scripts\dev.ps1
@@ -84,7 +84,7 @@ O mais simples é o script, que arranca o PostgreSQL, a API e a Web:
 Para arrancar à mão, cada comando no seu terminal:
 
 ```powershell
-docker compose up -d postgres
+docker compose --profile dev up -d postgres mailpit
 ```
 
 ```powershell
@@ -98,6 +98,8 @@ dotnet run --project src/Triply.Web --launch-profile http
 Abre http://localhost:5180 e cria uma conta. Em desenvolvimento, a API aplica as migrations
 sozinha ao arrancar. O documento OpenAPI fica em http://localhost:5181/openapi/v1.json.
 
+Os emails enviados em desenvolvimento não saem do PC: ficam no Mailpit, em http://localhost:8025.
+
 No Visual Studio: abre `Triply.slnx` e escolhe **Configure Startup Projects → Multiple startup
 projects**, com o `Triply.Api` e o `Triply.Web` em **Start**.
 
@@ -109,6 +111,10 @@ projects**, com o `Triply.Api` e o `Triply.Web` em **Start**.
 | `Auth:InviteCode` | API | Opcional. Se estiver definido, o registo pede este código (beta fechada). |
 | `Auth:SessionCheckInterval` | API | De quanto em quanto tempo se verifica o security stamp (por omissão, 1 minuto). |
 | `Database:MigrateOnStartup` | API | Aplicar as migrations ao arrancar fora de desenvolvimento (por omissão, `false`). |
+| `Email:Host`, `Email:Port`, `Email:Username`, `Email:Password` | API | Servidor SMTP. Sem `Email:Host` não se enviam emails: não há recuperação de password nem se exige a confirmação do email. |
+| `Email:RequireTls` | API | Exige ligação cifrada ao servidor SMTP (por omissão, `true`). |
+| `Email:FromAddress`, `Email:FromName` | API | Remetente dos emails. |
+| `Email:PublicUrl` | API | Endereço público da Web, usado nos links dos emails (ex.: `https://triply.pt`). |
 | `Api:BaseUrl` | Web | Endereço interno da API (por omissão, `http://localhost:5181/`). |
 
 Nunca ponhas segredos nos `appsettings`. Usa variáveis de ambiente, `dotnet user-secrets`
@@ -171,6 +177,13 @@ segredos vão num ficheiro `.env`, que está fora do Git:
 POSTGRES_PASSWORD=uma-password-forte
 INVITE_CODE=
 MIGRATE_ON_STARTUP=true
+
+SMTP_HOST=smtp.exemplo.pt
+SMTP_PORT=587
+SMTP_USERNAME=
+SMTP_PASSWORD=
+EMAIL_FROM=nao-responder@exemplo.pt
+PUBLIC_URL=https://exemplo.pt
 ```
 
 Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como na Web.
@@ -182,6 +195,8 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 - **Contas** com ASP.NET Core Identity:
   - registo;
   - login com email ou nome de utilizador;
+  - confirmação de email, necessária para publicar viagens e comentar;
+  - recuperação de password por email;
   - bloqueio após 5 tentativas erradas e limite de tentativas por IP;
   - mudar o nome, o nome de utilizador e a password (as sessões noutros dispositivos terminam);
   - descarregar os dados e apagar a conta (RGPD).
@@ -208,6 +223,8 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | --- | --- |
 | `/` | Início (pública) |
 | `/login`, `/register` | Entrar e criar conta (públicas) |
+| `/forgot-password`, `/reset-password` | Recuperar password (públicas) |
+| `/confirm-email` | Confirmar email (pública) |
 | `/feed` | Feed |
 | `/explore` | Explorar (em construção: fase 6) |
 | `/trips` | As minhas viagens |
@@ -225,11 +242,14 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | POST | `/api/auth/register` | Criar conta (e iniciar sessão) |
 | POST | `/api/auth/login` | Iniciar sessão (email ou nome de utilizador) |
 | POST | `/api/auth/logout` | Terminar sessão |
+| POST | `/api/auth/forgot-password`, `/api/auth/reset-password` | Pedir o email de recuperação / escolher a password nova |
+| POST | `/api/auth/confirm-email` | Confirmar o email |
 | GET | `/api/auth/session` | Quem tem a sessão iniciada |
 | GET | `/api/auth/registration` | Se o registo pede código de convite |
 | GET / PUT / DELETE | `/api/me` | A minha conta / mudar o nome / apagar a conta e os dados |
 | PUT | `/api/me/username` | Mudar o nome de utilizador |
 | POST | `/api/me/password` | Mudar a password |
+| POST | `/api/me/confirmation-email` | Voltar a enviar o link de confirmação |
 | GET | `/api/me/export` | Descarregar os meus dados (JSON) |
 | GET | `/api/events?year=2026` | Entradas do ano |
 | GET / POST / PUT / DELETE | `/api/events/{id}` | Uma entrada |
@@ -254,7 +274,7 @@ As fases estão descritas na secção 16 da especificação.
 | Fase | Estado |
 | --- | --- |
 | 1. Fundação | **Concluída**: solução Triply, PostgreSQL, Identity, Blazor Web App (Interactive Auto), BFF, layout, Docker e CI. |
-| 2. Utilizadores | Seguinte: confirmação de email e recuperação de password (envio de emails), perfil público (`/profile/{username}`), avatar e privacidade. |
+| 2. Utilizadores | Em curso. Feito: confirmação de email e recuperação de password. Falta: mudar de email, perfil público (`/profile/{username}`), avatar e privacidade. |
 | 3. Rede social | Publicações com fotografias (`Post`, `PostMedia`, `IFileStorageService`), seguidores e guardados. |
 | 4. Viagens | Entidade `Trip` própria (a substituir as entradas de férias), destinos, itinerário por dias e participantes. |
 | 5. Gestão financeira | `Expense` e `Budget` em tabelas próprias, várias moedas e partilha de custos. |

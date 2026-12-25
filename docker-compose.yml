@@ -1,7 +1,7 @@
 # Triply com Docker.
 #
-# Desenvolvimento: só a base de dados (a API e a Web correm com `dotnet run` ou pelo Visual Studio)
-#   docker compose up -d postgres
+# Desenvolvimento: só a base de dados e a caixa de correio (a API e a Web correm com `dotnet run` ou pelo Visual Studio)
+#   docker compose --profile dev up -d postgres mailpit
 #
 # Aplicação completa em contentores (PostgreSQL + API + Web), por exemplo num VPS:
 #   docker compose --profile app up -d --build
@@ -30,6 +30,16 @@ services:
       timeout: 5s
       retries: 10
 
+  # Caixa de correio para desenvolvimento: recebe todos os emails e não envia nenhum.
+  # Vê-os em http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    profiles: ["dev"]
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
   api:
     profiles: ["app"]
     build:
@@ -45,6 +55,13 @@ services:
       # Aplica as migrations ao arrancar. Em produção, faz primeiro um backup (ver README).
       Database__MigrateOnStartup: ${MIGRATE_ON_STARTUP:-true}
       Auth__InviteCode: ${INVITE_CODE:-}
+      # Sem SMTP_HOST, não se enviam emails: não há recuperação de password nem confirmação de email
+      Email__Host: ${SMTP_HOST:-}
+      Email__Port: ${SMTP_PORT:-587}
+      Email__Username: ${SMTP_USERNAME:-}
+      Email__Password: ${SMTP_PASSWORD:-}
+      Email__FromAddress: ${EMAIL_FROM:-}
+      Email__PublicUrl: ${PUBLIC_URL:-}
     # Sem "ports": a API só é acessível dentro da rede do Docker, através da Web
 
   web:

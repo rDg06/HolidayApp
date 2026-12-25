@@ -54,6 +54,9 @@ public interface ICalendarApi
     Task DeleteCommentAsync(Guid eventId, Guid commentId, CancellationToken ct = default);
 
     /// <summary>Deletes the account and all its data.</summary>
+    /// <summary>Volta a enviar o link de confirmação do email.</summary>
+    Task SendConfirmationEmailAsync(CancellationToken ct = default);
+
     Task DeleteMeAsync(CancellationToken ct = default);
 
     Task<AccountDto> RenameMeAsync(string name, CancellationToken ct = default);

@@ -1,10 +1,13 @@
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using Triply.Application;
+using Triply.Application.Services;
 using Triply.Infrastructure.Persistence;
 
 namespace Triply.IntegrationTests;
@@ -25,6 +28,9 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     private readonly Dictionary<string, string?> _settings;
     private readonly string _database = $"triply_test_{Guid.NewGuid():N}";
 
+    /// <summary>Os emails que a API enviou.</summary>
+    public FakeMailbox Mailbox { get; } = new();
+
     public const string Password = "password-one-1";
 
     public AppFactory(string environment = "Development", Dictionary<string, string?>? settings = null)
@@ -44,14 +50,19 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     public HttpClient Browser() =>
         CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
 
-    /// <summary>Cria uma conta e devolve um "browser" com sessão iniciada nela.</summary>
-    public async Task<HttpClient> SignedInAsync(string email = "ana@example.com", string name = "Ana", string? username = null)
+    /// <summary>
+    /// Cria uma conta e devolve um "browser" com sessão iniciada nela. Por omissão o email fica
+    /// confirmado, para o teste poder publicar e comentar.
+    /// </summary>
+    public async Task<HttpClient> SignedInAsync(string email = "ana@example.com", string name = "Ana", string? username = null, bool confirmed = true)
     {
         var client = Browser();
         var response = await client.PostAsJsonAsync("api/auth/register",
             new RegisterRequest(name, email, Password, username, _settings.GetValueOrDefault("Auth:InviteCode")));
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException($"Não foi possível criar a conta {email}: {await response.Content.ReadAsStringAsync()}");
+        if (confirmed)
+            await WithDbAsync(db => db.Users.Where(u => u.Email == email).ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailConfirmed, true)));
         return client;
     }
 
@@ -64,6 +75,7 @@ public sealed class AppFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Triply", connection);
         foreach (var (key, value) in _settings)
             builder.UseSetting(key, value);
+        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Mailbox));
     }
 
     /// <summary>Acesso direto à base de dados, para verificar o que ficou guardado.</summary>

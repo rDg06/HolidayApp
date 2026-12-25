@@ -2,13 +2,14 @@
   <!--
     As versões de todos os pacotes NuGet ficam neste ficheiro (Central Package Management).
     Os pacotes da Microsoft estão todos na mesma versão de patch do .NET 10 (LTS), porque o
-    Npgsql 10.0.4 exige o EF Core 10.0.15 ou superior.
+    Npgsql 10.0.4 exige o EF Core 10.0.15 ou superior e a 10.0.16 corrige vulnerabilidades do Identity.
   -->
   <PropertyGroup>
-    <DotNetVersion>10.0.15</DotNetVersion>
+    <DotNetVersion>10.0.16</DotNetVersion>
   </PropertyGroup>
   <ItemGroup>
     <!-- Aplicação -->
+    <PackageVersion Include="MailKit" Version="5.2.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.Authorization" Version="$(DotNetVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="$(DotNetVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="$(DotNetVersion)" />

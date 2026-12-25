@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Triply.Application.Services;
 using Triply.Application.Validation;
 using Triply.Domain.Holidays;
+using Triply.Infrastructure.Email;
 using Triply.Infrastructure.Identity;
 using Triply.Infrastructure.Persistence;
 using Triply.Infrastructure.Services;
@@ -48,19 +49,34 @@ public static class DependencyInjection
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
 
-                // A confirmação de email fica ativa na entrega da autenticação (precisa de enviar emails)
+                // Sem confirmar o email dá para entrar e planear, mas não para publicar nem comentar
+                // (ver TripAccess.CanPublishAsync)
                 options.SignIn.RequireConfirmedEmail = false;
+
+                options.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider.ProviderName;
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<TriplyDbContext>()
             .AddSignInManager()
             .AddDefaultTokenProviders()
+            .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProvider.ProviderName)
             .AddErrorDescriber<PortugueseIdentityErrorDescriber>();
 
         // Chaves dos cookies na base de dados (sobrevivem a reinícios e servem várias instâncias)
         services.AddDataProtection()
             .SetApplicationName("Triply")
             .PersistKeysToDbContext<TriplyDbContext>();
+
+        services.AddOptions<EmailOptions>()
+            .Bind(configuration.GetSection(EmailOptions.Section))
+            .Validate(o => o.IsValid, "Com 'Email:Host' definido, são precisos também 'Email:FromAddress' e 'Email:PublicUrl' (ver README).")
+            .ValidateOnStart();
+        services.AddMemoryCache();
+        services.AddSingleton<EmailQueue>();
+        services.AddHostedService<EmailWorker>();
+        services.AddTransient<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<AccountEmailService>();
+        services.AddScoped<IAccountEmailService>(sp => sp.GetRequiredService<AccountEmailService>());
 
         services.AddHealthChecks().AddDbContextCheck<TriplyDbContext>("postgresql");
 
