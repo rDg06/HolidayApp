@@ -1,0 +1,17 @@
+{
+  "name": "Triply — a rede social de viagens",
+  "short_name": "Triply",
+  "description": "Descobre destinos, partilha viagens, planeia itinerários e controla despesas.",
+  "lang": "pt-PT",
+  "start_url": "./feed",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAFAF7",
+  "theme_color": "#273D32",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

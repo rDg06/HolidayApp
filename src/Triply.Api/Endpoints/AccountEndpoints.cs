@@ -1,0 +1,85 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Identity;
+using Triply.Infrastructure.Identity;
+
+namespace Triply.Api.Endpoints;
+
+/// <summary>A conta com sessão iniciada: consultar, alterar, descarregar os dados e apagar (RGPD).</summary>
+public static class AccountEndpoints
+{
+    public static RouteGroupBuilder MapAccountEndpoints(this RouteGroupBuilder api)
+    {
+        var group = api.MapGroup("/me").WithTags("Conta");
+
+        // GET /api/me
+        group.MapGet("/", async (ClaimsPrincipal user, IAccountService accounts, CancellationToken ct) =>
+            UserId(user) is { } id && await accounts.GetAsync(id, ct) is { } account
+                ? Results.Ok(account)
+                : Results.NotFound());
+
+        // GET /api/me/export — todos os dados da conta num ficheiro JSON
+        group.MapGet("/export", async (ClaimsPrincipal user, IAccountService accounts, CancellationToken ct) =>
+        {
+            if (UserId(user) is not { } id || await accounts.ExportAsync(id, ct) is not { } data)
+                return Results.NotFound();
+
+            var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(data, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+            {
+                WriteIndented = true,
+                // Um ficheiro para pessoas lerem: os acentos ficam como estão (nunca vai dentro de HTML)
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            });
+            return Results.File(json, "application/json", $"triply-dados-{DateTime.UtcNow:yyyy-MM-dd}.json");
+        });
+
+        // PUT /api/me — muda o nome
+        group.MapPut("/", async (RenameAccountRequest request, ClaimsPrincipal user, IAccountService accounts, CancellationToken ct) =>
+            UserId(user) is { } id
+                ? ToResult(await accounts.RenameAsync(id, request.Name, ct), "Name")
+                : Results.NotFound());
+
+        // PUT /api/me/username — muda o nome de utilizador
+        group.MapPut("/username", async (ChangeUsernameRequest request, ClaimsPrincipal user, IAccountService accounts, CancellationToken ct) =>
+            UserId(user) is { } id
+                ? ToResult(await accounts.ChangeUsernameAsync(id, request.Username, ct), "Username")
+                : Results.NotFound());
+
+        // POST /api/me/password — muda a password (pede a atual). As sessões noutros dispositivos
+        // terminam; esta é renovada com o security stamp novo e continua aberta.
+        group.MapPost("/password", async (ChangePasswordRequest request, ClaimsPrincipal principal, IAccountService accounts,
+            UserManager<AppUser> users, SignInManager<AppUser> signIn, CancellationToken ct) =>
+        {
+            if (UserId(principal) is not { } id)
+                return Results.NotFound();
+
+            var result = await accounts.ChangePasswordAsync(id, request.Current, request.Replacement, ct);
+            if (!result.Succeeded)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["Password"] = [.. result.Errors] });
+
+            if (await users.FindByIdAsync(id.ToString()) is { } user)
+                await signIn.RefreshSignInAsync(user);
+            return Results.NoContent();
+        });
+
+        // DELETE /api/me — apaga a conta e todos os dados, e termina a sessão
+        group.MapDelete("/", async (ClaimsPrincipal user, IAccountService accounts, SignInManager<AppUser> signIn, CancellationToken ct) =>
+        {
+            if (UserId(user) is not { } id)
+                return Results.NotFound();
+
+            await accounts.DeleteAsync(id, ct);
+            await signIn.SignOutAsync();
+            return Results.NoContent();
+        });
+
+        return api;
+    }
+
+    private static IResult ToResult(AccountResult result, string field) =>
+        result.Succeeded
+            ? Results.Ok(result.Account)
+            : Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [.. result.Errors] });
+
+    private static Guid? UserId(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+}

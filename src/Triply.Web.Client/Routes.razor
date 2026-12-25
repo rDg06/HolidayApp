@@ -1,0 +1,8 @@
+@* Router comum ao servidor e ao browser. As páginas públicas (início, login, registo) estão no
+   Triply.Web e são estáticas: quando se navega para elas, o browser carrega a página inteira. *@
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+</Router>

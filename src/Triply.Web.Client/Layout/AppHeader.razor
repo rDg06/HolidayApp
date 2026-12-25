@@ -1,0 +1,13 @@
+@* Barra superior (telemóvel): a marca, o calendário e terminar sessão. As áreas principais estão na barra inferior. *@
+<header class="app-header">
+    <a class="brand" href="feed">
+        <img src="favicon.svg" alt="" width="28" height="28" />
+        <span>Triply</span>
+    </a>
+    <div class="header-actions">
+        <NavLink href="@NavItems.Calendar.Href" class="header-icon" title="@NavItems.Calendar.Label" aria-label="@NavItems.Calendar.Label">
+            <NavIcon Path="@NavItems.Calendar.IconPath" />
+        </NavLink>
+        <LogoutButton CssClass="header-icon" />
+    </div>
+</header>

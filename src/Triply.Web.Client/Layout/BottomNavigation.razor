@@ -1,0 +1,10 @@
+@* Barra inferior fixa (telemóvel): as cinco áreas principais, ao alcance do polegar *@
+<nav class="bottom-nav" aria-label="Navegação principal">
+    @foreach (var item in NavItems.Bottom)
+    {
+        <NavLink href="@item.Href" Match="item.Match">
+            <NavIcon Path="@item.IconPath" />
+            <span>@item.Label</span>
+        </NavLink>
+    }
+</nav>

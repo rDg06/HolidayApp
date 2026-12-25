@@ -1,0 +1,15 @@
+@* Estado vazio reutilizável: um título, uma explicação e, opcionalmente, ações *@
+<div class="card empty-state">
+    <h2>@Title</h2>
+    <p>@ChildContent</p>
+    @if (Actions is not null)
+    {
+        <div class="empty-actions">@Actions</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

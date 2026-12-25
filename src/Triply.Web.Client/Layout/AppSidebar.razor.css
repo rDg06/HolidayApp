@@ -1,0 +1,62 @@
+.app-sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 24px 14px;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px;
+    color: var(--c-primary);
+    font-weight: 800;
+    font-size: 1.35rem;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+}
+
+.sidebar-nav, .sidebar-account { display: grid; gap: 4px; }
+.sidebar-account { margin-top: auto; }
+
+.app-sidebar ::deep a, .app-sidebar ::deep .sidebar-logout {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.app-sidebar ::deep .brand { width: auto; padding: 0 10px; }
+.app-sidebar ::deep .brand:hover { background: none; }
+.app-sidebar ::deep a:hover, .app-sidebar ::deep .sidebar-logout:hover { background: var(--surface-2); }
+.app-sidebar ::deep a.active { font-weight: 700; background: var(--surface-2); color: var(--c-primary); }
+.app-sidebar ::deep .sidebar-logout { color: var(--muted); }
+.app-sidebar ::deep .sidebar-logout:hover { color: var(--c-danger); }
+.app-sidebar ::deep .nav-svg, .app-sidebar ::deep .sidebar-logout svg { flex: none; width: 24px; height: 24px; }
+.app-sidebar ::deep .logout-form { display: contents; }
+
+/* Ecrãs médios: só os ícones */
+@media (max-width: 1180px) {
+    .app-sidebar { padding: 20px 10px; align-items: center; }
+    .brand span, .app-sidebar ::deep a span, .app-sidebar ::deep .sidebar-logout span { display: none; }
+    .app-sidebar ::deep a, .app-sidebar ::deep .sidebar-logout { width: 48px; justify-content: center; padding: 12px; }
+    .brand { padding: 0; }
+}

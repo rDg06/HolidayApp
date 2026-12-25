@@ -1,0 +1,70 @@
+# Triply (antigo HolidayApp)
+
+A especificação completa do produto está em [docs/triply-especificacao.md](docs/triply-especificacao.md).
+Lê-a antes de qualquer trabalho novo. O desenvolvimento faz-se por entregas pequenas, pelas fases
+da secção 16.
+
+## Ponto de situação
+
+**Fase 1 (fundação): concluída.**
+
+- Solução `Triply.slnx`.
+- Projetos `Triply.Domain`, `Application`, `Infrastructure`, `Api`, `Web` e `Web.Client`.
+- PostgreSQL (Npgsql) e ASP.NET Core Identity.
+- Blazor Web App com Interactive Auto.
+- BFF: o `Triply.Web` reencaminha `/api` para o `Triply.Api`.
+- Interface em PT-PT, layout com barra lateral e barra inferior, e landing page.
+- Docker, CI e README.
+
+**Próxima: fase 2 (utilizadores).**
+
+- Confirmação de email e recuperação de password, o que precisa de um serviço de envio de emails.
+- Perfil público em `/profile/{username}`.
+- Avatar, que precisa do `IFileStorageService`.
+- Privacidade.
+
+Já existe e não deve ser duplicado:
+
+- `CalendarEvent` (tipo `Vacation`) + `VacationPlan` (JSON) fazem hoje o papel de "viagem". A
+  entidade `Trip` da especificação substitui-os na fase 4, com uma migration.
+- `TripLike` e `TripComment` são os gostos e comentários das viagens. Os `Like` e `Comment` dos
+  posts chegam na fase 3.
+
+## Regras obrigatórias (resumo da secção 17)
+
+- Interface, documentação e comentários em português europeu (PT-PT). Os identificadores
+  técnicos ficam em inglês. Ainda há comentários antigos em inglês: traduz os de cada ficheiro
+  quando lhe mexeres.
+- Usar só APIs reais do .NET 10 e versões NuGet compatíveis entre si. As versões estão todas em
+  `Directory.Packages.props`.
+- Não assumir que algo funciona: compilar e correr os testes antes de dar uma entrega como feita.
+- Não expor entidades EF nos endpoints. Usar sempre DTOs (em `Triply.Application/Dtos.cs`).
+- Não pôr lógica de negócio na UI, nem segredos no código.
+- Gerar as migrations com o EF Core e nunca escrevê-las à mão:
+
+  ```
+  dotnet ef migrations add Nome -p src/Triply.Infrastructure -s src/Triply.Api -o Persistence/Migrations
+  ```
+
+- Não alterar decisões de arquitetura sem explicar porquê. Nas decisões importantes,
+  apresentar as alternativas e recomendar uma.
+- No fim de cada entrega, apresentar:
+  - os ficheiros criados;
+  - os ficheiros alterados;
+  - os comandos para executar;
+  - como testar;
+  - o que ficou pendente;
+  - a próxima entrega proposta.
+
+## Notas práticas deste repositório
+
+- Portas em desenvolvimento: Web em http://localhost:5180 e API em http://localhost:5181. O
+  PostgreSQL arranca com `docker compose up -d postgres`; o script `scripts/dev.ps1` arranca tudo.
+- Os testes de integração (`tests/Triply.IntegrationTests`) usam Testcontainers e precisam do
+  Docker a correr. Os unitários (`tests/Triply.UnitTests`, com bUnit) não.
+- Componentes interativos a correr no servidor não conseguem definir cookies no browser. Tudo o
+  que muda a sessão (login, registo, mudar password, logout) é uma página estática no
+  `Triply.Web` ou um POST simples.
+- A pasta `.claude/` tem configuração local e credenciais de teste. Nunca entra nos commits.
+- Com o servidor de preview a correr, compila com `--artifacts-path <scratchpad>/build`,
+  porque o servidor bloqueia `bin/Debug`.

@@ -1,0 +1,24 @@
+/* Mobile-first: no telemóvel há a barra superior e a inferior; a partir de 900px, a barra lateral */
+.app-shell { min-height: 100vh; min-height: 100dvh; }
+
+.app-shell ::deep .app-sidebar { display: none; }
+
+.app-column { min-width: 0; }
+
+.page {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 16px 16px calc(var(--bottom-nav) + env(safe-area-inset-bottom) + 20px);
+}
+
+@media (min-width: 900px) {
+    .app-shell {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .app-shell ::deep .app-sidebar { display: flex; }
+    .app-shell ::deep .app-header, .app-shell ::deep .bottom-nav { display: none; }
+
+    .page { padding: 28px 32px 48px; }
+}

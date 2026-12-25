@@ -1,0 +1,162 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Triply.Application.Services;
+using Triply.Application.Validation;
+using Triply.Infrastructure.Identity;
+using Triply.Infrastructure.Persistence;
+
+namespace Triply.Infrastructure.Services;
+
+/// <summary>Contas sobre o ASP.NET Core Identity (<see cref="UserManager{TUser}"/>).</summary>
+internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> users) : IAccountService
+{
+    private const string NoLongerExists = "A conta já não existe.";
+
+    public async Task<AccountResult> RegisterAsync(RegisterRequest request, CancellationToken ct = default)
+    {
+        var errors = AccountValidator.ValidateNew(request.Name, request.Email, request.Password);
+        var chosen = !string.IsNullOrWhiteSpace(request.Username);
+        if (chosen)
+            errors.AddRange(AccountValidator.ValidateUsername(request.Username));
+        if (errors.Count > 0)
+            return AccountResult.Failed(errors);
+
+        var email = AccountValidator.NormaliseEmail(request.Email);
+        var username = chosen
+            ? AccountValidator.NormaliseUsername(request.Username)
+            : await FreeUsernameAsync(AccountValidator.UsernameFromEmail(email), ct);
+
+        var user = new AppUser { UserName = username, Email = email, DisplayName = request.Name.Trim() };
+        var result = await users.CreateAsync(user, request.Password);
+        return result.Succeeded
+            ? AccountResult.Ok(user.Id, ToDto(user))
+            : AccountResult.Failed(result.Errors.Select(e => e.Description));
+    }
+
+    public async Task<AccountDto?> GetAsync(Guid userId, CancellationToken ct = default) =>
+        await db.Users.AsNoTracking().Where(u => u.Id == userId)
+            .Select(u => new AccountDto(u.DisplayName, u.Email ?? "", u.UserName))
+            .FirstOrDefaultAsync(ct);
+
+    public async Task<AccountResult> RenameAsync(Guid userId, string? name, CancellationToken ct = default)
+    {
+        var errors = AccountValidator.ValidateName(name);
+        if (errors.Count > 0)
+            return AccountResult.Failed(errors);
+
+        if (await users.FindByIdAsync(userId.ToString()) is not { } user)
+            return AccountResult.Failed(NoLongerExists);
+
+        user.DisplayName = name!.Trim();
+        return Done(user, await users.UpdateAsync(user));
+    }
+
+    public async Task<AccountResult> ChangeUsernameAsync(Guid userId, string? username, CancellationToken ct = default)
+    {
+        var errors = AccountValidator.ValidateUsername(username);
+        if (errors.Count > 0)
+            return AccountResult.Failed(errors);
+
+        if (await users.FindByIdAsync(userId.ToString()) is not { } user)
+            return AccountResult.Failed(NoLongerExists);
+
+        var clean = AccountValidator.NormaliseUsername(username);
+        if (clean == user.UserName)
+            return AccountResult.Ok(user.Id, ToDto(user));
+
+        return Done(user, await users.SetUserNameAsync(user, clean));
+    }
+
+    public async Task<AccountResult> ChangePasswordAsync(Guid userId, string? current, string? replacement, CancellationToken ct = default)
+    {
+        var errors = AccountValidator.ValidatePassword(replacement);
+        if (errors.Count > 0)
+            return AccountResult.Failed(errors);
+
+        if (await users.FindByIdAsync(userId.ToString()) is not { } user)
+            return AccountResult.Failed(NoLongerExists);
+
+        // O Identity verifica a password atual e muda o security stamp
+        return Done(user, await users.ChangePasswordAsync(user, current ?? "", replacement!));
+    }
+
+    public async Task DeleteAsync(Guid userId, CancellationToken ct = default)
+    {
+        if (await users.FindByIdAsync(userId.ToString()) is { } user)
+            await users.DeleteAsync(user);
+    }
+
+    public async Task<object?> ExportAsync(Guid userId, CancellationToken ct = default)
+    {
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user is null)
+            return null;
+
+        var events = await db.Events.IgnoreQueryFilters().AsNoTracking().Where(e => e.UserId == userId)
+            .OrderBy(e => e.StartDate).ToListAsync(ct);
+        var plans = await db.VacationPlans.IgnoreQueryFilters().AsNoTracking().Where(p => p.UserId == userId)
+            .ToDictionaryAsync(p => p.EventId, p => p.Content, ct);
+
+        return new
+        {
+            exportedAt = DateTimeOffset.UtcNow,
+            account = new
+            {
+                name = user.DisplayName,
+                username = user.UserName,
+                email = user.Email,
+                user.EmailConfirmed,
+                user.Bio,
+                user.CountryCode,
+                user.CreatedAt,
+            },
+            settings = await db.UserSettings.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId, ct),
+            events = events.Select(e => new
+            {
+                e.Id,
+                e.Title,
+                e.StartDate,
+                e.EndDate,
+                Type = e.Type.ToString(),
+                e.Notes,
+                e.IsPublic,
+                // O plano vai tal como está guardado (JSON)
+                Plan = plans.TryGetValue(e.Id, out var content) ? System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(content) : (object?)null,
+            }),
+            visitedPlaces = await db.VisitedPlaces.IgnoreQueryFilters().AsNoTracking().Where(p => p.UserId == userId)
+                .OrderByDescending(p => p.Year)
+                .Select(p => new { p.Name, p.Country, p.Year, p.Latitude, p.Longitude })
+                .ToListAsync(ct),
+            // O que escrevi e de que gostei nas viagens (minhas e dos outros)
+            comments = await db.TripComments.AsNoTracking().Where(c => c.UserId == userId)
+                .OrderBy(c => c.CreatedAtUtc)
+                .Select(c => new { TripId = c.EventId, c.Text, c.CreatedAtUtc })
+                .ToListAsync(ct),
+            likes = await db.TripLikes.AsNoTracking().Where(l => l.UserId == userId)
+                .OrderBy(l => l.CreatedAtUtc)
+                .Select(l => new { TripId = l.EventId, l.CreatedAtUtc })
+                .ToListAsync(ct),
+        };
+    }
+
+    private static AccountDto ToDto(AppUser user) => new(user.DisplayName, user.Email ?? "", user.UserName);
+
+    private static AccountResult Done(AppUser user, IdentityResult result) =>
+        result.Succeeded ? AccountResult.Ok(user.Id, ToDto(user)) : AccountResult.Failed(result.Errors.Select(e => e.Description));
+
+    /// <summary>O próprio nome se estiver livre, senão com um número no fim ("ana2", "ana3"…).</summary>
+    private async Task<string> FreeUsernameAsync(string wanted, CancellationToken ct)
+    {
+        var taken = await db.Users.AsNoTracking()
+            .Where(u => u.UserName != null && u.UserName.StartsWith(wanted))
+            .Select(u => u.UserName!)
+            .ToListAsync(ct);
+        if (!taken.Contains(wanted))
+            return wanted;
+
+        var n = 2;
+        while (taken.Contains($"{wanted}{n}"))
+            n++;
+        return $"{wanted}{n}";
+    }
+}

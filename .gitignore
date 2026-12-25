@@ -10,3 +10,9 @@ obj/
 *.db
 *.db-shm
 *.db-wal
+
+# Segredos locais (docker compose)
+.env
+
+# Ficheiros enviados em desenvolvimento (armazenamento local)
+**/App_Data/

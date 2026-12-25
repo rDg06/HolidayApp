@@ -1,0 +1,32 @@
+using Triply.Domain.Entities;
+using Triply.Application;
+using Triply.Application.Validation;
+
+namespace Triply.Application.Services;
+
+/// <summary>
+/// The feed (public trips of everyone, newest first) and the likes and comments on trips.
+/// Likes and comments work on any trip I can see: public ones, and private ones I was added to.
+/// </summary>
+public interface IFeedService
+{
+    /// <summary>A page of the feed: skips the first <paramref name="skip"/> trips.</summary>
+    Task<FeedPageDto> GetFeedAsync(int skip, CancellationToken ct = default);
+
+    /// <summary>Likes or unlikes the trip. Null if I cannot see it.</summary>
+    Task<TripLikesDto?> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default);
+
+    /// <summary>All the comments, oldest first. Null if I cannot see the trip.</summary>
+    Task<IReadOnlyList<TripCommentDto>?> GetCommentsAsync(Guid eventId, CancellationToken ct = default);
+
+    Task<CommentResult> AddCommentAsync(Guid eventId, string? text, CancellationToken ct = default);
+
+    /// <summary>Whoever wrote it, or the trip's owner, can delete it.</summary>
+    Task<CommentResult> DeleteCommentAsync(Guid eventId, Guid commentId, CancellationToken ct = default);
+}
+
+/// <summary>Result of writing or deleting a comment (message ready to show when it was not done).</summary>
+public sealed record CommentResult(SharingStatus Status, TripCommentDto? Comment = null, string? Error = null)
+{
+    public static CommentResult NotFound { get; } = new(SharingStatus.NotFound);
+}

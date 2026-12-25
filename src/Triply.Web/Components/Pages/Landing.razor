@@ -1,0 +1,97 @@
+@page "/"
+@attribute [ExcludeFromInteractiveRouting]
+@layout PublicLayout
+@inject NavigationManager Navigation
+
+<PageTitle>Triply · Viagens partilhadas, planeadas e com contas certas</PageTitle>
+<HeadContent>
+    <meta name="description" content="O Triply é a rede social de viagens: descobre destinos, partilha as tuas viagens, planeia itinerários dia a dia e controla as despesas com quem viaja contigo." />
+    <meta property="og:title" content="Triply · A rede social de viagens" />
+    <meta property="og:description" content="Descobre destinos, partilha viagens, planeia itinerários e controla despesas." />
+    <meta property="og:type" content="website" />
+    <link rel="canonical" href="@Navigation.BaseUri" />
+</HeadContent>
+
+<section class="hero">
+    <div class="hero-text">
+        <p class="eyebrow">A rede social de viagens</p>
+        <h1>Viaja, partilha e planeia com quem vai contigo.</h1>
+        <p class="lead">
+            Descobre para onde vão outros viajantes, quanto gastaram de verdade e o que não podes perder.
+            Depois planeia a tua viagem dia a dia e controla as despesas com o grupo.
+        </p>
+        <div class="hero-actions">
+            <a class="btn primary large" href="register">Criar conta grátis</a>
+            <a class="btn large" href="login">Já tenho conta</a>
+        </div>
+    </div>
+
+    @* Um "postal" que mostra o tipo de publicação do feed, sem dados de ninguém *@
+    <div class="hero-card" aria-hidden="true">
+        <div class="hero-photo">
+            <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice">
+                <defs>
+                    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#F6C39F" />
+                        <stop offset="1" stop-color="#E8794A" />
+                    </linearGradient>
+                </defs>
+                <rect width="400" height="260" fill="url(#sky)" />
+                <circle cx="300" cy="90" r="34" fill="#FFF3E6" opacity="0.9" />
+                <path d="M0 190 L70 120 L130 170 L210 90 L300 180 L400 120 L400 260 L0 260 Z" fill="#273D32" opacity="0.85" />
+                <path d="M0 220 Q100 190 200 215 T400 205 L400 260 L0 260 Z" fill="#1C2C24" />
+            </svg>
+        </div>
+        <div class="hero-card-body">
+            <div class="hero-card-who">
+                <span class="avatar">M</span>
+                <div>
+                    <strong>Madeira em 6 dias</strong>
+                    <span class="muted small">Funchal · 12 locais · 640 € por pessoa</span>
+                </div>
+            </div>
+            <div class="hero-card-stats">
+                <span>♥ 128 gostos</span><span>14 comentários</span><span>Guardar</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="features" aria-labelledby="features-title">
+    <h2 id="features-title">Tudo o que uma viagem precisa, num só sítio</h2>
+    <div class="feature-grid">
+        <article class="feature">
+            <h3>Feed de viagens</h3>
+            <p>Vê as viagens públicas da comunidade, com o mapa dos locais, gostos e comentários.</p>
+        </article>
+        <article class="feature">
+            <h3>Planeamento dia a dia</h3>
+            <p>Reservas, alojamento, locais a visitar, percursos e tarefas, organizados por dias.</p>
+        </article>
+        <article class="feature">
+            <h3>Despesas reais</h3>
+            <p>Orçamento e despesas por categoria, na moeda original. Sabes sempre quanto custou.</p>
+        </article>
+        <article class="feature">
+            <h3>Viagens em grupo</h3>
+            <p>Convida amigos para verem ou editarem o plano contigo, sem perder as alterações de ninguém.</p>
+        </article>
+    </div>
+</section>
+
+<section class="cta">
+    <h2>A próxima viagem começa aqui.</h2>
+    <a class="btn primary large" href="register">Criar conta</a>
+</section>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        // Quem já tem sessão vai direto para o feed
+        if (HttpContext.User.Identity?.IsAuthenticated == true)
+            Navigation.NavigateTo("feed");
+    }
+}

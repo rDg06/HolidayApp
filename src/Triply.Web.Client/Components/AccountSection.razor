@@ -1,0 +1,207 @@
+@* Perfil (página "Perfil e definições"): nome, nome de utilizador, email, password, terminar sessão,
+   descarregar os dados e apagar a conta (RGPD). *@
+@inject ICalendarApi Api
+@inject NavigationManager Navigation
+
+@if (_account is not null)
+{
+    <section class="card account" aria-labelledby="account-title">
+        <h2 id="account-title">Perfil</h2>
+        <form class="account-name" @onsubmit="RenameAsync">
+            <label class="field">
+                <span>Nome</span>
+                <input class="input" maxlength="@AccountValidator.NameMaxLength" autocomplete="name" aria-label="Nome"
+                       @bind="_name" @bind:event="oninput" />
+            </label>
+            <button type="submit" class="btn small" disabled="@(!NameChanged || _renaming)">@(_renaming ? "A guardar…" : "Guardar nome")</button>
+            @if (_nameSaved && !NameChanged)
+            {
+                <span class="saved" role="status">Guardado ✓</span>
+            }
+        </form>
+        @if (_nameError is not null)
+        {
+            <p class="form-errors" role="alert">@_nameError</p>
+        }
+
+        <form class="account-name" @onsubmit="ChangeUsernameAsync">
+            <label class="field">
+                <span>Nome de utilizador <span class="muted small">(é como os amigos te adicionam a uma viagem)</span></span>
+                <input class="input" maxlength="@AccountValidator.UsernameMaxLength" autocomplete="off" autocapitalize="none" spellcheck="false"
+                       aria-label="Nome de utilizador" @bind="_username" @bind:event="oninput" />
+            </label>
+            <button type="submit" class="btn small" disabled="@(!UsernameChanged || _savingUsername)">@(_savingUsername ? "A guardar…" : "Guardar nome de utilizador")</button>
+            @if (_usernameSaved && !UsernameChanged)
+            {
+                <span class="saved" role="status">Guardado ✓</span>
+            }
+        </form>
+        @if (_usernameError is not null)
+        {
+            <p class="form-errors" role="alert">@_usernameError</p>
+        }
+
+        <p class="account-email"><span class="muted small">Email</span> @_account.Email</p>
+
+        <div class="account-actions">
+            @* Página estática no servidor: assim o cookie renovado chega ao browser (ver Triply.Web/Components/Pages/ChangePassword.razor) *@
+            <a class="btn small" href="account/password">Mudar password</a>
+        </div>
+
+        <div class="account-actions">
+            @* Um formulário simples que faz POST para "/logout" no servidor (fora do Blazor) *@
+            <form method="post" action="logout" class="sign-out-form">
+                <button type="submit" class="btn">Terminar sessão</button>
+            </form>
+            @* "download": o browser guarda o ficheiro em vez de abrir a página *@
+            <a class="btn" href="api/me/export" download>Descarregar os meus dados</a>
+            <button type="button" class="btn danger" @onclick="() => _confirming = true">Apagar a minha conta</button>
+        </div>
+
+        @if (_confirming)
+        {
+            <div class="account-delete" role="alert">
+                <p>
+                    Isto apaga a tua conta e todos os teus dados <strong>para sempre</strong>: viagens, planos,
+                    gostos, comentários, definições e locais. Não dá para voltar atrás. Se quiseres, descarrega primeiro os teus dados.
+                </p>
+                <label class="field">
+                    <span>Para confirmar, escreve o teu email</span>
+                    <input class="input" type="email" autocomplete="off" @bind="_typedEmail" @bind:event="oninput" />
+                </label>
+                @if (_error is not null)
+                {
+                    <p class="form-errors">@_error</p>
+                }
+                <div class="account-actions">
+                    <button type="button" class="btn danger" disabled="@(!EmailMatches || _deleting)" @onclick="DeleteAsync">
+                        @(_deleting ? "A apagar…" : "Apagar tudo")
+                    </button>
+                    <button type="button" class="btn ghost" @onclick="Cancel">Cancelar</button>
+                </div>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private AccountDto? _account;
+    private bool _confirming;
+    private bool _deleting;
+    private string _typedEmail = "";
+    private string? _error;
+
+    private bool EmailMatches =>
+        _account is not null && string.Equals(_typedEmail.Trim(), _account.Email, StringComparison.OrdinalIgnoreCase);
+
+    // Name
+    private string _name = "";
+    private bool _renaming;
+    private bool _nameSaved;
+    private string? _nameError;
+
+    private bool NameChanged => _account is not null && _name.Trim() != _account.Name && _name.Trim().Length > 0;
+
+    // User name
+    private string _username = "";
+    private bool _savingUsername;
+    private bool _usernameSaved;
+    private string? _usernameError;
+
+    private bool UsernameChanged =>
+        _account is not null && AccountValidator.NormaliseUsername(_username) is { Length: > 0 } clean && clean != _account.Username;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _account = await Api.GetMeAsync();
+            _name = _account?.Name ?? "";
+            _username = _account?.Username ?? "";
+        }
+        catch (Exception)
+        {
+            // Sem os dados da conta, a secção não aparece
+        }
+    }
+
+    private async Task RenameAsync()
+    {
+        if (!NameChanged)
+            return;
+
+        _nameError = AccountValidator.ValidateName(_name).FirstOrDefault();
+        if (_nameError is not null)
+            return;
+
+        _renaming = true;
+        _nameSaved = false;
+        try
+        {
+            _account = await Api.RenameMeAsync(_name.Trim());
+            _name = _account.Name;
+            _nameSaved = true;
+        }
+        catch (Exception ex)
+        {
+            _nameError = $"Não foi possível mudar o nome. {ex.Message}";
+        }
+        finally
+        {
+            _renaming = false;
+        }
+    }
+
+    private async Task ChangeUsernameAsync()
+    {
+        if (!UsernameChanged)
+            return;
+
+        _usernameError = AccountValidator.ValidateUsername(_username).FirstOrDefault();
+        if (_usernameError is not null)
+            return;
+
+        _savingUsername = true;
+        _usernameSaved = false;
+        try
+        {
+            _account = await Api.ChangeUsernameAsync(_username);
+            _username = _account.Username ?? "";
+            _usernameSaved = true;
+        }
+        catch (Exception ex)
+        {
+            _usernameError = ex.Message;
+        }
+        finally
+        {
+            _savingUsername = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        _confirming = false;
+        _typedEmail = "";
+        _error = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (!EmailMatches)
+            return;
+
+        _deleting = true;
+        _error = null;
+        try
+        {
+            await Api.DeleteMeAsync();
+            Navigation.NavigateTo("/", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            _error = $"Não foi possível apagar a conta. {ex.Message}";
+            _deleting = false;
+        }
+    }
+}

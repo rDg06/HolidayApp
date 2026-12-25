@@ -1,0 +1,38 @@
+# Integração contínua: compila e corre os testes em cada push e pull request.
+# Os testes de integração usam Testcontainers (PostgreSQL), e os runners Ubuntu já têm Docker.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restaurar
+        run: dotnet restore Triply.slnx
+
+      - name: Compilar
+        run: dotnet build Triply.slnx --no-restore -c Release
+
+      - name: Testes unitários
+        run: dotnet test tests/Triply.UnitTests --no-build -c Release
+
+      - name: Testes de integração (PostgreSQL em Testcontainers)
+        run: dotnet test tests/Triply.IntegrationTests --no-build -c Release
+
+      - name: Imagens Docker compilam
+        run: |
+          docker build -f src/Triply.Api/Dockerfile -t triply-api .
+          docker build -f src/Triply.Web/Dockerfile -t triply-web .

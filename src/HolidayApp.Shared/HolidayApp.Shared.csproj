@@ -1,3 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- Contracts shared between the server and the Blazor client (DTOs, enums, validation, pure calendar rules) -->
-</Project>

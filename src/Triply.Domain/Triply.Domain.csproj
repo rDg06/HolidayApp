@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Entidades, enums e regras de domínio. Não depende de nenhum outro projeto nem do EF Core. -->
+</Project>

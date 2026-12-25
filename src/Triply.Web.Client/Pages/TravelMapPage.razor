@@ -1,0 +1,77 @@
+@* "Onde já estive": todas as viagens no mapa *@
+@page "/map"
+@inject ICalendarApi Api
+
+<PageTitle>Mapa · Triply</PageTitle>
+
+<div class="map-page">
+    <header>
+        <h1>Onde já estive</h1>
+        <p class="muted">Todas as tuas viagens no mapa. Clica num ponto para abrir a viagem.</p>
+    </header>
+
+    @if (_loadError is not null)
+    {
+        <div class="alert" role="alert">
+            <span>@_loadError</span>
+            <button type="button" class="btn ghost small" @onclick="LoadAsync">Tentar outra vez</button>
+        </div>
+    }
+
+    @if (_vacations is null || _visited is null)
+    {
+        if (_loadError is null)
+        {
+            <p class="muted">A carregar…</p>
+        }
+    }
+    else
+    {
+        <TravelMap Vacations="_vacations" VisitedPlaces="_visited" />
+        <VisitedPlaces Places="_visited" OnAdd="AddAsync" OnDelete="DeleteAsync" />
+    }
+</div>
+
+@code {
+    private List<VacationSummaryDto>? _vacations;
+    private List<VisitedPlaceDto>? _visited;
+    private string? _loadError;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loadError = null;
+        try
+        {
+            var vacations = Api.GetVacationsAsync();
+            var visited = Api.GetVisitedPlacesAsync();
+            _vacations = (await vacations).ToList();
+            _visited = (await visited).ToList();
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"Não foi possível carregar as viagens. {ex.Message}";
+        }
+    }
+
+    private async Task AddAsync(SaveVisitedPlaceRequest request)
+    {
+        var added = await Api.AddVisitedPlaceAsync(request); // errors show in the form
+        _visited = [.. _visited!, added];
+        StateHasChanged(); // chamado pelo formulário (Func, não EventCallback): a página não volta a desenhar-se sozinha
+    }
+
+    private async Task DeleteAsync(VisitedPlaceDto place)
+    {
+        try
+        {
+            await Api.DeleteVisitedPlaceAsync(place.Id);
+            _visited = _visited!.Where(p => p.Id != place.Id).ToList();
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"Não foi possível apagar. {ex.Message}";
+        }
+    }
+}

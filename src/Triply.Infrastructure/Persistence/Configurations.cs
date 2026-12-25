@@ -1,0 +1,150 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Triply.Application.Validation;
+using Triply.Domain.Entities;
+using Triply.Infrastructure.Identity;
+
+namespace Triply.Infrastructure.Persistence;
+
+// Configuração Fluent API de cada tabela.
+//
+// Política de eliminação: apagar uma conta apaga os dados dessa conta (RGPD), por isso todas as
+// tabelas com UserId têm uma foreign key para AspNetUsers com cascade. Apagar uma viagem apaga
+// o plano, os membros, os gostos e os comentários dessa viagem. Não há outros cascades.
+
+internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
+{
+    public void Configure(EntityTypeBuilder<AppUser> builder)
+    {
+        // O Identity já define a tabela AspNetUsers e os índices únicos de email e username
+        builder.Property(u => u.DisplayName).IsRequired().HasMaxLength(AccountValidator.NameMaxLength);
+        builder.Property(u => u.Bio).HasMaxLength(AccountValidator.BioMaxLength);
+        builder.Property(u => u.AvatarUrl).HasMaxLength(500);
+        builder.Property(u => u.CountryCode).HasMaxLength(2).IsFixedLength();
+        builder.Property(u => u.UserName).HasMaxLength(AccountValidator.UsernameMaxLength);
+        builder.Property(u => u.NormalizedUserName).HasMaxLength(AccountValidator.UsernameMaxLength);
+        builder.Property(u => u.Email).HasMaxLength(AccountValidator.EmailMaxLength);
+        builder.Property(u => u.NormalizedEmail).HasMaxLength(AccountValidator.EmailMaxLength);
+
+        // O índice de email do Identity não é único: este é, para garantir um email por conta
+        builder.HasIndex(u => u.NormalizedEmail).IsUnique().HasDatabaseName("IX_AspNetUsers_NormalizedEmail_Unique");
+    }
+}
+
+internal sealed class CalendarEventConfiguration : IEntityTypeConfiguration<CalendarEvent>
+{
+    public void Configure(EntityTypeBuilder<CalendarEvent> builder)
+    {
+        builder.ToTable("Events", t => t.HasCheckConstraint("CK_Events_Dates", "\"EndDate\" >= \"StartDate\""));
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Title).IsRequired().HasMaxLength(CalendarEventValidator.TitleMaxLength);
+        builder.Property(e => e.Notes).HasMaxLength(CalendarEventValidator.NotesMaxLength);
+        builder.Property(e => e.Type).HasConversion<string>().HasMaxLength(20);
+
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+
+        // Consulta típica: as entradas deste utilizador neste intervalo de datas
+        builder.HasIndex(e => new { e.UserId, e.StartDate, e.EndDate });
+
+        // O feed: viagens públicas de toda a gente, das mais recentes para as mais antigas
+        builder.HasIndex(e => new { e.IsPublic, e.PublishedAtUtc });
+    }
+}
+
+internal sealed class VacationPlanConfiguration : IEntityTypeConfiguration<VacationPlan>
+{
+    public void Configure(EntityTypeBuilder<VacationPlan> builder)
+    {
+        builder.ToTable("VacationPlans");
+        builder.HasKey(p => p.EventId);
+
+        // O plano é um documento JSON (jsonb no PostgreSQL)
+        builder.Property(p => p.Content).IsRequired().HasColumnType("jsonb");
+
+        // Apagar a entrada apaga o plano
+        builder.HasOne<CalendarEvent>()
+            .WithOne()
+            .HasForeignKey<VacationPlan>(p => p.EventId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class UserSettingsConfiguration : IEntityTypeConfiguration<UserSettings>
+{
+    public void Configure(EntityTypeBuilder<UserSettings> builder)
+    {
+        builder.ToTable("UserSettings");
+        builder.HasKey(s => s.UserId);
+
+        builder.Property(s => s.MunicipalHolidayName).HasMaxLength(SettingsValidator.MunicipalNameMaxLength);
+
+        builder.HasOne<AppUser>().WithOne().HasForeignKey<UserSettings>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class VisitedPlaceConfiguration : IEntityTypeConfiguration<VisitedPlace>
+{
+    public void Configure(EntityTypeBuilder<VisitedPlace> builder)
+    {
+        builder.ToTable("VisitedPlaces");
+        builder.HasKey(p => p.Id);
+
+        builder.Property(p => p.Name).IsRequired().HasMaxLength(VisitedPlaceValidator.NameMaxLength);
+        builder.Property(p => p.Country).HasMaxLength(VisitedPlaceValidator.CountryMaxLength);
+
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(p => new { p.UserId, p.Year });
+    }
+}
+
+internal sealed class TripMemberConfiguration : IEntityTypeConfiguration<TripMember>
+{
+    public void Configure(EntityTypeBuilder<TripMember> builder)
+    {
+        builder.ToTable("TripMembers");
+        builder.HasKey(m => new { m.EventId, m.UserId });
+
+        // "Viagens a que fui adicionado"
+        builder.HasIndex(m => m.UserId);
+
+        // Apagar a viagem tira as pessoas dela
+        builder.HasOne<CalendarEvent>().WithMany().HasForeignKey(m => m.EventId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class TripLikeConfiguration : IEntityTypeConfiguration<TripLike>
+{
+    public void Configure(EntityTypeBuilder<TripLike> builder)
+    {
+        builder.ToTable("TripLikes");
+        builder.HasKey(l => new { l.EventId, l.UserId });
+        builder.HasIndex(l => l.UserId);
+
+        // Apagar a viagem apaga os gostos dela
+        builder.HasOne<CalendarEvent>().WithMany().HasForeignKey(l => l.EventId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class TripCommentConfiguration : IEntityTypeConfiguration<TripComment>
+{
+    public void Configure(EntityTypeBuilder<TripComment> builder)
+    {
+        builder.ToTable("TripComments");
+        builder.HasKey(c => c.Id);
+
+        builder.Property(c => c.Text).IsRequired().HasMaxLength(TripCommentValidator.TextMaxLength);
+
+        // Os comentários de uma viagem por ordem, e "os meus comentários" (exportar e apagar a conta)
+        builder.HasIndex(c => new { c.EventId, c.CreatedAtUtc });
+        builder.HasIndex(c => c.UserId);
+
+        // Apagar a viagem apaga os comentários dela
+        builder.HasOne<CalendarEvent>().WithMany().HasForeignKey(c => c.EventId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
