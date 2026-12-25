@@ -1,0 +1,65 @@
+@page "/account/email"
+@attribute [ExcludeFromInteractiveRouting]
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@layout PublicLayout
+@inject HttpClient Api
+
+<PageTitle>Mudar email · Triply</PageTitle>
+<HeadContent><meta name="robots" content="noindex" /></HeadContent>
+
+<div class="auth-page">
+    @if (_sent)
+    {
+        <div class="card auth-card">
+            <h1>Vê o teu email novo</h1>
+            <p role="status">Enviámos um link para <strong>@Input.NewEmail</strong>. O email da tua conta só muda quando o abrires. É válido durante 24 horas.</p>
+            <a class="btn primary" href="settings">Voltar ao perfil</a>
+        </div>
+    }
+    else
+    {
+        <EditForm Model="Input" FormName="change-email" OnValidSubmit="SendAsync" class="card auth-card" Enhance="false">
+            <h1>Mudar email</h1>
+            <p class="muted">Enviamos um link para o email novo, para confirmarmos que é teu.</p>
+
+            @foreach (var error in _errors)
+            {
+                <p class="form-error" role="alert">@error</p>
+            }
+
+            <label class="field">
+                <span>Email novo</span>
+                <InputText type="email" @bind-Value="Input.NewEmail" class="input" maxlength="@AccountValidator.EmailMaxLength" autocomplete="email" required autofocus />
+            </label>
+            <label class="field">
+                <span>Password atual</span>
+                <InputText type="password" @bind-Value="Input.Password" class="input" autocomplete="current-password" required />
+            </label>
+            <button type="submit" class="btn primary large">Enviar link</button>
+            <p class="auth-switch"><a href="settings">Cancelar</a></p>
+        </EditForm>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromForm]
+    private EmailForm Input { get; set; } = default!;
+
+    private IReadOnlyList<string> _errors = [];
+    private bool _sent;
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task SendAsync()
+    {
+        _errors = await AuthRequests.PostAsync(Api, "api/me/email", new ChangeEmailRequest(Input.NewEmail, Input.Password));
+        _sent = _errors.Count == 0;
+        Input.Password = "";
+    }
+
+    private sealed class EmailForm
+    {
+        public string NewEmail { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+}

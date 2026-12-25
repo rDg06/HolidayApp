@@ -87,8 +87,20 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
         await EnsureSuccessAsync(response, ct);
     }
 
-    public Task<FeedPageDto> GetFeedAsync(int skip, CancellationToken ct = default) =>
-        GetAsync<FeedPageDto>($"api/feed?skip={skip}", ct);
+    public Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default) =>
+        GetAsync<FeedPageDto>($"api/feed?skip={skip}" + (username is null ? "" : $"&user={Uri.EscapeDataString(username)}"), ct);
+
+    public async Task<ProfileDto?> GetProfileAsync(string username, CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync($"api/profiles/{Uri.EscapeDataString(username)}", ct);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return null;
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<ProfileDto>(ct);
+    }
+
+    public Task<AccountDto> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct = default) =>
+        SendAsync<UpdateProfileRequest, AccountDto>(HttpMethod.Put, "api/me/profile", request, ct);
 
     public async Task<TripLikesDto> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default)
     {

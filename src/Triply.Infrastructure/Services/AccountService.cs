@@ -35,7 +35,7 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
 
     public async Task<AccountDto?> GetAsync(Guid userId, CancellationToken ct = default) =>
         await db.Users.AsNoTracking().Where(u => u.Id == userId)
-            .Select(u => new AccountDto(u.DisplayName, u.Email ?? "", u.UserName, u.EmailConfirmed))
+            .Select(u => new AccountDto(u.DisplayName, u.Email ?? "", u.UserName, u.EmailConfirmed, u.Bio, u.CountryCode))
             .FirstOrDefaultAsync(ct);
 
     public async Task<AccountResult> RenameAsync(Guid userId, string? name, CancellationToken ct = default)
@@ -49,6 +49,38 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
 
         user.DisplayName = name!.Trim();
         return Done(user, await users.UpdateAsync(user));
+    }
+
+    public async Task<AccountResult> UpdateProfileAsync(Guid userId, UpdateProfileRequest request, CancellationToken ct = default)
+    {
+        var errors = AccountValidator.ValidateProfile(request.Bio, request.CountryCode);
+        if (errors.Count > 0)
+            return AccountResult.Failed(errors);
+
+        if (await users.FindByIdAsync(userId.ToString()) is not { } user)
+            return AccountResult.Failed(NoLongerExists);
+
+        user.Bio = string.IsNullOrWhiteSpace(request.Bio) ? null : request.Bio.Trim();
+        user.CountryCode = string.IsNullOrWhiteSpace(request.CountryCode) ? null : request.CountryCode;
+        return Done(user, await users.UpdateAsync(user));
+    }
+
+    public async Task<ProfileDto?> GetProfileAsync(string? username, Guid viewerId, CancellationToken ct = default)
+    {
+        var name = users.NormalizeName(AccountValidator.NormaliseUsername(username));
+        var user = await db.Users.AsNoTracking()
+            .Where(u => u.NormalizedUserName == name)
+            .Select(u => new { u.Id, u.UserName, u.DisplayName, u.Bio, u.CountryCode, u.CreatedAt })
+            .FirstOrDefaultAsync(ct);
+        if (user is null)
+            return null;
+
+        // Só conta o que qualquer pessoa pode ver: o número de viagens privadas não se revela
+        var trips = await db.Events.IgnoreQueryFilters()
+            .CountAsync(e => e.UserId == user.Id && e.IsPublic && e.Type == EventType.Vacation, ct);
+
+        return new ProfileDto(user.UserName ?? "", user.DisplayName, user.Bio, user.CountryCode,
+            DateOnly.FromDateTime(user.CreatedAt.UtcDateTime), trips, user.Id == viewerId);
     }
 
     public async Task<AccountResult> ChangeUsernameAsync(Guid userId, string? username, CancellationToken ct = default)
@@ -144,7 +176,7 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
         };
     }
 
-    private static AccountDto ToDto(AppUser user) => new(user.DisplayName, user.Email ?? "", user.UserName, user.EmailConfirmed);
+    private static AccountDto ToDto(AppUser user) => new(user.DisplayName, user.Email ?? "", user.UserName, user.EmailConfirmed, user.Bio, user.CountryCode);
 
     private static AccountResult Done(AppUser user, IdentityResult result) =>
         result.Succeeded ? AccountResult.Ok(user.Id, ToDto(user)) : AccountResult.Failed(result.Errors.Select(e => e.Description));

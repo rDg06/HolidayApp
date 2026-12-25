@@ -100,8 +100,27 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
         return Task.CompletedTask;
     }
 
-    public Task<FeedPageDto> GetFeedAsync(int skip, CancellationToken ct = default) =>
-        Task.FromResult(new FeedPageDto(FeedTrips.Skip(skip).Take(FeedPageSize).ToList(), FeedTrips.Count > skip + FeedPageSize));
+    /// <summary>Perfis que existem, por nome de utilizador.</summary>
+    public Dictionary<string, ProfileDto> Profiles { get; } = [];
+
+    public Task<ProfileDto?> GetProfileAsync(string username, CancellationToken ct = default) =>
+        Task.FromResult(Profiles.GetValueOrDefault(username));
+
+    public Task<AccountDto> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct = default)
+    {
+        Me = Me! with
+        {
+            Bio = string.IsNullOrWhiteSpace(request.Bio) ? null : request.Bio.Trim(),
+            CountryCode = string.IsNullOrWhiteSpace(request.CountryCode) ? null : request.CountryCode,
+        };
+        return Task.FromResult(Me);
+    }
+
+    public Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default)
+    {
+        var trips = FeedTrips.Where(t => username is null || t.Owner.Username == username).ToList();
+        return Task.FromResult(new FeedPageDto(trips.Skip(skip).Take(FeedPageSize).ToList(), trips.Count > skip + FeedPageSize));
+    }
 
     public Task<TripLikesDto> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default)
     {

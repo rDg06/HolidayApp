@@ -1,0 +1,69 @@
+@* Biografia e país, na página "Perfil e definições" *@
+@inject ICalendarApi Api
+
+<form class="profile-editor" @onsubmit="SaveAsync">
+    <label class="field">
+        <span>Sobre mim <span class="muted small">(@_bio.Trim().Length/@AccountValidator.BioMaxLength)</span></span>
+        <textarea class="input" rows="3" maxlength="@AccountValidator.BioMaxLength" aria-label="Sobre mim"
+                  placeholder="Ex.: sempre à procura da próxima ilha." @bind="_bio" @bind:event="oninput"></textarea>
+    </label>
+    <label class="field">
+        <span>País</span>
+        <select class="input" aria-label="País" @bind="_country">
+            <option value="">Não mostrar</option>
+            @foreach (var country in Countries.All)
+            {
+                <option value="@country.Code">@country.Name</option>
+            }
+        </select>
+    </label>
+    <div class="editor-actions">
+        <button type="submit" class="btn small" disabled="@(!Changed || _saving)">@(_saving ? "A guardar…" : "Guardar perfil")</button>
+        @if (_saved && !Changed)
+        {
+            <span class="saved" role="status">Guardado ✓</span>
+        }
+    </div>
+    @if (_error is not null)
+    {
+        <p class="form-errors" role="alert">@_error</p>
+    }
+</form>
+
+@code {
+    [Parameter, EditorRequired] public AccountDto Account { get; set; } = default!;
+    [Parameter] public EventCallback<AccountDto> AccountChanged { get; set; }
+
+    private string _bio = "";
+    private string _country = "";
+    private bool _saving;
+    private bool _saved;
+    private string? _error;
+
+    private bool Changed => _bio.Trim() != (Account.Bio ?? "") || _country != (Account.CountryCode ?? "");
+
+    protected override void OnInitialized() => (_bio, _country) = (Account.Bio ?? "", Account.CountryCode ?? "");
+
+    private async Task SaveAsync()
+    {
+        if (!Changed)
+            return;
+
+        _saving = true;
+        _saved = false;
+        _error = null;
+        try
+        {
+            await AccountChanged.InvokeAsync(await Api.UpdateProfileAsync(new UpdateProfileRequest(_bio, _country)));
+            _saved = true;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

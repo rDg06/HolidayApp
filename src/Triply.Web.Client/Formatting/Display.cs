@@ -53,6 +53,9 @@ public static class Display
         return date.Year == DateOnly.FromDateTime(now).Year ? Short(date) : $"{Short(date)} {date.Year}";
     }
 
+    /// <summary>A inicial do nome, para o círculo de quem não tem fotografia.</summary>
+    public static string Initial(string name) => name.Length == 0 ? "?" : name[..1].ToUpperInvariant();
+
     public static string Days(int n) => n == 1 ? "1 dia" : $"{n} dias";
     public static string Workdays(int n) => n == 1 ? "1 dia útil" : $"{n} dias úteis";
 

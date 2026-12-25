@@ -290,6 +290,16 @@ public static class AccountValidator
         return cleanName.Length > NameMaxLength ? [$"O nome não pode ter mais de {NameMaxLength} caracteres."] : [];
     }
 
+    public static List<string> ValidateProfile(string? bio, string? countryCode)
+    {
+        var errors = new List<string>();
+        if ((bio ?? "").Trim().Length > BioMaxLength)
+            errors.Add($"A biografia não pode ter mais de {BioMaxLength} caracteres.");
+        if (!string.IsNullOrWhiteSpace(countryCode) && !Countries.IsValid(countryCode))
+            errors.Add("Escolhe um país da lista.");
+        return errors;
+    }
+
     public static List<string> ValidatePassword(string? password)
     {
         if ((password ?? "").Length < PasswordMinLength)

@@ -1,0 +1,62 @@
+@page "/confirm-email-change"
+@attribute [ExcludeFromInteractiveRouting]
+@layout PublicLayout
+@inject HttpClient Api
+
+<PageTitle>Confirmar email novo · Triply</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+</HeadContent>
+
+@* Com um botão, pela mesma razão que a página de confirmar o email (ver ConfirmEmail.razor) *@
+<div class="auth-page">
+    @if (_changed)
+    {
+        <div class="card auth-card">
+            <h1>Email alterado</h1>
+            <p role="status">A tua conta já usa o email novo. Por segurança, as sessões abertas terminam: entra outra vez.</p>
+            <a class="btn primary large" href="login">Entrar</a>
+        </div>
+    }
+    else
+    {
+        <EditForm Model="Input" FormName="confirm-email-change" OnValidSubmit="ConfirmAsync" class="card auth-card" Enhance="false">
+            <h1>Usar este email</h1>
+
+            @foreach (var error in _errors)
+            {
+                <p class="form-error" role="alert">@error</p>
+            }
+
+            @if (_errors.Count > 0)
+            {
+                <p class="auth-switch"><a href="account/email">Pedir outro link</a></p>
+            }
+            else
+            {
+                <p class="muted">Carrega no botão para a tua conta passar a usar este email.</p>
+                <button type="submit" class="btn primary large">Mudar email</button>
+            }
+        </EditForm>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "user")]
+    private string? UserId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "token")]
+    private string? Token { get; set; }
+
+    private object Input { get; } = new();
+    private IReadOnlyList<string> _errors = [];
+    private bool _changed;
+
+    private async Task ConfirmAsync()
+    {
+        _ = Guid.TryParse(UserId, out var id);
+        _errors = await AuthRequests.PostAsync(Api, "api/auth/confirm-email-change", new ConfirmEmailRequest(id, Token ?? ""));
+        _changed = _errors.Count == 0;
+    }
+}

@@ -1,0 +1,75 @@
+@* Lista de viagens públicas, com "ver mais antigas". Usada no feed (toda a gente) e nos perfis (uma pessoa). *@
+@inject ICalendarApi Api
+
+<div class="trip-feed">
+    @if (_trips.Count == 0 && _loading)
+    {
+        <p class="muted">A carregar…</p>
+    }
+    else if (_trips.Count == 0 && _error is null)
+    {
+        @Empty
+    }
+    else if (_trips.Count > 0)
+    {
+        <ul class="plain-list feed-list" aria-label="Viagens públicas">
+            @foreach (var trip in _trips)
+            {
+                <li @key="trip.Id"><FeedPost Trip="trip" /></li>
+            }
+        </ul>
+    }
+
+    @if (_error is not null)
+    {
+        <div class="alert" role="alert">
+            <span>@_error</span>
+            <button type="button" class="btn ghost small" @onclick="LoadMoreAsync">Tentar outra vez</button>
+        </div>
+    }
+    else if (_hasMore)
+    {
+        <button type="button" class="btn feed-more" disabled="@_loading" @onclick="LoadMoreAsync">
+            @(_loading ? "A carregar…" : "Ver viagens mais antigas")
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>Só as viagens desta pessoa. Null: as de toda a gente.</summary>
+    [Parameter] public string? Username { get; set; }
+
+    /// <summary>O que mostrar quando não há viagens.</summary>
+    [Parameter] public RenderFragment? Empty { get; set; }
+
+    private readonly List<FeedTripDto> _trips = [];
+    private bool _hasMore;
+    private bool _loading;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadMoreAsync();
+
+    /// <summary>A página seguinte (a primeira, quando a lista está vazia).</summary>
+    private async Task LoadMoreAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var page = await Api.GetFeedAsync(_trips.Count, Username);
+
+            // Uma viagem tornada pública entretanto empurra as outras: nunca mostrar a mesma duas vezes
+            var shown = _trips.Select(t => t.Id).ToHashSet();
+            _trips.AddRange(page.Trips.Where(t => shown.Add(t.Id)));
+            _hasMore = page.HasMore;
+        }
+        catch (Exception ex)
+        {
+            _error = $"Não foi possível carregar as viagens. {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

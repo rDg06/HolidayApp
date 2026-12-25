@@ -42,7 +42,13 @@ public interface ICalendarApi
     Task RemoveTripMemberAsync(Guid eventId, string username, CancellationToken ct = default);
 
     /// <summary>A page of the feed (public trips of everyone, newest first).</summary>
-    Task<FeedPageDto> GetFeedAsync(int skip, CancellationToken ct = default);
+    Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default);
+
+    /// <summary>O perfil de alguém, ou null se não existir.</summary>
+    Task<ProfileDto?> GetProfileAsync(string username, CancellationToken ct = default);
+
+    /// <summary>Muda a minha biografia e o meu país.</summary>
+    Task<AccountDto> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct = default);
 
     /// <summary>Likes (or unlikes) a trip.</summary>
     Task<TripLikesDto> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default);

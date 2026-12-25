@@ -5,14 +5,16 @@
 
 <article class="card feed-post" aria-labelledby="@($"post-{Trip.Id}")">
     <header class="post-who">
-        <span class="avatar" aria-hidden="true">@Initial(Trip.Owner.Name)</span>
-        <span class="post-person">
-            <strong>@(Trip.IsMine ? "Tu" : Trip.Owner.Name)</strong>
-            @if (Trip.Owner.Username.Length > 0)
-            {
-                <span class="muted small">@@@Trip.Owner.Username</span>
-            }
-        </span>
+        <a class="post-author" href="profile/@Trip.Owner.Username">
+            <span class="avatar" aria-hidden="true">@Display.Initial(Trip.Owner.Name)</span>
+            <span class="post-person">
+                <strong>@(Trip.IsMine ? "Tu" : Trip.Owner.Name)</strong>
+                @if (Trip.Owner.Username.Length > 0)
+                {
+                    <span class="muted small">@@@Trip.Owner.Username</span>
+                }
+            </span>
+        </a>
         <time class="muted small post-when" datetime="@Trip.PublishedAtUtc.ToString("o")">@Display.Ago(Trip.PublishedAtUtc)</time>
     </header>
 
@@ -72,7 +74,7 @@
                     var c = comment;
                     <li @key="c.Id" class="comment">
                         <span class="comment-text">
-                            <strong>@(c.Author.Username.Length > 0 ? c.Author.Username : c.Author.Name)</strong>
+                            <a class="comment-author" href="profile/@c.Author.Username"><strong>@(c.Author.Username.Length > 0 ? c.Author.Username : c.Author.Name)</strong></a>
                             @c.Text
                         </span>
                         <span class="muted small comment-when">@Display.Ago(c.CreatedAtUtc)</span>
@@ -131,7 +133,6 @@
         _mapPlaces = Trip.Places.Count;
     }
 
-    private static string Initial(string name) => name.Length == 0 ? "?" : name[..1].ToUpperInvariant();
 
     /// <summary>The heart changes at once; if the server says no, it goes back.</summary>
     private async Task ToggleLikeAsync()

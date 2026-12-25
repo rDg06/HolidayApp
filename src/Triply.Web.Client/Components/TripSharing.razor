@@ -37,7 +37,7 @@
 
     <ul class="plain-list people" aria-label="Pessoas nesta viagem">
         <li>
-            <span class="avatar" aria-hidden="true">@Initial(Sharing.Owner.Name)</span>
+            <span class="avatar" aria-hidden="true">@Display.Initial(Sharing.Owner.Name)</span>
             <span class="person">
                 <strong>@Sharing.Owner.Name@(Sharing.IsOwner ? " (tu)" : null)</strong>
                 @if (Sharing.Owner.Username.Length > 0)
@@ -52,7 +52,7 @@
             var m = member;
             var isMe = m.Username == MyUsername;
             <li>
-                <span class="avatar" aria-hidden="true">@Initial(m.Name)</span>
+                <span class="avatar" aria-hidden="true">@Display.Initial(m.Name)</span>
                 <span class="person">
                     <strong>@m.Name@(isMe ? " (tu)" : null)</strong>
                     <span class="muted small">@@@m.Username</span>
@@ -121,7 +121,6 @@
     private bool _busy;
     private string? _error;
 
-    private static string Initial(string name) => name.Length == 0 ? "?" : name[..1].ToUpperInvariant();
 
     private Task SetPublicAsync(bool isPublic) =>
         isPublic == Sharing.IsPublic ? Task.CompletedTask : RunAsync(() => Api.SetTripPublicAsync(EventId, isPublic));

@@ -95,6 +95,11 @@ public static class AuthEndpoints
             ToResult(await emails.ConfirmAsync(request.UserId, request.Token, ct)))
         .RequireRateLimiting(AuthenticationSetup.RateLimitPolicy);
 
+        // POST /api/auth/confirm-email-change — passa a usar o email novo, com o código do email
+        group.MapPost("/confirm-email-change", async (ConfirmEmailRequest request, IAccountEmailService emails, CancellationToken ct) =>
+            ToResult(await emails.ConfirmEmailChangeAsync(request.UserId, request.Token, ct)))
+        .RequireRateLimiting(AuthenticationSetup.RateLimitPolicy);
+
         // GET /api/auth/registration — se o registo pede código de convite (para a página de registo)
         group.MapGet("/registration", (IConfiguration configuration) =>
             Results.Ok(new RegistrationOptionsDto(InviteCode(configuration) is not null)));

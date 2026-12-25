@@ -15,6 +15,15 @@ public interface IAccountEmailService
     /// </summary>
     Task<bool> SendPasswordResetAsync(string? email, CancellationToken ct = default);
 
+    /// <summary>
+    /// Envia para o email novo um link que faz a mudança, e avisa o email atual. Pede a password.
+    /// O email da conta não muda até o link ser aberto. Devolve os erros a mostrar, ou nenhum.
+    /// </summary>
+    Task<IReadOnlyList<string>> SendEmailChangeAsync(Guid userId, string? newEmail, string? password, CancellationToken ct = default);
+
+    /// <summary>Passa a usar o email novo, com o código do link. Termina todas as sessões.</summary>
+    Task<IReadOnlyList<string>> ConfirmEmailChangeAsync(Guid userId, string? token, CancellationToken ct = default);
+
     /// <summary>Confirma o email com o código do link. Devolve os erros a mostrar, ou nenhum.</summary>
     Task<IReadOnlyList<string>> ConfirmAsync(Guid userId, string? token, CancellationToken ct = default);
 
