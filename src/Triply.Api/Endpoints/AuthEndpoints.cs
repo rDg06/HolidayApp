@@ -25,7 +25,7 @@ public static class AuthEndpoints
 
         // POST /api/auth/register — cria a conta e inicia sessão
         group.MapPost("/register", async (RegisterRequest request, IConfiguration configuration, IAccountService accounts,
-            UserManager<AppUser> users, SignInManager<AppUser> signIn, CancellationToken ct) =>
+            IAccountEmailService emails, UserManager<AppUser> users, SignInManager<AppUser> signIn, CancellationToken ct) =>
         {
             if (InviteCode(configuration) is { } code && !Matches(request.InviteCode ?? "", code))
             {
@@ -37,6 +37,7 @@ public static class AuthEndpoints
             if (!result.Succeeded || await users.FindByIdAsync(result.UserId!.Value.ToString()) is not { } user)
                 return Errors(result.Errors);
 
+            await emails.SendConfirmationAsync(user.Id, ct);
             await signIn.SignInAsync(user, isPersistent: true);
             return Results.Ok(ToSession(user));
         })
@@ -77,6 +78,23 @@ public static class AuthEndpoints
             return Results.NoContent();
         });
 
+        // POST /api/auth/forgot-password — a resposta é sempre igual: não revela que emails têm conta
+        group.MapPost("/forgot-password", async (ForgotPasswordRequest request, IAccountEmailService emails, CancellationToken ct) =>
+            await emails.SendPasswordResetAsync(request.Email, ct)
+                ? Results.NoContent()
+                : Errors("Este servidor ainda não envia emails. Pede ajuda a quem gere o Triply."))
+        .RequireRateLimiting(AuthenticationSetup.RateLimitPolicy);
+
+        // POST /api/auth/reset-password — com o código do email
+        group.MapPost("/reset-password", async (ResetPasswordRequest request, IAccountEmailService emails, CancellationToken ct) =>
+            ToResult(await emails.ResetPasswordAsync(request.UserId, request.Token, request.Password, ct)))
+        .RequireRateLimiting(AuthenticationSetup.RateLimitPolicy);
+
+        // POST /api/auth/confirm-email — com o código do email
+        group.MapPost("/confirm-email", async (ConfirmEmailRequest request, IAccountEmailService emails, CancellationToken ct) =>
+            ToResult(await emails.ConfirmAsync(request.UserId, request.Token, ct)))
+        .RequireRateLimiting(AuthenticationSetup.RateLimitPolicy);
+
         // GET /api/auth/registration — se o registo pede código de convite (para a página de registo)
         group.MapGet("/registration", (IConfiguration configuration) =>
             Results.Ok(new RegistrationOptionsDto(InviteCode(configuration) is not null)));
@@ -101,6 +119,9 @@ public static class AuthEndpoints
         new(user.Id, user.UserName ?? "", user.DisplayName, user.Email ?? "");
 
     private static IResult WrongCredentials() => Errors("O email, o nome de utilizador ou a password estão errados.");
+
+    private static IResult ToResult(IReadOnlyList<string> errors) =>
+        errors.Count == 0 ? Results.NoContent() : Errors(errors);
 
     private static IResult Errors(params IEnumerable<string> errors) =>
         Results.BadRequest(new AuthErrorDto([.. errors]));

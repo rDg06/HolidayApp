@@ -10,6 +10,11 @@
         <p class="muted">Viagens que a comunidade tornou públicas. As tuas ficam privadas até escolheres "Pública" no plano da viagem.</p>
     </header>
 
+    @if (_me is { EmailConfirmed: false })
+    {
+        <ConfirmEmailNotice Email="@_me.Email" />
+    }
+
     @if (_trips.Count == 0 && _loading)
     {
         <p class="muted">A carregar…</p>
@@ -53,7 +58,22 @@
     private bool _loading;
     private string? _error;
 
-    protected override Task OnInitializedAsync() => LoadMoreAsync();
+    private AccountDto? _me;
+
+    protected override Task OnInitializedAsync() => Task.WhenAll(LoadMoreAsync(), LoadMeAsync());
+
+    /// <summary>Só para o aviso de confirmar o email: se falhar, o feed funciona na mesma.</summary>
+    private async Task LoadMeAsync()
+    {
+        try
+        {
+            _me = await Api.GetMeAsync();
+        }
+        catch (Exception)
+        {
+            // sem aviso
+        }
+    }
 
     /// <summary>A página seguinte (a primeira, quando a lista está vazia).</summary>
     private async Task LoadMoreAsync()

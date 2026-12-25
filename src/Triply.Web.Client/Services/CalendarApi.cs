@@ -112,6 +112,12 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
         await EnsureSuccessAsync(response, ct);
     }
 
+    public async Task SendConfirmationEmailAsync(CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync("api/me/confirmation-email", null, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
     public async Task DeleteMeAsync(CancellationToken ct = default)
     {
         using var response = await http.DeleteAsync("api/me", ct);

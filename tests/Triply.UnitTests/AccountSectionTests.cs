@@ -76,6 +76,26 @@ public sealed class AccountSectionTests : BunitContext
     }
 
     [Fact]
+    public void An_unconfirmed_email_shows_a_notice_that_sends_another_link()
+    {
+        _api.Me = new AccountDto("Ana", "ana@example.com", "ana", EmailConfirmed: false);
+        var cut = Render<AccountSection>();
+
+        cut.Find(".confirm-email button").Click();
+
+        Assert.Equal(1, _api.ConfirmationEmails);
+        Assert.Contains("Enviado", cut.Find(".confirm-email").TextContent);
+    }
+
+    [Fact]
+    public void A_confirmed_email_shows_no_notice()
+    {
+        _api.Me = new AccountDto("Ana", "ana@example.com");
+
+        Assert.Empty(Render<AccountSection>().FindAll(".confirm-email"));
+    }
+
+    [Fact]
     public void Sign_out_posts_to_the_servers_logout_page()
     {
         _api.Me = new AccountDto("Ana", "ana@example.com");

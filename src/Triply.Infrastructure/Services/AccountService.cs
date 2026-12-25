@@ -8,7 +8,7 @@ using Triply.Infrastructure.Persistence;
 namespace Triply.Infrastructure.Services;
 
 /// <summary>Contas sobre o ASP.NET Core Identity (<see cref="UserManager{TUser}"/>).</summary>
-internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> users) : IAccountService
+internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> users, AccountEmailService emails) : IAccountService
 {
     private const string NoLongerExists = "A conta já não existe.";
 
@@ -35,7 +35,7 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
 
     public async Task<AccountDto?> GetAsync(Guid userId, CancellationToken ct = default) =>
         await db.Users.AsNoTracking().Where(u => u.Id == userId)
-            .Select(u => new AccountDto(u.DisplayName, u.Email ?? "", u.UserName))
+            .Select(u => new AccountDto(u.DisplayName, u.Email ?? "", u.UserName, u.EmailConfirmed))
             .FirstOrDefaultAsync(ct);
 
     public async Task<AccountResult> RenameAsync(Guid userId, string? name, CancellationToken ct = default)
@@ -64,7 +64,9 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
         if (clean == user.UserName)
             return AccountResult.Ok(user.Id, ToDto(user));
 
-        return Done(user, await users.SetUserNameAsync(user, clean));
+        // UpdateAsync e não SetUserNameAsync: este muda o security stamp e terminava a sessão
+        user.UserName = clean;
+        return Done(user, await users.UpdateAsync(user));
     }
 
     public async Task<AccountResult> ChangePasswordAsync(Guid userId, string? current, string? replacement, CancellationToken ct = default)
@@ -77,7 +79,10 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
             return AccountResult.Failed(NoLongerExists);
 
         // O Identity verifica a password atual e muda o security stamp
-        return Done(user, await users.ChangePasswordAsync(user, current ?? "", replacement!));
+        var result = await users.ChangePasswordAsync(user, current ?? "", replacement!);
+        if (result.Succeeded)
+            emails.NotifyPasswordChanged(user);
+        return Done(user, result);
     }
 
     public async Task DeleteAsync(Guid userId, CancellationToken ct = default)
@@ -139,7 +144,7 @@ internal sealed class AccountService(TriplyDbContext db, UserManager<AppUser> us
         };
     }
 
-    private static AccountDto ToDto(AppUser user) => new(user.DisplayName, user.Email ?? "", user.UserName);
+    private static AccountDto ToDto(AppUser user) => new(user.DisplayName, user.Email ?? "", user.UserName, user.EmailConfirmed);
 
     private static AccountResult Done(AppUser user, IdentityResult result) =>
         result.Succeeded ? AccountResult.Ok(user.Id, ToDto(user)) : AccountResult.Failed(result.Errors.Select(e => e.Description));

@@ -16,9 +16,15 @@ da secção 16.
 - Interface em PT-PT, layout com barra lateral e barra inferior, e landing page.
 - Docker, CI e README.
 
-**Próxima: fase 2 (utilizadores).**
+**Fase 2 (utilizadores): em curso.**
 
-- Confirmação de email e recuperação de password, o que precisa de um serviço de envio de emails.
+Feito: confirmação de email e recuperação de password. Os emails passam pela `EmailQueue` e saem
+por SMTP (`Triply.Infrastructure/Email`). Publicar e comentar exigem o email confirmado
+(`TripAccess.CanPublishAsync`), e por email só se encontram contas confirmadas.
+
+Falta:
+
+- Mudar de email.
 - Perfil público em `/profile/{username}`.
 - Avatar, que precisa do `IFileStorageService`.
 - Privacidade.
@@ -59,7 +65,8 @@ Já existe e não deve ser duplicado:
 ## Notas práticas deste repositório
 
 - Portas em desenvolvimento: Web em http://localhost:5180 e API em http://localhost:5181. O
-  PostgreSQL arranca com `docker compose up -d postgres`; o script `scripts/dev.ps1` arranca tudo.
+  PostgreSQL e a caixa de correio (http://localhost:8025) arrancam com
+  `docker compose --profile dev up -d postgres mailpit`; o script `scripts/dev.ps1` arranca tudo.
 - Os testes de integração (`tests/Triply.IntegrationTests`) usam Testcontainers e precisam do
   Docker a correr. Os unitários (`tests/Triply.UnitTests`, com bUnit) não.
 - Componentes interativos a correr no servidor não conseguem definir cookies no browser. Tudo o

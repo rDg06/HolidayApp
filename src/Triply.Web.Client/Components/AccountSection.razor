@@ -5,6 +5,10 @@
 
 @if (_account is not null)
 {
+    @if (!_account.EmailConfirmed)
+    {
+        <ConfirmEmailNotice Email="@_account.Email" />
+    }
     <section class="card account" aria-labelledby="account-title">
         <h2 id="account-title">Perfil</h2>
         <form class="account-name" @onsubmit="RenameAsync">

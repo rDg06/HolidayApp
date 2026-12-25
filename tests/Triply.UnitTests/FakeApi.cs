@@ -132,6 +132,15 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
 
     public Task<AccountDto?> GetMeAsync(CancellationToken ct = default) => Task.FromResult(Me);
 
+    /// <summary>Quantas vezes se pediu outro link de confirmação.</summary>
+    public int ConfirmationEmails { get; private set; }
+
+    public Task SendConfirmationEmailAsync(CancellationToken ct = default)
+    {
+        ConfirmationEmails++;
+        return Task.CompletedTask;
+    }
+
     public Task DeleteMeAsync(CancellationToken ct = default)
     {
         MeDeleted = true;

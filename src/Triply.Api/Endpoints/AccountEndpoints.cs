@@ -61,6 +61,13 @@ public static class AccountEndpoints
             return Results.NoContent();
         });
 
+        // POST /api/me/confirmation-email — volta a enviar o link de confirmação
+        group.MapPost("/confirmation-email", async (ClaimsPrincipal user, IAccountEmailService emails, CancellationToken ct) =>
+            UserId(user) is not { } id ? Results.NotFound()
+            : await emails.SendConfirmationAsync(id, ct) ? Results.NoContent()
+            : Results.Problem(title: "Acabámos de te enviar um email. Espera um minuto antes de pedires outro.",
+                statusCode: StatusCodes.Status429TooManyRequests));
+
         // DELETE /api/me — apaga a conta e todos os dados, e termina a sessão
         group.MapDelete("/", async (ClaimsPrincipal user, IAccountService accounts, SignInManager<AppUser> signIn, CancellationToken ct) =>
         {

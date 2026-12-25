@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Triply.Domain.Abstractions;
 using Triply.Domain.Entities;
+using Triply.Infrastructure.Email;
 using Triply.Infrastructure.Identity;
 using Triply.Infrastructure.Persistence;
 
@@ -18,7 +20,7 @@ namespace Triply.Infrastructure.Services;
 /// Só as férias são viagens: as outras entradas nunca são partilhadas.
 /// Esta classe é a proteção contra IDOR: nenhum serviço lê uma viagem de outra pessoa sem passar por aqui.
 /// </summary>
-internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser)
+internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser, IOptions<EmailOptions> email)
 {
     public Guid Me => currentUser.UserId;
 
@@ -44,6 +46,15 @@ internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser)
 
         return ev.IsPublic ? (ev, TripRole.PublicViewer) : (null, TripRole.None);
     }
+
+    public const string ConfirmEmailFirst = "Confirma primeiro o teu email: abre o link que te enviámos, ou pede outro no teu perfil.";
+
+    /// <summary>
+    /// Publicar viagens e comentar exige o email confirmado, contra contas falsas e spam. Num
+    /// servidor sem envio de emails ninguém o conseguiria confirmar, por isso aí não se exige.
+    /// </summary>
+    public async Task<bool> CanPublishAsync(CancellationToken ct) =>
+        !email.Value.Enabled || await db.Users.AnyAsync(u => u.Id == Me && u.EmailConfirmed, ct);
 
     /// <summary>As pessoas (por id) que aparecem junto das viagens, sem os emails.</summary>
     public async Task<Dictionary<Guid, PersonDto>> PeopleAsync(IEnumerable<Guid> userIds, CancellationToken ct)

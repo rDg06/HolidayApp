@@ -1,0 +1,39 @@
+@* Aviso para quem ainda não confirmou o email, com o botão para receber outro link *@
+@inject ICalendarApi Api
+
+<div class="card confirm-email" role="status">
+    <p>
+        <strong>Confirma o teu email.</strong>
+        Enviámos um link para @Email. Até lá podes planear viagens, mas não publicá-las nem comentar.
+    </p>
+    <button type="button" class="btn small" disabled="@_sending" @onclick="SendAsync">@(_sending ? "A enviar…" : "Enviar outro link")</button>
+    @if (_message is not null)
+    {
+        <span class="muted small">@_message</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Email { get; set; } = "";
+
+    private bool _sending;
+    private string? _message;
+
+    private async Task SendAsync()
+    {
+        _sending = true;
+        try
+        {
+            await Api.SendConfirmationEmailAsync();
+            _message = "Enviado. Vê também na pasta de spam.";
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+}

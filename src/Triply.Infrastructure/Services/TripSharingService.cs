@@ -5,11 +5,13 @@ using Triply.Application;
 using Triply.Application.Validation;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Triply.Infrastructure.Email;
 using Triply.Infrastructure.Identity;
 
 namespace Triply.Infrastructure.Services;
 
-internal sealed class TripSharingService(TriplyDbContext db, TripAccess access, UserManager<AppUser> users) : ITripSharingService
+internal sealed class TripSharingService(TriplyDbContext db, TripAccess access, UserManager<AppUser> users, IOptions<EmailOptions> email) : ITripSharingService
 {
     public async Task<TripSharingDto?> GetAsync(Guid eventId, CancellationToken ct = default)
     {
@@ -27,7 +29,10 @@ internal sealed class TripSharingService(TriplyDbContext db, TripAccess access, 
         if (ev.Type != EventType.Vacation)
             return SharingResult.Invalid("Só as férias podem ser partilhadas.");
 
-        // Going from private to public puts the trip at the top of the feed again
+        if (isPublic && !await access.CanPublishAsync(ct))
+            return new(SharingStatus.Forbidden, Error: TripAccess.ConfirmEmailFirst);
+
+        // Passar de privada a pública volta a pôr a viagem no topo do feed
         var publishedAt = isPublic && !ev.IsPublic ? DateTime.UtcNow : ev.PublishedAtUtc;
         await db.Events.IgnoreQueryFilters().Where(e => e.Id == eventId)
             .ExecuteUpdateAsync(s => s
@@ -52,7 +57,7 @@ internal sealed class TripSharingService(TriplyDbContext db, TripAccess access, 
         if (account is null)
             return SharingResult.Invalid(string.IsNullOrWhiteSpace(person)
                 ? "Escreve o email ou o nome de utilizador da pessoa a adicionar."
-                : "Não há nenhuma conta com esse email ou nome de utilizador. A pessoa tem de criar conta primeiro.");
+                : "Não há nenhuma conta com esse email ou nome de utilizador. A pessoa tem de criar conta e confirmar o email primeiro.");
         if (account.Id == ev.UserId)
             return SharingResult.Invalid("És tu: a viagem já é tua.");
         if (await db.TripMembers.AnyAsync(m => m.EventId == eventId && m.UserId == account.Id, ct))
@@ -137,9 +142,13 @@ internal sealed class TripSharingService(TriplyDbContext db, TripAccess access, 
         if (text.Length == 0)
             return null;
 
-        return text.Contains('@') && !text.StartsWith('@')
-            ? await users.FindByEmailAsync(AccountValidator.NormaliseEmail(text))
-            : await users.FindByNameAsync(AccountValidator.NormaliseUsername(text));
+        if (!text.Contains('@') || text.StartsWith('@'))
+            return await users.FindByNameAsync(AccountValidator.NormaliseUsername(text));
+
+        // Por email, só contas com o email confirmado: quem se registou com o email de outra
+        // pessoa não pode receber as viagens privadas que eram para ela
+        var user = await users.FindByEmailAsync(AccountValidator.NormaliseEmail(text));
+        return user is { EmailConfirmed: false } && email.Value.Enabled ? null : user;
     }
 
     private async Task<Guid?> UserIdOfAsync(string username) =>

@@ -57,7 +57,7 @@
     private HttpContext HttpContext { get; set; } = default!;
 
     [SupplyParameterFromForm]
-    private RegisterForm Input { get; set; } = new();
+    private RegisterForm Input { get; set; } = default!;
 
     [SupplyParameterFromQuery(Name = "returnUrl")]
     private string? ReturnUrl { get; set; }
@@ -67,6 +67,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Input ??= new();
         Input.ReturnUrl ??= ReturnUrl;
         if (HttpMethods.IsGet(HttpContext.Request.Method) && HttpContext.User.Identity?.IsAuthenticated == true)
         {
