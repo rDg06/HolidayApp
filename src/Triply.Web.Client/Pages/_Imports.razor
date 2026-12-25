@@ -1,0 +1,4 @@
+@* Todas as páginas da aplicação precisam de sessão. O servidor verifica-a no primeiro pedido e
+   manda para /login quem não a tiver. A API verifica-a outra vez em cada pedido de dados. *@
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]

@@ -1,0 +1,632 @@
+@* Mapa com os locais a visitar: clica no mapa ou pesquisa pelo nome para marcar um. *@
+@using System.Text.Json
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="place-map-root" @ref="_root">
+@if (Places.Count > 0)
+{
+    @* Filtro por dia: mostra só os locais desse dia e o alojamento dessa noite, no mapa e na lista *@
+    <div class="day-filter" role="group" aria-label="Filtrar locais por dia">
+        <button type="button" class="chip" aria-pressed="@(_filter.All ? "true" : "false")" @onclick="() => SetFilterAsync(DayFilter.Everything)">
+            Todos <span class="chip-count">@ToVisit.Count()</span>
+        </button>
+        @for (var day = TripStart; day <= TripEnd; day = day.AddDays(1))
+        {
+            var d = day;
+            var count = ToVisit.Count(p => p.Date == d);
+            <button type="button" class="@ChipCss(d, count)" aria-pressed="@(_filter == DayFilter.On(d) ? "true" : "false")"
+                    @onclick="() => SetFilterAsync(DayFilter.On(d))">
+                @(d == Today ? $"Hoje · {Display.Long(d)}" : Display.Long(d)) <span class="chip-count">@count</span>
+            </button>
+        }
+        @{ var noDay = ToVisit.Count(p => p.Date is null); }
+        @if (Places.Any(p => p.Date is null) || _filter == DayFilter.NoDay)
+        {
+            <button type="button" class="chip" aria-pressed="@(_filter == DayFilter.NoDay ? "true" : "false")" @onclick="() => SetFilterAsync(DayFilter.NoDay)">
+                Sem dia <span class="chip-count">@noDay</span>
+            </button>
+        }
+    </div>
+}
+
+<div class="place-map">
+    <div class="map-area">
+        <div class="map-canvas" @ref="_mapElement" aria-label="Mapa dos locais a visitar"></div>
+        @if (_mapError is not null)
+        {
+            <div class="map-error" role="alert">@_mapError</div>
+        }
+    </div>
+
+    <div class="place-side">
+        <div class="place-search">
+            <input class="input" placeholder="Pesquisar um local (ex.: Coliseu, Roma)" aria-label="Pesquisar um local"
+                   @bind="_query" @bind:event="oninput" @onkeydown="OnSearchKeyDown" />
+            <button type="button" class="btn small" disabled="@_searching" @onclick="SearchAsync">
+                @(_searching ? "…" : "Pesquisar")
+            </button>
+        </div>
+
+        @if (_lodgingSearch is not null)
+        {
+            <p class="small lodging-search" role="status">
+                <PlaceIcon /> Escolhe o resultado certo para o alojamento <strong>@_lodgingSearch.Name</strong>.
+                <button type="button" class="btn ghost small" @onclick="CancelLodgingSearch">Cancelar</button>
+            </p>
+        }
+
+        @if (_searchError is not null)
+        {
+            <p class="small map-search-error" role="alert">@_searchError</p>
+        }
+
+        @if (_results.Count > 0)
+        {
+            <ul class="plain-list search-results" aria-label="Resultados da pesquisa">
+                @foreach (var result in _results)
+                {
+                    var r = result;
+                    <li>
+                        <button type="button" class="search-result" @onclick="() => AddFromSearchAsync(r)">
+                            <strong>@r.Name</strong>
+                            <span class="muted small">@r.Description</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (Places.Count == 0)
+        {
+            <p class="muted small">
+                Clica no mapa ou pesquisa um local para o marcar. Podes arrastar os marcadores para os acertar.
+                Com o botão do tipo (<span class="inline-icon"><PlaceIcon Kind="PlaceKind.Visit" /> ▾</span>) marcas o alojamento, os aeroportos e as estações de metro, autocarro ou comboio.
+            </p>
+        }
+        else
+        {
+            var numbers = PlanPlaceDto.Numbers(Places);
+            var route = Route;
+            var routed = RoutedFor(route);
+            var legs = route.Skip(1).Select((s, i) => (s.Place, Text: LegText(route, routed, i))).ToList();
+            @if (!_filter.All && !Places.Any(p => !p.IsLodging && Visible(p) && !IsReference(p)))
+            {
+                <p class="muted small">Sem locais @(_filter.Day is { } fd ? $"em {Display.Long(fd)}" : "sem dia"). Clica no mapa para juntar um.</p>
+            }
+
+            @if (route.Count > 1)
+            {
+                <div class="route-total small">
+                    <p>
+                        Percurso do dia:
+                        @if (routed is not null)
+                        {
+                            <strong>@Display.Km(routed.Distance / 1000) · @Display.Duration(routed.Duration) @Display.Label(RouteMode)</strong>
+                        }
+                        else
+                        {
+                            <strong>@Display.Km(PlaceRoute.TotalKm(route))</strong>
+                            <span class="muted">
+                                em linha reta@(_routeState switch
+                                {
+                                    RouteState.Loading => " · a calcular o percurso…",
+                                    RouteState.Failed => " · sem percurso por estrada (sem internet ou sem caminho possível)",
+                                    _ => "",
+                                })
+                            </span>
+                        }
+                        <span class="muted"> · arrasta os locais para mudar a ordem</span>
+                    </p>
+                    <div class="route-modes" role="group" aria-label="Como te deslocas">
+                        @foreach (var mode in Enum.GetValues<RouteMode>())
+                        {
+                            var m = mode;
+                            <button type="button" class="chip" aria-pressed="@(RouteMode == m ? "true" : "false")"
+                                    @onclick="() => SetRouteModeAsync(m)">@ModeName(m)</button>
+                        }
+                    </div>
+                </div>
+            }
+
+            <ol class="plain-list place-list">
+                @for (var i = 0; i < Places.Count; i++)
+                {
+                    var index = i;
+                    var p = Places[i];
+                    if (!Visible(p))
+                        continue;
+
+                    // Distância desde a paragem anterior (o alojamento onde chegas aparece no fim do percurso)
+                    var leg = legs.FirstOrDefault(l => ReferenceEquals(l.Place, p));
+
+                    <PlaceItem @key="p"
+                               Place="p"
+                               Number="numbers[index]"
+                               Index="index"
+                               TripStart="TripStart"
+                               TripEnd="TripEnd"
+                               FilterDay="FilterDate"
+                               Leg="@leg.Text"
+                               OnFocus="() => FocusAsync(index)"
+                               KindMenuOpen="ReferenceEquals(_kindMenuFor, p)"
+                               OnToggleKindMenu="() => ToggleKindMenu(p)"
+                               OnRemove="() => RemoveAsync(index)"
+                               OnChanged="ChangedAsync" />
+                }
+            </ol>
+        }
+    </div>
+</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public List<PlanPlaceDto> Places { get; set; } = [];
+    [Parameter] public DateOnly TripStart { get; set; }
+    [Parameter] public DateOnly TripEnd { get; set; }
+
+    /// <summary>Vacation destination: centres the map when there are no places yet and helps find lodgings.</summary>
+    [Parameter] public string? Destination { get; set; }
+
+    /// <summary>Today (can be swapped in tests). During the trip, the map opens on this day.</summary>
+    [Parameter] public DateOnly Today { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+
+    /// <summary>Tells the page the places changed (for the "unsaved" notice).</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    /// <summary>How you get around between places (route and times). Saved with the trip.</summary>
+    [Parameter] public RouteMode RouteMode { get; set; }
+    [Parameter] public EventCallback<RouteMode> RouteModeChanged { get; set; }
+
+    /// <summary>List and map filter: everything, one vacation day, or the places without a day.</summary>
+    private readonly record struct DayFilter(bool All, DateOnly? Day)
+    {
+        public static DayFilter Everything => new(true, null);
+        public static DayFilter NoDay => new(false, null);
+        public static DayFilter On(DateOnly day) => new(false, day);
+    }
+
+    private DayFilter _filter = DayFilter.Everything;
+
+    /// <summary>Place with the kind menu open (only one at a time).</summary>
+    private PlanPlaceDto? _kindMenuFor;
+
+    private void ToggleKindMenu(PlanPlaceDto place) =>
+        _kindMenuFor = ReferenceEquals(_kindMenuFor, place) ? null : place;
+
+    /// <summary>Places to visit (those counted in the filter numbers).</summary>
+    private IEnumerable<PlanPlaceDto> ToVisit => Places.Where(p => p.IsVisit);
+
+    /// <summary>
+    /// Whether the place shows with the current filter: on a day, that day's places and transport,
+    /// that night's lodging and transport without a day (it serves every day); in "No day",
+    /// everything without a date.
+    /// </summary>
+    private bool Visible(PlanPlaceDto p) => _filter switch
+    {
+        { All: true } => true,
+        { Day: { } day } => p.IsLodging ? p.StaysOn(day) : p.Date == day || (p.IsTransport && p.Date is null),
+        _ => p.Date is null,
+    };
+
+    /// <summary>On a day: transport without a day, shown only as a reference (outside the route and the zoom).</summary>
+    private bool IsReference(PlanPlaceDto p) => _filter.Day is not null && p.IsTransport && p.Date is null;
+
+    /// <summary>Positions (in the full list) of the draggable places in view, in order.</summary>
+    private List<int> VisibleVisits =>
+        Places.Select((p, i) => (p, i)).Where(x => !x.p.IsLodging && Visible(x.p)).Select(x => x.i).ToList();
+
+    /// <summary>Route of the filtered day (empty in "All" and "No day").</summary>
+    private List<RouteStop> Route => _filter.Day is { } day ? PlaceRoute.ForDay(Places, day) : [];
+
+    private string ChipCss(DateOnly day, int count) =>
+        "chip" + (count == 0 ? " empty" : "") + (day == Today ? " today" : "");
+
+    private ElementReference _root;
+    private ElementReference _mapElement;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _map;
+    private DotNetObjectReference<PlaceMap>? _self;
+    private string? _drawnSignature;
+    private string? _mapError;
+
+    private string _query = "";
+    private bool _searching;
+    private string? _searchError;
+    private List<SearchResult> _results = [];
+
+    /// <summary>Lodging booking waiting for the right search result to be chosen.</summary>
+    private sealed record LodgingSearch(string Name, DateOnly? From);
+    private LodgingSearch? _lodgingSearch;
+
+    /// <summary>Place search result (comes from JavaScript).</summary>
+    public sealed class SearchResult
+    {
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public double Lat { get; set; }
+        public double Lng { get; set; }
+    }
+
+    protected override void OnInitialized()
+    {
+        // Travelling: open on today
+        if (Today >= TripStart && Today <= TripEnd)
+            _filter = DayFilter.On(Today);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await CreateMapAsync();
+            await UpdateRouteAsync(); // travelling: it opens on a day already
+            return;
+        }
+
+        await RedrawIfChangedAsync(fit: false);
+        await UpdateRouteAsync();
+    }
+
+    private async Task CreateMapAsync()
+    {
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/plan-map.js");
+            _self = DotNetObjectReference.Create(this);
+            _drawnSignature = Signature();
+            _map = await _module.InvokeAsync<IJSObjectReference>("create", _mapElement, _self, MarkerData(), RouteData());
+            await _module.InvokeVoidAsync("attachSortable", _root, _self);
+
+            // "Put on map" asked before the map was ready: search now
+            if (_lodgingSearch is not null && _results.Count == 0)
+            {
+                await SearchAsync();
+                StateHasChanged();
+            }
+
+            // No places: centre on the destination, if there is one
+            if (_map is not null && Places.Count == 0 && !string.IsNullOrWhiteSpace(Destination))
+            {
+                var found = await _module.InvokeAsync<List<SearchResult>>("search", Destination.Trim());
+                if (found is { Count: > 0 })
+                    await _map.InvokeVoidAsync("centerOn", found[0].Lat, found[0].Lng, 12);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page was closed in the meantime
+        }
+        catch (Exception ex)
+        {
+            _mapError = ex is JSException ? ex.Message : $"Não foi possível mostrar o mapa. {ex.Message}";
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>Only redraws the markers when the names, positions, state or route changed.</summary>
+    private async Task RedrawIfChangedAsync(bool fit)
+    {
+        if (_map is null)
+            return;
+
+        var signature = Signature();
+        if (signature == _drawnSignature)
+            return;
+
+        _drawnSignature = signature;
+        await _map.InvokeVoidAsync("setPlaces", MarkerData(), fit, RouteData());
+    }
+
+    /// <summary>Markers of the places visible with the current filter (the index is the position in the full list).</summary>
+    private object[] MarkerData() => MapMarkers.Build(Places, Visible, IsReference);
+
+    /// <summary>Points of the day's route line ([lat, lng], in order).</summary>
+    private object RouteData()
+    {
+        var route = Route;
+        return RoutedFor(route) is { } routed
+            ? new { points = routed.Geometry, exact = true }
+            : new { points = route.Select(s => new[] { s.Place.Latitude, s.Place.Longitude }).ToArray(), exact = false };
+    }
+
+    // ---------- Street route (OpenStreetMap routing service) ----------
+
+    private enum RouteState { None, Loading, Done, Failed }
+
+    private string? _routeKey;
+    private RouteResult? _routeResult;
+    private RouteState _routeState;
+
+    /// <summary>O percurso calculado, se for deste percurso e deste modo (senão, linha reta).</summary>
+    private RouteResult? RoutedFor(List<RouteStop> route) =>
+        route.Count > 1 && _routeState == RouteState.Done && _routeKey == Routing.Key(route.Select(s => s.Place), RouteMode)
+            ? _routeResult
+            : null;
+
+    private string LegText(List<RouteStop> route, RouteResult? routed, int index)
+    {
+        var previous = route[index].Place.Name;
+        if (routed is not null)
+        {
+            var leg = routed.Legs[index];
+            return $"{Display.Km(leg.Distance / 1000)} · {Display.Duration(leg.Duration)} desde {previous}";
+        }
+
+        return $"{Display.Km(route[index + 1].KmFromPrevious ?? 0)} em linha reta desde {previous}";
+    }
+
+    private static string ModeName(RouteMode mode) => mode switch
+    {
+        RouteMode.Car => "Carro",
+        RouteMode.Bike => "Bicicleta",
+        _ => "A pé",
+    };
+
+    private async Task SetRouteModeAsync(RouteMode mode)
+    {
+        if (mode == RouteMode)
+            return;
+
+        RouteMode = mode;
+        await RouteModeChanged.InvokeAsync(mode);
+        await ChangedAsync();
+    }
+
+    /// <summary>Asks for the route when the day's route (or the mode) changes. Runs after each render.</summary>
+    private async Task UpdateRouteAsync()
+    {
+        var route = Route;
+        if (_module is null || route.Count < 2)
+        {
+            _routeKey = null;
+            _routeState = RouteState.None;
+            return;
+        }
+
+        var key = Routing.Key(route.Select(s => s.Place), RouteMode);
+        if (key == _routeKey)
+            return;
+
+        _routeKey = key;
+        _routeResult = null;
+        _routeState = RouteState.Loading;
+        StateHasChanged();
+
+        RouteResult? result = null;
+        var state = RouteState.Failed;
+        try
+        {
+            result = await Routing.GetAsync(_module, route.Select(s => s.Place).ToList(), RouteMode);
+            state = result is null ? RouteState.Failed : RouteState.Done;
+        }
+        catch (Exception)
+        {
+            // Sem internet ou serviço em baixo: fica a linha reta
+        }
+
+        if (_routeKey != key)
+            return; // o dia, a ordem ou o modo mudaram entretanto
+
+        _routeResult = result;
+        _routeState = state;
+        StateHasChanged();
+    }
+
+    private string Signature() => JsonSerializer.Serialize(new { m = MarkerData(), r = RouteData() });
+
+    // ---------- Calls from the map ----------
+
+    [JSInvokable]
+    public async Task OnMapClick(double lat, double lng)
+    {
+        var number = Places.Count(p => p.IsVisit) + 1;
+        Places.Add(new PlanPlaceDto { Name = $"Local {number}", Latitude = lat, Longitude = lng, Date = FilterDate });
+        await ChangedAsync();
+    }
+
+    [JSInvokable]
+    public async Task OnPlaceMoved(int index, double lat, double lng)
+    {
+        if (index < 0 || index >= Places.Count)
+            return;
+
+        Places[index].Latitude = lat;
+        Places[index].Longitude = lng;
+        await ChangedAsync();
+        await RedrawIfChangedAsync(fit: false); // the day's route changes with the marker
+    }
+
+    // ---------- Search ----------
+
+    private async Task OnSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await SearchAsync();
+    }
+
+    private async Task SearchAsync()
+    {
+        if (_module is null || string.IsNullOrWhiteSpace(_query) || _searching)
+            return;
+
+        _searching = true;
+        _searchError = null;
+        try
+        {
+            _results = await _module.InvokeAsync<List<SearchResult>>("search", _query.Trim()) ?? [];
+
+            // Lodging not found with the destination: try with the name only
+            if (_results.Count == 0 && _lodgingSearch is not null && _query.Trim() != _lodgingSearch.Name)
+            {
+                _query = _lodgingSearch.Name;
+                _results = await _module.InvokeAsync<List<SearchResult>>("search", _query) ?? [];
+            }
+
+            if (_results.Count == 0)
+                _searchError = _lodgingSearch is null
+                    ? "Nenhum local encontrado."
+                    : "Não foi possível encontrar o alojamento. Muda o texto da pesquisa, ou clica no mapa e usa o botão da casa.";
+        }
+        catch (Exception ex)
+        {
+            _results = [];
+            _searchError = $"Não foi possível pesquisar. {ex.Message}";
+        }
+        finally
+        {
+            _searching = false;
+        }
+    }
+
+    private async Task AddFromSearchAsync(SearchResult result)
+    {
+        var lodging = _lodgingSearch;
+        var name = lodging?.Name ?? result.Name;
+        if (name.Length > VacationPlanValidator.ShortTextMaxLength)
+            name = name[..VacationPlanValidator.ShortTextMaxLength];
+
+        var place = new PlanPlaceDto { Name = name, Latitude = result.Lat, Longitude = result.Lng, Date = FilterDate };
+        if (lodging is not null)
+        {
+            // From the booking: starts on the booking day and lasts until the end of the trip
+            place.IsLodging = true;
+            place.Date = lodging.From ?? TripStart;
+            place.EndDate = TripEnd;
+            if (!Visible(place))
+                _filter = DayFilter.Everything;
+        }
+
+        Places.Add(place);
+        _results = [];
+        _query = "";
+        _lodgingSearch = null;
+        await ChangedAsync();
+        await RedrawIfChangedAsync(fit: false);
+        await FocusAsync(Places.Count - 1);
+    }
+
+    /// <summary>
+    /// Puts a lodging booking on the map: searches by name (and destination) and lets you choose the
+    /// right result. Called by the page from the booking list.
+    /// </summary>
+    public async Task FindLodgingAsync(string name, DateOnly? from)
+    {
+        _lodgingSearch = new LodgingSearch(name.Trim(), from);
+        _query = string.IsNullOrWhiteSpace(Destination) ? name.Trim() : $"{name.Trim()}, {Destination.Trim()}";
+        _results = [];
+        StateHasChanged();
+
+        try
+        {
+            if (_module is not null)
+                await _module.InvokeVoidAsync("scrollIntoView", _root);
+        }
+        catch (JSException)
+        {
+            // No scrolling: the search goes on
+        }
+
+        await SearchAsync();
+        StateHasChanged();
+    }
+
+    private void CancelLodgingSearch()
+    {
+        _lodgingSearch = null;
+        _results = [];
+        _searchError = null;
+        _query = "";
+    }
+
+    // ---------- Filter ----------
+
+    /// <summary>With a day chosen in the filter, new places go on that day.</summary>
+    private DateOnly? FilterDate => _filter.All ? null : _filter.Day;
+
+    private async Task SetFilterAsync(DayFilter filter)
+    {
+        _filter = filter;
+        StateHasChanged();
+        await RedrawIfChangedAsync(fit: true);
+    }
+
+    // ---------- List ----------
+
+    private async Task FocusAsync(int index)
+    {
+        if (_map is not null)
+            await _map.InvokeVoidAsync("focus", index);
+    }
+
+    // ---------- Drag to change the order (comes from plan-map.js) ----------
+
+    /// <summary>
+    /// Dropped the place <paramref name="from"/> before (or after) the place <paramref name="target"/>.
+    /// The indices are positions in the full list; changes the route order and the numbers.
+    /// </summary>
+    [JSInvokable]
+    public async Task OnReorder(int from, int target, bool after)
+    {
+        if (from == target || from < 0 || target < 0 || from >= Places.Count || target >= Places.Count)
+            return;
+
+        var place = Places[from];
+        var anchor = Places[target];
+        Places.RemoveAt(from);
+        var at = Places.IndexOf(anchor);
+        Places.Insert(after ? at + 1 : at, place);
+
+        await ChangedAsync();
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Keyboard (arrows on the handle): swaps with the previous/next place in view.
+    /// Returns the new position, so the handle keeps the focus.
+    /// </summary>
+    [JSInvokable]
+    public async Task<int> OnReorderStep(int index, int direction)
+    {
+        var order = VisibleVisits;
+        var position = order.IndexOf(index);
+        var target = position + Math.Sign(direction);
+        if (position < 0 || target < 0 || target >= order.Count)
+            return index;
+
+        var other = order[target];
+        (Places[index], Places[other]) = (Places[other], Places[index]);
+        await ChangedAsync();
+        StateHasChanged();
+        return other;
+    }
+
+    private async Task RemoveAsync(int index)
+    {
+        Places.RemoveAt(index);
+        await ChangedAsync();
+    }
+
+    private Task ChangedAsync() => OnChanged.InvokeAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_map is not null)
+            {
+                await _map.InvokeVoidAsync("dispose");
+                await _map.DisposeAsync();
+            }
+
+            if (_module is not null)
+                await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Nothing to clean up: the browser has already closed the page
+        }
+
+        _self?.Dispose();
+    }
+}

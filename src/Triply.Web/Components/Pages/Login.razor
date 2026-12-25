@@ -1,0 +1,92 @@
+@page "/login"
+@attribute [ExcludeFromInteractiveRouting]
+@layout PublicLayout
+@inject HttpClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Entrar · Triply</PageTitle>
+<HeadContent>
+    <meta name="description" content="Entra na tua conta do Triply." />
+    <meta name="robots" content="noindex" />
+</HeadContent>
+
+<div class="auth-page">
+    <EditForm Model="Input" FormName="login" OnValidSubmit="SignInAsync" class="card auth-card" Enhance="false">
+        <h1>Entrar</h1>
+        <p class="muted">Bem-vindo de volta. Entra com o teu email ou nome de utilizador.</p>
+
+        @foreach (var error in _errors)
+        {
+            <p class="form-error" role="alert">@error</p>
+        }
+
+        <label class="field">
+            <span>Email ou nome de utilizador</span>
+            <InputText @bind-Value="Input.Login" class="input" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus />
+        </label>
+        <label class="field">
+            <span>Password</span>
+            <InputText type="password" @bind-Value="Input.Password" class="input" autocomplete="current-password" required />
+        </label>
+        <label class="check">
+            <InputCheckbox @bind-Value="Input.RememberMe" />
+            <span>Manter a sessão iniciada neste dispositivo</span>
+        </label>
+
+        <input type="hidden" name="Input.ReturnUrl" value="@Input.ReturnUrl" />
+        <button type="submit" class="btn primary large">Entrar</button>
+        <p class="auth-switch">Ainda não tens conta? <a href="@($"register?returnUrl={Uri.EscapeDataString(Input.ReturnUrl ?? "/feed")}")">Criar conta</a></p>
+    </EditForm>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private LoginForm Input { get; set; } = new();
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    private string? ReturnUrl { get; set; }
+
+    private List<string> _errors = [];
+
+    protected override void OnInitialized()
+    {
+        Input.ReturnUrl ??= ReturnUrl;
+        if (HttpMethods.IsGet(HttpContext.Request.Method) && HttpContext.User.Identity?.IsAuthenticated == true)
+            Navigation.NavigateTo(SafeReturnUrl.From(Input.ReturnUrl));
+    }
+
+    private async Task SignInAsync()
+    {
+        try
+        {
+            using var response = await Api.PostAsJsonAsync("api/auth/login", new LoginRequest(Input.Login, Input.Password, Input.RememberMe));
+            if (response.IsSuccessStatusCode)
+            {
+                SessionCookies.CopyToBrowser(response, HttpContext.Response);
+                Navigation.NavigateTo(SafeReturnUrl.From(Input.ReturnUrl));
+                return;
+            }
+
+            _errors = response.StatusCode == System.Net.HttpStatusCode.TooManyRequests
+                ? ["Demasiadas tentativas. Espera um minuto e tenta outra vez."]
+                : [.. (await response.Content.ReadFromJsonAsync<AuthErrorDto>())?.Errors ?? ["Não foi possível entrar."]];
+        }
+        catch (HttpRequestException)
+        {
+            _errors = ["O Triply não está disponível de momento. Tenta daqui a pouco."];
+        }
+
+        Input.Password = "";
+    }
+
+    private sealed class LoginForm
+    {
+        public string Login { get; set; } = "";
+        public string Password { get; set; } = "";
+        public bool RememberMe { get; set; } = true;
+        public string? ReturnUrl { get; set; }
+    }
+}

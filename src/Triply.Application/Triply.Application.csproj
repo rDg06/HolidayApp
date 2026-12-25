@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Casos de utilização: DTOs, validações e interfaces dos serviços.
+    O Triply.Web.Client (WebAssembly) também usa este projeto, por isso não pode ter dependências de servidor.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Triply.Domain\Triply.Domain.csproj" />
+  </ItemGroup>
+</Project>

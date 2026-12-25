@@ -1,0 +1,25 @@
+@* Barra lateral (computador): a marca, as áreas da aplicação e a conta *@
+<aside class="app-sidebar">
+    <a class="brand" href="feed">
+        <img src="favicon.svg" alt="" width="32" height="32" />
+        <span>Triply</span>
+    </a>
+
+    <nav class="sidebar-nav" aria-label="Navegação principal">
+        @foreach (var item in NavItems.Sidebar)
+        {
+            <NavLink href="@item.Href" Match="item.Match">
+                <NavIcon Path="@item.IconPath" />
+                <span>@item.Label</span>
+            </NavLink>
+        }
+    </nav>
+
+    <div class="sidebar-account">
+        <NavLink href="@NavItems.Profile.Href">
+            <NavIcon Path="@NavItems.Profile.IconPath" />
+            <span>Perfil e definições</span>
+        </NavLink>
+        <LogoutButton ShowLabel="true" CssClass="sidebar-logout" />
+    </div>
+</aside>

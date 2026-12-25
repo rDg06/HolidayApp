@@ -1,0 +1,26 @@
+@page "/erro"
+@attribute [ExcludeFromInteractiveRouting]
+@layout PublicLayout
+@using System.Diagnostics
+
+<PageTitle>Erro · Triply</PageTitle>
+<HeadContent><meta name="robots" content="noindex" /></HeadContent>
+
+<div class="auth-page">
+    <div class="card auth-card">
+        <h1>Algo correu mal</h1>
+        <p class="muted">Ocorreu um erro ao mostrar esta página. Já ficou registado; tenta outra vez daqui a pouco.</p>
+        @if (RequestId is not null)
+        {
+            <p class="muted small">Referência do erro: <code>@RequestId</code></p>
+        }
+        <a class="btn primary" href="/">Voltar ao início</a>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId => Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <base href="/" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <meta name="theme-color" content="#273D32" />
+    <meta property="og:site_name" content="Triply" />
+    <meta property="og:locale" content="pt_PT" />
+    <link rel="stylesheet" href="@Assets["css/app.css"]" />
+    <link rel="stylesheet" href="@Assets["Triply.Web.styles.css"]" />
+    <ImportMap />
+    <HeadOutlet @rendermode="PageRenderMode" />
+</head>
+
+<body>
+    <Routes @rendermode="PageRenderMode" />
+
+    <div id="blazor-error-ui" role="alert">
+        Ocorreu um erro inesperado.
+        <a href="." class="reload">Recarregar</a>
+        <span class="dismiss" aria-label="Fechar">✕</span>
+    </div>
+
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+
+</html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    /// <summary>
+    /// As páginas públicas (início, login, registo) são estáticas: renderizadas no servidor, rápidas
+    /// e indexáveis pelos motores de busca. As páginas da aplicação usam Interactive Auto: na
+    /// primeira visita correm no servidor (Blazor Server) e, quando o WebAssembly já está
+    /// descarregado, passam a correr no browser.
+    /// Sem prerender: as páginas da aplicação precisam de sessão e não são indexadas, e assim os
+    /// dados não se carregam duas vezes.
+    /// </summary>
+    private IComponentRenderMode? PageRenderMode =>
+        HttpContext.AcceptsInteractiveRouting() ? new InteractiveAutoRenderMode(prerender: false) : null;
+}

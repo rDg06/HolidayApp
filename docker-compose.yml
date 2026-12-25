@@ -1,0 +1,70 @@
+# Triply com Docker.
+#
+# Desenvolvimento: só a base de dados (a API e a Web correm com `dotnet run` ou pelo Visual Studio)
+#   docker compose up -d postgres
+#
+# Aplicação completa em contentores (PostgreSQL + API + Web), por exemplo num VPS:
+#   docker compose --profile app up -d --build
+#
+# Os segredos vêm do ficheiro .env (fora do Git) ou de variáveis de ambiente. Os valores por
+# omissão abaixo servem apenas para desenvolvimento local.
+
+name: triply
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: triply
+      POSTGRES_USER: triply
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-triply_dev}
+    ports:
+      # Só nesta máquina (127.0.0.1): a base de dados nunca fica exposta à rede
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U triply -d triply"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: src/Triply.Api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__Triply: "Host=postgres;Port=5432;Database=triply;Username=triply;Password=${POSTGRES_PASSWORD:-triply_dev}"
+      # Aplica as migrations ao arrancar. Em produção, faz primeiro um backup (ver README).
+      Database__MigrateOnStartup: ${MIGRATE_ON_STARTUP:-true}
+      Auth__InviteCode: ${INVITE_CODE:-}
+    # Sem "ports": a API só é acessível dentro da rede do Docker, através da Web
+
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: src/Triply.Web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      Api__BaseUrl: "http://api:8080/"
+    volumes:
+      # Chaves dos tokens antiforgery: sobrevivem a reinícios do contentor
+      - web-keys:/home/app/.aspnet/DataProtection-Keys
+    ports:
+      # Atrás de um proxy com HTTPS (Caddy, Nginx, Azure Front Door…) em produção
+      - "${WEB_PORT:-8080}:8080"
+
+volumes:
+  postgres-data:
+  web-keys:

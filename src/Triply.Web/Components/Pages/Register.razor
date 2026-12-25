@@ -1,0 +1,122 @@
+@page "/register"
+@attribute [ExcludeFromInteractiveRouting]
+@layout PublicLayout
+@inject HttpClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Criar conta · Triply</PageTitle>
+<HeadContent>
+    <meta name="description" content="Cria a tua conta no Triply e começa a partilhar e a planear viagens." />
+</HeadContent>
+
+<div class="auth-page">
+    <EditForm Model="Input" FormName="register" OnValidSubmit="RegisterAsync" class="card auth-card" Enhance="false">
+        <h1>Criar conta</h1>
+        <p class="muted">Partilha viagens, descobre destinos e planeia com os amigos.</p>
+
+        @foreach (var error in _errors)
+        {
+            <p class="form-error" role="alert">@error</p>
+        }
+
+        <label class="field">
+            <span>Nome</span>
+            <InputText @bind-Value="Input.Name" class="input" maxlength="@AccountValidator.NameMaxLength" autocomplete="name" required autofocus />
+        </label>
+        <label class="field">
+            <span>Email</span>
+            <InputText type="email" @bind-Value="Input.Email" class="input" maxlength="@AccountValidator.EmailMaxLength" autocomplete="email" required />
+        </label>
+        <label class="field">
+            <span>Nome de utilizador <span class="muted">(opcional: é como os amigos te encontram)</span></span>
+            <InputText @bind-Value="Input.Username" class="input" minlength="@AccountValidator.UsernameMinLength" maxlength="@AccountValidator.UsernameMaxLength"
+                       pattern="@@?[A-Za-z0-9][A-Za-z0-9._]*" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="ex.: ana.silva" />
+        </label>
+        <label class="field">
+            <span>Password <span class="muted">(pelo menos @AccountValidator.PasswordMinLength caracteres)</span></span>
+            <InputText type="password" @bind-Value="Input.Password" class="input" minlength="@AccountValidator.PasswordMinLength"
+                       maxlength="@AccountValidator.PasswordMaxLength" autocomplete="new-password" required />
+        </label>
+        @if (_inviteCodeRequired)
+        {
+            <label class="field">
+                <span>Código de convite <span class="muted">(o Triply está em beta fechada)</span></span>
+                <InputText type="password" @bind-Value="Input.InviteCode" class="input" autocomplete="off" required />
+            </label>
+        }
+
+        <input type="hidden" name="Input.ReturnUrl" value="@Input.ReturnUrl" />
+        <button type="submit" class="btn primary large">Criar conta</button>
+        <p class="muted small">Ao criar conta aceitas os termos de utilização e a política de privacidade do Triply.</p>
+        <p class="auth-switch">Já tens conta? <a href="@($"login?returnUrl={Uri.EscapeDataString(Input.ReturnUrl ?? "/feed")}")">Entrar</a></p>
+    </EditForm>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private RegisterForm Input { get; set; } = new();
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    private string? ReturnUrl { get; set; }
+
+    private List<string> _errors = [];
+    private bool _inviteCodeRequired;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input.ReturnUrl ??= ReturnUrl;
+        if (HttpMethods.IsGet(HttpContext.Request.Method) && HttpContext.User.Identity?.IsAuthenticated == true)
+        {
+            Navigation.NavigateTo(SafeReturnUrl.From(Input.ReturnUrl));
+            return;
+        }
+
+        try
+        {
+            _inviteCodeRequired = (await Api.GetFromJsonAsync<RegistrationOptionsDto>("api/auth/registration"))?.InviteCodeRequired ?? false;
+        }
+        catch (HttpRequestException)
+        {
+            _errors = ["O Triply não está disponível de momento. Tenta daqui a pouco."];
+        }
+    }
+
+    private async Task RegisterAsync()
+    {
+        try
+        {
+            var request = new RegisterRequest(Input.Name, Input.Email, Input.Password, Input.Username, Input.InviteCode);
+            using var response = await Api.PostAsJsonAsync("api/auth/register", request);
+            if (response.IsSuccessStatusCode)
+            {
+                SessionCookies.CopyToBrowser(response, HttpContext.Response);
+                Navigation.NavigateTo(SafeReturnUrl.From(Input.ReturnUrl));
+                return;
+            }
+
+            _errors = response.StatusCode == System.Net.HttpStatusCode.TooManyRequests
+                ? ["Demasiadas tentativas. Espera um minuto e tenta outra vez."]
+                : [.. (await response.Content.ReadFromJsonAsync<AuthErrorDto>())?.Errors ?? ["Não foi possível criar a conta."]];
+        }
+        catch (HttpRequestException)
+        {
+            _errors = ["O Triply não está disponível de momento. Tenta daqui a pouco."];
+        }
+
+        Input.Password = "";
+        Input.InviteCode = "";
+    }
+
+    private sealed class RegisterForm
+    {
+        public string Name { get; set; } = "";
+        public string Email { get; set; } = "";
+        public string? Username { get; set; }
+        public string Password { get; set; } = "";
+        public string? InviteCode { get; set; }
+        public string? ReturnUrl { get; set; }
+    }
+}

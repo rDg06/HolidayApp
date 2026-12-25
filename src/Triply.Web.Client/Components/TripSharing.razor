@@ -1,0 +1,191 @@
+@* Quem vê uma viagem: privada ou pública, o dono e os amigos adicionados.
+   O dono muda tudo; quem foi adicionado vê a lista e pode sair da viagem. *@
+@inject ICalendarApi Api
+
+<section class="card trip-sharing" aria-labelledby="sharing-title">
+    <div class="sharing-head">
+        <h2 id="sharing-title">Quem vê esta viagem</h2>
+        @if (Sharing.IsOwner)
+        {
+            <div class="visibility" role="radiogroup" aria-label="Visibilidade">
+                <button type="button" role="radio" aria-checked="@(!Sharing.IsPublic ? "true" : "false")"
+                        class="@(!Sharing.IsPublic ? "selected" : null)" disabled="@_busy" @onclick="() => SetPublicAsync(false)">
+                    Privada
+                </button>
+                <button type="button" role="radio" aria-checked="@(Sharing.IsPublic ? "true" : "false")"
+                        class="@(Sharing.IsPublic ? "selected" : null)" disabled="@_busy" @onclick="() => SetPublicAsync(true)">
+                    Pública
+                </button>
+            </div>
+        }
+        else
+        {
+            <span class="@(Sharing.IsPublic ? "tag" : "tag private-tag")">@(Sharing.IsPublic ? "Pública" : "Privada")</span>
+        }
+    </div>
+
+    <p class="muted small sharing-hint">
+        @if (Sharing.IsPublic)
+        {
+            <text>Pública: qualquer pessoa com conta a vê (sem editar) no <a href="feed">feed</a>, além das pessoas abaixo.</text>
+        }
+        else
+        {
+            <text>Privada: só @(Sharing.IsOwner ? "tu" : Sharing.Owner.Name) e as pessoas abaixo a podem ver.</text>
+        }
+    </p>
+
+    <ul class="plain-list people" aria-label="Pessoas nesta viagem">
+        <li>
+            <span class="avatar" aria-hidden="true">@Initial(Sharing.Owner.Name)</span>
+            <span class="person">
+                <strong>@Sharing.Owner.Name@(Sharing.IsOwner ? " (tu)" : null)</strong>
+                @if (Sharing.Owner.Username.Length > 0)
+                {
+                    <span class="muted small">@@@Sharing.Owner.Username</span>
+                }
+            </span>
+            <span class="muted small role">Criou a viagem</span>
+        </li>
+        @foreach (var member in Sharing.Members)
+        {
+            var m = member;
+            var isMe = m.Username == MyUsername;
+            <li>
+                <span class="avatar" aria-hidden="true">@Initial(m.Name)</span>
+                <span class="person">
+                    <strong>@m.Name@(isMe ? " (tu)" : null)</strong>
+                    <span class="muted small">@@@m.Username</span>
+                </span>
+                @if (Sharing.IsOwner)
+                {
+                    <select class="input role-select" aria-label="@($"O que {m.Name} pode fazer")" disabled="@_busy"
+                            value="@(m.CanEdit ? "edit" : "view")" @onchange="e => OnRoleChangedAsync(m, e)">
+                        <option value="edit">Pode editar</option>
+                        <option value="view">Só ver</option>
+                    </select>
+                    <button type="button" class="btn ghost small" disabled="@_busy" aria-label="@($"Tirar {m.Name}")"
+                            title="Tirar da viagem" @onclick="() => RemoveAsync(m)">✕</button>
+                }
+                else
+                {
+                    <span class="muted small role">@(m.CanEdit ? "Pode editar" : "Só ver")</span>
+                }
+            </li>
+        }
+    </ul>
+
+    @if (Sharing.IsOwner)
+    {
+        <form class="add-person" @onsubmit="AddAsync">
+            <label class="field">
+                <span>Adicionar alguém que viaja contigo</span>
+                <input class="input" placeholder="Email ou nome de utilizador" autocomplete="off" autocapitalize="none" spellcheck="false"
+                       @bind="_person" @bind:event="oninput" />
+            </label>
+            <select class="input role-select" aria-label="O que pode fazer" @bind="_newRole">
+                <option value="edit">Pode editar</option>
+                <option value="view">Só ver</option>
+            </select>
+            <button type="submit" class="btn primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_person))">Adicionar</button>
+        </form>
+        <p class="muted small">Vê a viagem mesmo enquanto é privada. Precisa de ter conta no Triply.</p>
+    }
+    else if (Sharing.Members.Any(m => m.Username == MyUsername))
+    {
+        <div>
+            <button type="button" class="btn danger small" disabled="@_busy" @onclick="LeaveAsync">Sair desta viagem</button>
+        </div>
+    }
+
+    @if (_error is not null)
+    {
+        <p class="form-errors" role="alert">@_error</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid EventId { get; set; }
+    [Parameter, EditorRequired] public TripSharingDto Sharing { get; set; } = default!;
+
+    /// <summary>O meu nome de utilizador (para marcar "tu" e para sair da viagem).</summary>
+    [Parameter] public string? MyUsername { get; set; }
+
+    [Parameter] public EventCallback<TripSharingDto> SharingChanged { get; set; }
+
+    /// <summary>Saí da viagem (posso deixar de a ver).</summary>
+    [Parameter] public EventCallback OnLeft { get; set; }
+
+    private string _person = "";
+    private string _newRole = "edit";
+    private bool _busy;
+    private string? _error;
+
+    private static string Initial(string name) => name.Length == 0 ? "?" : name[..1].ToUpperInvariant();
+
+    private Task SetPublicAsync(bool isPublic) =>
+        isPublic == Sharing.IsPublic ? Task.CompletedTask : RunAsync(() => Api.SetTripPublicAsync(EventId, isPublic));
+
+    private async Task AddAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_person))
+            return;
+
+        if (await RunAsync(() => Api.AddTripMemberAsync(EventId, _person.Trim(), _newRole == "edit")))
+            _person = "";
+    }
+
+    private Task OnRoleChangedAsync(TripMemberDto member, ChangeEventArgs e) =>
+        RunAsync(() => Api.SetTripMemberAsync(EventId, member.Username, e.Value as string == "edit"));
+
+    private Task RemoveAsync(TripMemberDto member) =>
+        RunAsync(async () =>
+        {
+            await Api.RemoveTripMemberAsync(EventId, member.Username);
+            return await Api.GetSharingAsync(EventId);
+        });
+
+    private async Task LeaveAsync()
+    {
+        if (MyUsername is null)
+            return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.RemoveTripMemberAsync(EventId, MyUsername);
+            await OnLeft.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Faz uma alteração e passa o estado novo para cima. Diz se correu bem.</summary>
+    private async Task<bool> RunAsync(Func<Task<TripSharingDto>> change)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            Sharing = await change();
+            await SharingChanged.InvokeAsync(Sharing);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

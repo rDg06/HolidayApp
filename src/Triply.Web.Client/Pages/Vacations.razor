@@ -1,0 +1,193 @@
+@page "/trips"
+@inject ICalendarApi Api
+
+<PageTitle>As minhas viagens · Triply</PageTitle>
+
+<div class="vacations-page">
+    <header class="vacations-header">
+        <h1>As minhas viagens</h1>
+        @* Os dias úteis contam só as minhas férias (não as viagens a que os amigos me adicionaram) *@
+        @if (Mine.Count > 0)
+        {
+            <p class="muted">
+                @Display.Workdays(Mine.Sum(v => v.Workdays)) em @(Mine.Count == 1 ? "1 período" : $"{Mine.Count} períodos")
+                @if (Mine.Count < _vacations!.Count)
+                {
+                    <span> · @(_vacations.Count - Mine.Count) partilhadas contigo</span>
+                }
+            </p>
+        }
+    </header>
+
+    @if (_vacations is null)
+    {
+        if (_loadError is not null)
+        {
+            <div class="alert" role="alert">
+                <span>@_loadError</span>
+                <button type="button" class="btn ghost small" @onclick="LoadAsync">Tentar outra vez</button>
+            </div>
+        }
+        else
+        {
+            <p class="muted">A carregar…</p>
+        }
+    }
+    else if (_vacations.Count == 0)
+    {
+        <div class="card empty-state">
+            <h2>Ainda não tens viagens</h2>
+            <p class="muted">Marca as datas no calendário e depois planeia a viagem: reservas, locais, dias e orçamento.</p>
+            <a class="btn primary" href="calendar">Ir para o calendário</a>
+        </div>
+    }
+    else
+    {
+        @if (Upcoming.Count > 0)
+        {
+            <section aria-labelledby="upcoming-title" class="vacations-section">
+                <h2 id="upcoming-title">Próximas e a decorrer</h2>
+                <div class="vacation-grid">
+                    @foreach (var v in Upcoming)
+                    {
+                        @VacationCard(v)
+                    }
+                </div>
+            </section>
+        }
+
+        @if (Past.Count > 0)
+        {
+            <section aria-labelledby="past-title" class="vacations-section">
+                <h2 id="past-title">Anteriores</h2>
+                <div class="vacation-grid">
+                    @foreach (var v in Past)
+                    {
+                        @VacationCard(v)
+                    }
+                </div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private readonly DateOnly _today = DateOnly.FromDateTime(DateTime.Today);
+    private List<VacationSummaryDto>? _vacations;
+    private string? _loadError;
+
+    // Próximas: a mais próxima primeiro. Anteriores: a mais recente primeiro.
+    private List<VacationSummaryDto> Upcoming =>
+        _vacations?.Where(v => v.EndDate >= _today).OrderBy(v => v.StartDate).ToList() ?? [];
+
+    private List<VacationSummaryDto> Mine => _vacations?.Where(v => v.Role == TripRole.Owner).ToList() ?? [];
+
+    /// <summary>Quem pode editar abre o plano; quem só pode ver abre o resumo.</summary>
+    private static string Href(VacationSummaryDto v) =>
+        v.CanEdit ? $"trips/{v.Id}/edit?from=trips" : $"trips/{v.Id}?from=trips";
+
+    private static string People(int count) => count == 1 ? "+1 pessoa" : $"+{count} pessoas";
+
+    private List<VacationSummaryDto> Past =>
+        _vacations?.Where(v => v.EndDate < _today).OrderByDescending(v => v.StartDate).ToList() ?? [];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loadError = null;
+        try
+        {
+            _vacations = (await Api.GetVacationsAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"Não foi possível carregar as viagens. {ex.Message}";
+        }
+    }
+
+    private const string Finished = "Terminada";
+    private const string Ongoing = "A decorrer";
+
+    private string Status(VacationSummaryDto v)
+    {
+        if (v.EndDate < _today)
+            return Finished;
+        if (v.StartDate <= _today)
+            return Ongoing;
+
+        var days = v.StartDate.DayNumber - _today.DayNumber;
+        return days == 1 ? "Amanhã" : $"Daqui a {days} dias";
+    }
+
+    private static string Years(VacationSummaryDto v) =>
+        v.StartDate.Year == v.EndDate.Year ? $"{v.StartDate.Year}" : $"{v.StartDate.Year}–{v.EndDate.Year}";
+
+    private RenderFragment VacationCard(VacationSummaryDto v) => __builder =>
+    {
+        var status = Status(v);
+        <a class="card vacation-card @(status == Ongoing ? "current" : null)" href="@Href(v)">
+            <div class="vacation-top">
+                <div class="vacation-title">
+                    <strong>@v.Title</strong>
+                    <span class="muted small">@Display.Range(v.StartDate, v.EndDate) @Years(v)</span>
+                </div>
+                <span class="@(status == Finished ? "tag muted-tag" : "tag")">@status</span>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(v.Destination))
+            {
+                <p class="vacation-destination">@v.Destination</p>
+            }
+
+            @* De quem é a viagem e quem a vê *@
+            <div class="vacation-sharing">
+                @if (v.IsShared)
+                {
+                    <span class="tag shared-tag">Viagem de @(v.Owner?.Name ?? "alguém")</span>
+                    <span class="muted small">@(v.CanEdit ? "podes editar" : "só ver")</span>
+                }
+                else
+                {
+                    <span class="@(v.IsPublic ? "tag" : "tag muted-tag")">@(v.IsPublic ? "Pública" : "Privada")</span>
+                    @if (v.People > 0)
+                    {
+                        <span class="muted small">@People(v.People)</span>
+                    }
+                }
+            </div>
+
+            <dl class="vacation-stats">
+                @* Total de dias da viagem (com fins de semana e feriados) e, por baixo, os dias úteis gastos *@
+                <div>
+                    <dt>Dias</dt>
+                    <dd>@(v.EndDate.DayNumber - v.StartDate.DayNumber + 1) <span class="stat-sub">@v.Workdays úteis</span></dd>
+                </div>
+                <div><dt>Reservas</dt><dd>@v.Bookings</dd></div>
+                <div>
+                    <dt>Locais</dt>
+                    <dd>
+                        @v.Places
+                        @if (v.PlacesVisited > 0)
+                        {
+                            <span class="stat-sub">@(v.PlacesVisited == 1 ? "1 visitado" : $"{v.PlacesVisited} visitados")</span>
+                        }
+                    </dd>
+                </div>
+                <div><dt>Tarefas</dt><dd>@(v.Tasks == 0 ? "0" : $"{v.TasksDone}/{v.Tasks}")</dd></div>
+                <div class="wide">
+                    <dt>Orçamento</dt>
+                    <dd>
+                        @Display.Money(v.Planned)
+                        @if (v.Spent > 0)
+                        {
+                            <span class="@(v.Spent > v.Planned ? "muted small over" : "muted small")"> · gasto @Display.Money(v.Spent)</span>
+                        }
+                    </dd>
+                </div>
+            </dl>
+
+            <span class="vacation-open">@(v.CanEdit ? "Planear →" : "Ver viagem →")</span>
+        </a>
+    };
+}

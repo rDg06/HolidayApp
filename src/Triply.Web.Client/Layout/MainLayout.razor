@@ -1,0 +1,14 @@
+@inherits LayoutComponentBase
+
+@* Computador: barra lateral à esquerda e conteúdo ao centro.
+   Telemóvel: barra superior pequena, conteúdo e barra de navegação inferior fixa. *@
+<div class="app-shell">
+    <AppSidebar />
+    <div class="app-column">
+        <AppHeader />
+        <main class="page">
+            @Body
+        </main>
+    </div>
+    <BottomNavigation />
+</div>

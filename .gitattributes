@@ -1,5 +1,5 @@
-# Third-party libraries: store and check out byte for byte (the SRI hashes depend on it)
-src/HolidayApp.Web/wwwroot/lib/** -text
+# Bibliotecas de terceiros: guardar e obter byte a byte (os hashes SRI dependem disso)
+src/Triply.Web/wwwroot/lib/** -text
 
-# Windows scripts: always with CRLF line endings (cmd.exe needs them)
+# Scripts do Windows: sempre com fim de linha CRLF (o cmd.exe precisa disso)
 *.bat text eol=crlf

@@ -1,0 +1,8 @@
+@* Ícone minimalista (só contorno) de um item da navegação *@
+<svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="@Path" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+}

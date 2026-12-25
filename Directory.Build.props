@@ -1,9 +1,14 @@
 <Project>
-  <!-- Settings shared by every project in the solution -->
+  <!-- Definições comuns a todos os projetos da solução -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Os enums e as regras do domínio estão disponíveis em todos os projetos -->
+    <Using Include="Triply.Domain" />
+  </ItemGroup>
 </Project>
