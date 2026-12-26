@@ -41,6 +41,23 @@ public sealed class VacationPlannerTests : BunitContext
     }
 
     [Fact]
+    public void Someone_just_added_can_be_given_a_task()
+    {
+        var api = (FakeApi)Services.GetRequiredService<ICalendarApi>();
+        api.Money = new([], [], [new PersonDto("ana", "Ana")]);
+        var cut = RenderPlanner();
+        ClickTab(cut, "Tarefas");
+        Assert.Empty(cut.FindAll(".task-person"));
+
+        cut.FindAll("button").Single(b => b.TextContent.Contains("Privada")).Click();
+        api.Money = api.Money with { People = [new PersonDto("ana", "Ana"), new PersonDto("rui", "Rui")] };
+        cut.Find(".add-person input").Input("rui@example.com");
+        cut.Find(".add-person").Submit();
+
+        cut.WaitForAssertion(() => Assert.Contains("Rui", cut.Find(".task-person").TextContent));
+    }
+
+    [Fact]
     public void Tabs_show_the_numbers()
     {
         var cut = RenderPlanner();

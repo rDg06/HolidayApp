@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Triply.Application;
 using Triply.Domain.Entities;
@@ -7,16 +6,13 @@ using Triply.Infrastructure.Persistence;
 namespace Triply.Infrastructure.Services;
 
 /// <summary>
-/// Lê e guarda os planos das viagens. Os dias, as atividades, o alojamento e as outras reservas estão em
-/// tabelas (TripDays, TripActivities, TripAccommodations e TripBookings). As tarefas ainda estão no JSON
-/// de <see cref="VacationPlan"/>. As despesas são à parte (<see cref="TripExpenseService"/>). O resto da
+/// Lê e guarda os planos das viagens. Os dias, as atividades, o alojamento, as outras reservas e as
+/// tarefas têm cada um a sua tabela; <see cref="VacationPlan"/> tem o que é do plano inteiro. As despesas são à parte (<see cref="TripExpenseService"/>). O resto da
 /// aplicação só vê o <see cref="VacationPlanDto"/> completo.
 /// Aqui não se verifica quem pode ver a viagem: quem chama já passou pelo <see cref="TripAccess"/>.
 /// </summary>
 internal static class TripPlans
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
     /// <summary>Os planos destas viagens, por id. As que ainda não têm plano ficam de fora.</summary>
     public static async Task<Dictionary<Guid, VacationPlanDto>> LoadAsync(TriplyDbContext db, IReadOnlyCollection<Guid> tripIds, CancellationToken ct)
     {
@@ -29,12 +25,19 @@ internal static class TripPlans
         var lodgings = (await db.TripAccommodations.AsNoTracking().Where(a => tripIds.Contains(a.TripId)).OrderBy(a => a.SortOrder).ToListAsync(ct)).ToLookup(a => a.TripId);
 
         var bookings = (await db.TripBookings.AsNoTracking().Where(b => tripIds.Contains(b.TripId)).OrderBy(b => b.SortOrder).ToListAsync(ct)).ToLookup(b => b.TripId);
-        var usernames = await TripPeople.UsernamesAsync(db, TripPeople.In(lodgings.SelectMany(l => l)).Concat(TripPeople.In(bookings.SelectMany(b => b))), ct);
+        var tasks = (await db.TripTasks.AsNoTracking().Where(t => tripIds.Contains(t.TripId)).OrderBy(t => t.SortOrder).ToListAsync(ct)).ToLookup(t => t.TripId);
+        var usernames = await TripPeople.UsernamesAsync(db,
+            [
+                .. TripPeople.In(lodgings.SelectMany(l => l)),
+                .. TripPeople.In(bookings.SelectMany(b => b)),
+                .. tasks.SelectMany(t => t).Where(t => t.AssignedToId is not null).Select(t => t.AssignedToId!.Value),
+            ], ct);
 
         return saved.ToDictionary(p => p.TripId, p =>
         {
-            var plan = Deserialize(p.Content);
+            var plan = new VacationPlanDto { RouteMode = p.RouteMode };
             plan.Days = days[p.TripId].Select(d => new PlanDayDto { Date = d.Date, Place = d.Place, Notes = d.Notes }).ToList();
+            plan.Tasks = tasks[p.TripId].Select(t => ToDto(t, usernames)).ToList();
             plan.Bookings = bookings[p.TripId].Select(b => ToDto(b, usernames)).ToList();
             plan.Places = [.. lodgings[p.TripId].Select(l => ToDto(l, usernames)), .. activities[p.TripId].Select(ToDto)];
             plan.Version = VacationPlanService.VersionOf(p.UpdatedAtUtc);
@@ -53,15 +56,11 @@ internal static class TripPlans
         if (entity is null)
         {
             // O plano é do dono da viagem, mesmo que outra pessoa o guarde primeiro
-            entity = new VacationPlan { TripId = trip.Id, UserId = trip.UserId, Content = "" };
+            entity = new VacationPlan { TripId = trip.Id, UserId = trip.UserId };
             db.VacationPlans.Add(entity);
         }
         entity.UpdatedAtUtc = savedAtUtc;
-        entity.Content = Serialize(new VacationPlanDto
-        {
-            RouteMode = plan.RouteMode,
-            Tasks = plan.Tasks,
-        });
+        entity.RouteMode = plan.RouteMode;
 
         var days = await db.TripDays.Where(d => d.TripId == trip.Id).ToDictionaryAsync(d => d.Date, ct);
         foreach (var item in plan.Days)
@@ -107,6 +106,20 @@ internal static class TripPlans
             (booking.PaidById, booking.SplitBetween) = Ids(item.PaidBy, item.SplitBetween, people);
         }
         db.TripBookings.RemoveRange(bookings.Values);
+
+        var tasks = await db.TripTasks.Where(t => t.TripId == trip.Id).ToDictionaryAsync(t => t.Id, ct);
+        var number = 0;
+        foreach (var item in plan.Tasks)
+        {
+            if (item.Id is not { } id || !tasks.Remove(id, out var task))
+                db.TripTasks.Add(task = new TripTask { TripId = trip.Id, Text = "" });
+            item.Id = task.Id;
+
+            task.SortOrder = number++;
+            (task.Text, task.Done, task.DueDate) = (item.Text, item.Done, item.DueDate);
+            task.AssignedToId = item.AssignedTo is null ? null : people[item.AssignedTo];
+        }
+        db.TripTasks.RemoveRange(tasks.Values);
 
         var activities = await db.TripActivities.Where(a => a.TripId == trip.Id).ToDictionaryAsync(a => a.Id, ct);
         var order = 0;
@@ -204,6 +217,15 @@ internal static class TripPlans
         SplitBetween = a.SplitBetween.Select(id => usernames[id]).ToList(),
     };
 
+    private static PlanTaskDto ToDto(TripTask t, Dictionary<Guid, string> usernames) => new()
+    {
+        Id = t.Id,
+        Text = t.Text,
+        Done = t.Done,
+        DueDate = t.DueDate,
+        AssignedTo = t.AssignedToId is { } id ? usernames[id] : null,
+    };
+
     private static PlanBookingDto ToDto(TripBooking b, Dictionary<Guid, string> usernames) => new()
     {
         Id = b.Id,
@@ -217,19 +239,4 @@ internal static class TripPlans
         PaidBy = b.PaidById is { } payer ? usernames[payer] : null,
         SplitBetween = b.SplitBetween.Select(id => usernames[id]).ToList(),
     };
-
-    private static string Serialize(VacationPlanDto plan) => JsonSerializer.Serialize(plan, Json);
-
-    private static VacationPlanDto Deserialize(string content)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<VacationPlanDto>(content, Json) ?? new VacationPlanDto();
-        }
-        catch (JsonException)
-        {
-            // Conteúdo estragado não pode impedir a página de abrir
-            return new VacationPlanDto();
-        }
-    }
 }

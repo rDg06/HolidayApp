@@ -164,6 +164,20 @@ internal sealed class TripBookingConfiguration : IEntityTypeConfiguration<TripBo
     }
 }
 
+internal sealed class TripTaskConfiguration : IEntityTypeConfiguration<TripTask>
+{
+    public void Configure(EntityTypeBuilder<TripTask> builder)
+    {
+        builder.ToTable("TripTasks");
+        builder.HasKey(t => t.Id);
+        builder.HasIndex(t => new { t.TripId, t.SortOrder });
+        builder.Property(t => t.Text).IsRequired().HasMaxLength(VacationPlanValidator.TaskMaxLength);
+
+        builder.HasOne<Trip>().WithMany().HasForeignKey(t => t.TripId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(t => t.AssignedToId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
 internal sealed class TripPaymentConfiguration : IEntityTypeConfiguration<TripPayment>
 {
     public void Configure(EntityTypeBuilder<TripPayment> builder)
@@ -230,8 +244,7 @@ internal sealed class VacationPlanConfiguration : IEntityTypeConfiguration<Vacat
         builder.ToTable("VacationPlans");
         builder.HasKey(p => p.TripId);
 
-        // O plano é um documento JSON (jsonb no PostgreSQL)
-        builder.Property(p => p.Content).IsRequired().HasColumnType("jsonb");
+        builder.Property(p => p.RouteMode).HasConversion<string>().HasMaxLength(20);
 
         // Apagar a viagem apaga o plano
         builder.HasOne<Trip>()

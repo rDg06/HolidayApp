@@ -261,8 +261,20 @@ public sealed class PlanDayDto
 
 public sealed class PlanTaskDto
 {
+    /// <summary>O id da tarefa, dado pelo servidor ao guardar.</summary>
+    public Guid? Id { get; set; }
+
     public string Text { get; set; } = "";
     public bool Done { get; set; }
+
+    /// <summary>Até quando deve estar feita (opcional).</summary>
+    public DateOnly? DueDate { get; set; }
+
+    /// <summary>O nome de utilizador de quem a vai fazer (opcional): alguém da viagem.</summary>
+    public string? AssignedTo { get; set; }
+
+    /// <summary>O prazo já passou e ainda não está feita.</summary>
+    public bool IsLate(DateOnly today) => !Done && DueDate < today;
 }
 
 /// <summary>As despesas e o orçamento de uma viagem.</summary>

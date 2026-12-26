@@ -42,6 +42,7 @@ public sealed class TriplyDbContext(DbContextOptions<TriplyDbContext> options, I
     public DbSet<TripActivity> TripActivities => Set<TripActivity>();
     public DbSet<TripAccommodation> TripAccommodations => Set<TripAccommodation>();
     public DbSet<TripBooking> TripBookings => Set<TripBooking>();
+    public DbSet<TripTask> TripTasks => Set<TripTask>();
     public DbSet<TripPayment> TripPayments => Set<TripPayment>();
     public DbSet<TripExpense> TripExpenses => Set<TripExpense>();
     public DbSet<TripBudget> TripBudgets => Set<TripBudget>();

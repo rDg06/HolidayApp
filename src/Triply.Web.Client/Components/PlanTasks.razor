@@ -4,7 +4,14 @@
     <Info>
         @if (Tasks.Count > 0)
         {
-            <span class="muted small">@Tasks.Count(t => t.Done) de @Tasks.Count feitas</span>
+            var late = Tasks.Count(t => t.IsLate(Today));
+            <span class="muted small">
+                @Tasks.Count(t => t.Done) de @Tasks.Count feitas
+                @if (late > 0)
+                {
+                    <text>· </text><span class="late">@(late == 1 ? "1 atrasada" : $"{late} atrasadas")</span>
+                }
+            </span>
         }
     </Info>
     <ChildContent>
@@ -22,10 +29,25 @@
             @foreach (var task in Tasks)
             {
                 var t = task;
-                <li class="@(t.Done ? "task done" : "task")">
+                <li class="@(t.Done ? "task done" : "task")" @key="t">
                     <input type="checkbox" aria-label="Feita" @bind="t.Done" @bind:after="ChangedAsync" />
                     <input class="input task-text" aria-label="Tarefa" maxlength="@VacationPlanValidator.TaskMaxLength"
                            @bind="t.Text" @bind:after="ChangedAsync" />
+                    <span class="task-details">
+                        <input class="@(t.IsLate(Today) ? "input task-date late" : "input task-date")" type="date" aria-label="Prazo da tarefa"
+                               title="@(t.IsLate(Today) ? "O prazo já passou" : "Prazo (opcional)")" @bind="t.DueDate" @bind:format="yyyy-MM-dd" @bind:after="ChangedAsync" />
+                        @if (People.Count > 1 || t.AssignedTo is not null)
+                        {
+                            <select class="input task-person" aria-label="Quem faz a tarefa" title="Quem faz (opcional)"
+                                    value="@(People.Any(p => p.Username == t.AssignedTo) ? t.AssignedTo : "")" @onchange="e => AssignAsync(t, e.Value?.ToString())">
+                                <option value="">Ninguém</option>
+                                @foreach (var person in People)
+                                {
+                                    <option value="@person.Username">@(person.Username == MyUsername ? $"{person.Name} (eu)" : person.Name)</option>
+                                }
+                            </select>
+                        }
+                    </span>
                     <button type="button" class="btn icon ghost small" aria-label="Apagar tarefa"
  @onclick="() => RemoveAsync(t)">✕</button>
                 </li>
@@ -38,6 +60,13 @@
 @code {
     [Parameter, EditorRequired] public List<PlanTaskDto> Tasks { get; set; } = [];
     [Parameter] public EventCallback OnChanged { get; set; }
+
+    /// <summary>As pessoas da viagem: quem pode ficar com uma tarefa.</summary>
+    [Parameter] public IReadOnlyList<PersonDto> People { get; set; } = [];
+    [Parameter] public string? MyUsername { get; set; }
+
+    /// <summary>Hoje (pode ser trocado nos testes).</summary>
+    [Parameter] public DateOnly Today { get; set; } = DateOnly.FromDateTime(DateTime.Today);
 
     private string _newTask = "";
 
@@ -52,6 +81,12 @@
     }
 
     private Task OnKeyDownAsync(KeyboardEventArgs e) => e.Key == "Enter" ? AddAsync() : Task.CompletedTask;
+
+    private Task AssignAsync(PlanTaskDto task, string? username)
+    {
+        task.AssignedTo = string.IsNullOrEmpty(username) ? null : username;
+        return ChangedAsync();
+    }
 
     private Task RemoveAsync(PlanTaskDto task)
     {

@@ -902,6 +902,41 @@ namespace Triply.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Triply.Domain.Entities.TripTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssignedToId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Done")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedToId");
+
+                    b.HasIndex("TripId", "SortOrder");
+
+                    b.ToTable("TripTasks", (string)null);
+                });
+
             modelBuilder.Entity("Triply.Domain.Entities.UserSettings", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -933,9 +968,10 @@ namespace Triply.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TripId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Content")
+                    b.Property<string>("RouteMode")
                         .IsRequired()
-                        .HasColumnType("jsonb");
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -1364,6 +1400,20 @@ namespace Triply.Infrastructure.Persistence.Migrations
                     b.HasOne("Triply.Infrastructure.Identity.AppUser", null)
                         .WithMany()
                         .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Triply.Domain.Entities.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Triply.Domain.Entities.TripTask", b =>
+                {
+                    b.HasOne("Triply.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedToId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Triply.Domain.Entities.Trip", null)
