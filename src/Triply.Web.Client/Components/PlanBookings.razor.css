@@ -2,7 +2,7 @@
 
 .booking-row {
     display: grid;
-    grid-template-columns: 140px minmax(150px, 1.4fr) 150px 110px 110px minmax(150px, 1.2fr) 36px;
+    grid-template-columns: 130px minmax(110px, 1.4fr) 145px minmax(80px, 110px) minmax(90px, 110px) minmax(100px, 1.2fr) 36px;
     gap: 8px;
     align-items: center;
     padding-bottom: 10px;
@@ -11,6 +11,7 @@
 
 .booking-row:last-child { border-bottom: 0; padding-bottom: 0; }
 .booking-row .notes-field { grid-column: 1 / -2; display: flex; gap: 8px; }
+.booking-row .split-field { grid-column: 1 / -1; order: 1; }
 .notes-field .booking-notes { flex: 1; min-width: 0; }
 .link-field { display: flex; gap: 6px; }
 

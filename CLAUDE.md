@@ -47,20 +47,25 @@ Bloqueios e denúncias são da fase 7.
 `/api/trips`), que substituiu as entradas de férias, e a fotografia de capa (`/api/trips/{id}/cover`). Os dias e as
 atividades já estão em tabelas (`TripDay`, `TripActivity`). O alojamento também: uma tabela só
 (`TripAccommodation`) que junta a reserva e o ponto no mapa do mesmo hotel (decisão do utilizador). As outras
-reservas e as tarefas continuam em JSON.
+reservas estão em `TripBooking`. As tarefas continuam em JSON.
 
 **Fase 5 (despesas): em curso.** Feitas as despesas (`TripExpense`) e o orçamento por categoria (`TripBudget`), no
 `TripExpenseService` (`/api/trips/{id}/expenses` e `/budget/{category}`). Decisões do utilizador: cada despesa
 grava-se logo, sem o botão "Guardar"; guarda o valor e a moeda originais, com a taxa escrita à mão (sem serviço
-externo); e diz quem pagou. A seguir: dividir as despesas e "quem deve a quem".
+externo); e diz quem pagou. Feitas também as contas do grupo (`GroupAccounts`, `TripPayment`): partes iguais
+por quem se escolher, reservas e alojamento incluídos, e registo de pagamentos. Só entram pessoas com conta. Falta: taxas
+de câmbio automáticas.
 
 Já existe e não deve ser duplicado:
 
 - `Trip` tem os dados da viagem. O plano lê-se e guarda-se só pelo `TripPlans`, que junta as tabelas do
-  itinerário com o JSON de `VacationPlan` (outras reservas e tarefas) num `VacationPlanDto`.
+  itinerário com o JSON de `VacationPlan` (tarefas) num `VacationPlanDto`.
 - O gasto total é `TripExpensesDto.SpentByCategory(plan)`: despesas, reservas e alojamento. Não copies custos de
   reservas para despesas. Uma despesa noutra moeda e sem taxa não conta (`TripExpense.AmountIn`), e mudar a moeda
   da viagem apaga as taxas. Quem só vê a viagem por ser pública não recebe descrições, dias nem quem pagou.
+- `PaidById`, `SplitBetween` e `TripPayment.FromId/ToId` não têm foreign key de propósito: uma conta apagada fica nas
+  contas como "Conta apagada", para os saldos dos outros não mudarem. As pessoas passam sempre pelo `TripPeople`. Uma
+  viagem com pagamentos não pode mudar de moeda.
 - Os locais do mapa são atividades (decisão do utilizador): não criar outra lista. Uma atividade pode não ter
   dia, hora nem sítio no mapa (`HasLocation`).
 - O alojamento vai em `VacationPlanDto.Places`, com `Kind = Lodging` (`plan.Lodgings`), e não há um tipo de

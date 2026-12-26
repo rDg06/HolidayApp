@@ -151,6 +151,12 @@ public sealed class PlanPlaceDto
     /// <summary>Só no alojamento: preço total, na moeda da viagem. Conta no orçamento.</summary>
     public decimal? Cost { get; set; }
 
+    /// <summary>Só no alojamento: o nome de utilizador de quem o pagou. Só conta com preço.</summary>
+    public string? PaidBy { get; set; }
+
+    /// <summary>Só no alojamento: por quem se divide (nomes de utilizador). Vazia: é só de quem pagou.</summary>
+    public List<string> SplitBetween { get; set; } = [];
+
     /// <summary>É um alojamento com dados da reserva, que se perdem se for apagado ou mudar de tipo.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasBooking => IsLodging && (Cost is not null || !string.IsNullOrWhiteSpace(Reference));
@@ -217,6 +223,9 @@ public sealed class PlanPlaceDto
 
 public sealed class PlanBookingDto
 {
+    /// <summary>O id da reserva, dado pelo servidor ao guardar.</summary>
+    public Guid? Id { get; set; }
+
     public BookingType Type { get; set; } = BookingType.Flight;
     public string Name { get; set; } = "";
     public DateOnly? Date { get; set; }
@@ -226,6 +235,12 @@ public sealed class PlanBookingDto
 
     /// <summary>Custo da reserva, na moeda da viagem. Conta no orçamento automaticamente.</summary>
     public decimal? Cost { get; set; }
+
+    /// <summary>O nome de utilizador de quem a pagou. Só conta com custo.</summary>
+    public string? PaidBy { get; set; }
+
+    /// <summary>Por quem se divide (nomes de utilizador). Vazia: é só de quem pagou.</summary>
+    public List<string> SplitBetween { get; set; } = [];
 
     /// <summary>A categoria do orçamento onde conta o custo desta reserva.</summary>
     public static ExpenseCategory BudgetCategory(BookingType type) => type switch
@@ -254,6 +269,22 @@ public sealed class PlanTaskDto
 /// <param name="People">Quem participa na viagem: o dono e as pessoas adicionadas.</param>
 public sealed record TripExpensesDto(IReadOnlyList<BudgetDto> Budget, IReadOnlyList<ExpenseDto> Expenses, IReadOnlyList<PersonDto> People)
 {
+    /// <summary>Quem já saiu da viagem (ou apagou a conta) mas ainda está nas contas.</summary>
+    public IReadOnlyList<PersonDto> Former { get; init; } = [];
+
+    /// <summary>As contas de cada pessoa: despesas, reservas e alojamento que dizem quem pagou.</summary>
+    public IReadOnlyList<BalanceDto> Balances { get; init; } = [];
+
+    /// <summary>Quem deve pagar a quem para ficarem todos a zero.</summary>
+    public IReadOnlyList<DebtDto> Debts { get; init; } = [];
+
+    /// <summary>Os pagamentos entre pessoas já registados, do mais recente para o mais antigo.</summary>
+    public IReadOnlyList<PaymentDto> Payments { get; init; } = [];
+
+    /// <summary>O nome de alguém que está nas contas.</summary>
+    public string NameOf(string? username) =>
+        People.Concat(Former).FirstOrDefault(p => p.Username == username)?.Name ?? username ?? "";
+
     /// <summary>
     /// Gasto por categoria: as despesas, mais as reservas (na categoria do tipo) e os alojamentos do
     /// plano. Só as categorias com valor. As despesas sem taxa de câmbio não entram.
@@ -283,9 +314,28 @@ public sealed record ExpenseDto(
     decimal? Rate,
     decimal? Converted,
     DateOnly? Date,
-    PersonDto? PaidBy);
+    PersonDto? PaidBy)
+{
+    /// <summary>Por quem se divide (nomes de utilizador). Vazia: é só de quem pagou.</summary>
+    public IReadOnlyList<string> SplitBetween { get; init; } = [];
+}
+
+/// <param name="Paid">O que pagou.</param>
+/// <param name="Share">O que lhe cabe.</param>
+/// <param name="Balance">Positivo: tem a receber. Negativo: deve.</param>
+public sealed record BalanceDto(PersonDto Person, decimal Paid, decimal Share, decimal Balance);
+
+public sealed record DebtDto(PersonDto From, PersonDto To, decimal Amount);
+
+/// <summary>Dinheiro que uma pessoa deu a outra para acertar contas, na moeda da viagem.</summary>
+public sealed record PaymentDto(Guid Id, PersonDto From, PersonDto To, decimal Amount, DateOnly Date);
+
+/// <param name="From">O nome de utilizador de quem pagou.</param>
+/// <param name="To">O nome de utilizador de quem recebeu.</param>
+public sealed record SavePaymentRequest(string From, string To, decimal Amount, DateOnly Date);
 
 /// <param name="PaidBy">O nome de utilizador de quem pagou (opcional).</param>
+/// <param name="SplitBetween">Por quem se divide, em partes iguais. Sem ninguém, é só de quem pagou.</param>
 public sealed record SaveExpenseRequest(
     ExpenseCategory Category,
     string? Description,
@@ -293,7 +343,8 @@ public sealed record SaveExpenseRequest(
     string Currency,
     decimal? Rate = null,
     DateOnly? Date = null,
-    string? PaidBy = null);
+    string? PaidBy = null,
+    IReadOnlyList<string>? SplitBetween = null);
 
 public sealed record SaveBudgetRequest(decimal? Amount, string? Notes = null);
 

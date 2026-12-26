@@ -34,15 +34,6 @@
         <label class="field small">Dia
             <input class="input" type="date" aria-label="Dia da despesa" @bind="_date" @bind:format="yyyy-MM-dd" />
         </label>
-        <label class="field small">Quem pagou
-            <select class="input" aria-label="Quem pagou" @bind="_paidBy">
-                <option value="">Não dizer</option>
-                @foreach (var person in Payers)
-                {
-                    <option value="@person.Username">@(person.Username == MyUsername ? $"{person.Name} (eu)" : person.Name)</option>
-                }
-            </select>
-        </label>
         <label class="field small description">Descrição
             <input class="input" placeholder="Jantar, bilhetes do metro…" aria-label="Descrição da despesa"
                    maxlength="@VacationPlanValidator.ShortTextMaxLength" @bind="_description" />
@@ -63,6 +54,10 @@
                 </span>
             </label>
         }
+        <div class="split-field">
+            <CostSplit Money="Money" PaidBy="@_paidBy" SplitBetween="_split" MyUsername="@MyUsername" Currency="@Currency"
+                       Amount="@(_currency == Currency ? _amount : _amount * _rate)" OnChanged="x => (_paidBy, _split) = x" />
+        </div>
         <div class="form-actions">
             @if (_editing is not null)
             {
@@ -84,17 +79,6 @@
         </p>
     }
 
-    @if (PerPerson.Count > 0)
-    {
-        <p class="muted small per-person-title">Quanto pagou cada pessoa (sem contar as reservas)</p>
-        <dl class="per-person">
-            @foreach (var (name, total) in PerPerson)
-            {
-                <div><dt>@name</dt><dd>@Display.Money(total, Currency)</dd></div>
-            }
-        </dl>
-    }
-
     @if (Money.Expenses.Count == 0 && Priced.Count == 0)
     {
         <p class="muted small">Ainda não há despesas. O que custam as reservas aparece aqui sozinho.</p>
@@ -109,7 +93,7 @@
                 <div class="expense-main">
                     <strong>@name</strong>
                     <span class="muted small">
-                        @string.Join(" · ", new[] { e.Description is null ? null : Display.Label(e.Category), e.Date is { } day ? Display.Long(day) : null, e.PaidBy is { } payer ? $"pagou {payer.Name}" : null }.Where(x => x is not null))
+                        @string.Join(" · ", new[] { e.Description is null ? null : Display.Label(e.Category), e.Date is { } day ? Display.Long(day) : null, e.PaidBy is { } payer ? $"pagou {payer.Name}" : null, SplitText(e) }.Where(x => x is not null))
                     </span>
                 </div>
                 <div class="expense-amount">
@@ -126,12 +110,12 @@
             </li>
         }
         @* Reservas e alojamentos com custo: só de leitura; mudam-se nas Reservas *@
-        @foreach (var (category, name, cost) in Priced)
+        @foreach (var (category, name, cost, paidBy) in Priced)
         {
             <li class="expense-item from-booking" title="Vem das Reservas: muda-se lá">
                 <div class="expense-main">
                     <strong>@name</strong>
-                    <span class="muted small">@Display.Label(category) · reserva</span>
+                    <span class="muted small">@Display.Label(category) · reserva@(paidBy is null ? "" : $" · pagou {Money.NameOf(paidBy)}")</span>
                 </div>
                 <div class="expense-amount"><strong>@Display.Money(cost, Currency)</strong></div>
             </li>
@@ -164,42 +148,39 @@
     private ExpenseCategory _category = ExpenseCategory.Food;
     private string? _description;
     private DateOnly? _date;
-    private string _paidBy = "";
+    private string? _paidBy;
+    private List<string> _split = [];
     private bool _saving;
     private string? _error;
 
     protected override void OnInitialized()
     {
+        _paidBy = Money.People.Any(p => p.Username == MyUsername) ? MyUsername : null;
         Clear();
         _date = Today >= TripStart && Today <= TripEnd ? Today : null;
-        _paidBy = Money.People.Any(p => p.Username == MyUsername) ? MyUsername! : "";
     }
 
-    /// <summary>Quem participa e, ao mudar uma despesa, quem a pagou, mesmo que já tenha saído da viagem.</summary>
-    private IEnumerable<PersonDto> Payers =>
-        Money.Expenses.FirstOrDefault(e => e.Id == _editing)?.PaidBy is { } payer && Money.People.All(p => p.Username != payer.Username)
-            ? [.. Money.People, payer]
-            : Money.People;
+    /// <summary>"dividida por Ana e Rui", ou null se for só de quem pagou.</summary>
+    private string? SplitText(ExpenseDto e) =>
+        e.SplitBetween.Count == 0 || (e.SplitBetween.Count == 1 && e.SplitBetween[0] == e.PaidBy?.Username) ? null
+        : e.SplitBetween.Count > 3 ? $"dividida por {e.SplitBetween.Count} pessoas"
+        : $"dividida por {string.Join(", ", e.SplitBetween.Select(Money.NameOf))}";
 
     private int MissingRates => Money.Expenses.Count(e => e.Converted is null);
 
-    private List<(string Name, decimal Total)> PerPerson =>
-        Money.Expenses.Where(e => e is { PaidBy: not null, Converted: not null })
-            .GroupBy(e => e.PaidBy!.Username)
-            .Select(g => (g.First().PaidBy!.Name, g.Sum(e => e.Converted!.Value)))
-            .OrderByDescending(x => x.Item2)
-            .ToList();
-
-    private List<(ExpenseCategory Category, string Name, decimal Cost)> Priced =>
-        Plan.Lodgings.Select(l => (ExpenseCategory.Lodging, l.Name, l.Cost ?? 0))
-            .Concat(Plan.Bookings.Select(b => (PlanBookingDto.BudgetCategory(b.Type), b.Name, b.Cost ?? 0)))
+    private List<(ExpenseCategory Category, string Name, decimal Cost, string? PaidBy)> Priced =>
+        Plan.Lodgings.Select(l => (ExpenseCategory.Lodging, l.Name, l.Cost ?? 0, l.PaidBy))
+            .Concat(Plan.Bookings.Select(b => (PlanBookingDto.BudgetCategory(b.Type), b.Name, b.Cost ?? 0, b.PaidBy)))
             .Where(x => x.Item3 > 0)
             .ToList();
 
-    /// <summary>Limpa o que muda de despesa para despesa; o dia, a categoria e quem pagou ficam.</summary>
+    /// <summary>Limpa o que muda de despesa para despesa; o dia, a categoria e quem pagou ficam. Volta a dividir-se por todos.</summary>
     private void Clear()
     {
         (_editing, _amount, _description, _error) = (null, null, null, null);
+        if (Money.People.All(p => p.Username != _paidBy))
+            _paidBy = null; // era alguém que já saiu da viagem
+        _split = _paidBy is null ? [] : Money.People.Select(p => p.Username).ToList();
         if (_currency == "")
             _currency = Currency;
         CurrencyChanged();
@@ -215,12 +196,13 @@
     private void Edit(ExpenseDto e)
     {
         (_editing, _amount, _currency, _rate) = (e.Id, e.Amount, e.Currency, Trim(e.Rate));
-        (_category, _description, _date, _paidBy, _error) = (e.Category, e.Description, e.Date, e.PaidBy?.Username ?? "", null);
+        (_category, _description, _date, _paidBy, _error) = (e.Category, e.Description, e.Date, e.PaidBy?.Username, null);
+        _split = [.. e.SplitBetween];
     }
 
     private async Task SaveAsync()
     {
-        var request = new SaveExpenseRequest(_category, _description, _amount ?? 0, _currency, _currency == Currency ? null : _rate, _date, _paidBy);
+        var request = new SaveExpenseRequest(_category, _description, _amount ?? 0, _currency, _currency == Currency ? null : _rate, _date, _paidBy, _split);
         if (ExpenseValidator.Validate(request) is { Count: > 0 } errors)
         {
             _error = errors.First().Value[0];

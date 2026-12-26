@@ -7,9 +7,10 @@ using Triply.Infrastructure.Persistence;
 namespace Triply.Infrastructure.Services;
 
 /// <summary>
-/// Lê e guarda os planos das viagens. Os dias, as atividades e o alojamento estão em
-/// tabelas (TripDays, TripActivities e TripAccommodations). As outras reservas e as tarefas
-/// ainda estão no JSON de <see cref="VacationPlan"/>. As despesas são à parte (<see cref="TripExpenseService"/>). O resto da aplicação só vê o <see cref="VacationPlanDto"/> completo.
+/// Lê e guarda os planos das viagens. Os dias, as atividades, o alojamento e as outras reservas estão em
+/// tabelas (TripDays, TripActivities, TripAccommodations e TripBookings). As tarefas ainda estão no JSON
+/// de <see cref="VacationPlan"/>. As despesas são à parte (<see cref="TripExpenseService"/>). O resto da
+/// aplicação só vê o <see cref="VacationPlanDto"/> completo.
 /// Aqui não se verifica quem pode ver a viagem: quem chama já passou pelo <see cref="TripAccess"/>.
 /// </summary>
 internal static class TripPlans
@@ -27,11 +28,15 @@ internal static class TripPlans
         var activities = (await db.TripActivities.AsNoTracking().Where(a => tripIds.Contains(a.TripId)).OrderBy(a => a.SortOrder).ToListAsync(ct)).ToLookup(a => a.TripId);
         var lodgings = (await db.TripAccommodations.AsNoTracking().Where(a => tripIds.Contains(a.TripId)).OrderBy(a => a.SortOrder).ToListAsync(ct)).ToLookup(a => a.TripId);
 
+        var bookings = (await db.TripBookings.AsNoTracking().Where(b => tripIds.Contains(b.TripId)).OrderBy(b => b.SortOrder).ToListAsync(ct)).ToLookup(b => b.TripId);
+        var usernames = await TripPeople.UsernamesAsync(db, TripPeople.In(lodgings.SelectMany(l => l)).Concat(TripPeople.In(bookings.SelectMany(b => b))), ct);
+
         return saved.ToDictionary(p => p.TripId, p =>
         {
             var plan = Deserialize(p.Content);
             plan.Days = days[p.TripId].Select(d => new PlanDayDto { Date = d.Date, Place = d.Place, Notes = d.Notes }).ToList();
-            plan.Places = [.. lodgings[p.TripId].Select(ToDto), .. activities[p.TripId].Select(ToDto)];
+            plan.Bookings = bookings[p.TripId].Select(b => ToDto(b, usernames)).ToList();
+            plan.Places = [.. lodgings[p.TripId].Select(l => ToDto(l, usernames)), .. activities[p.TripId].Select(ToDto)];
             plan.Version = VacationPlanService.VersionOf(p.UpdatedAtUtc);
             return plan;
         });
@@ -41,7 +46,8 @@ internal static class TripPlans
     /// Troca o plano guardado por este, que já vem validado e limpo. Não chama SaveChanges. Quem chama
     /// tem a viagem bloqueada (<see cref="TriplyDbContextExtensions.LockTripAsync"/>).
     /// </summary>
-    public static async Task StoreAsync(TriplyDbContext db, Trip trip, VacationPlanDto plan, DateTime savedAtUtc, CancellationToken ct)
+    /// <param name="people">Os ids por nome de utilizador (<see cref="TripPeople.KnownAsync"/>), já com toda a gente que o plano refere.</param>
+    public static async Task StoreAsync(TriplyDbContext db, Trip trip, VacationPlanDto plan, IReadOnlyDictionary<string, Guid> people, DateTime savedAtUtc, CancellationToken ct)
     {
         var entity = await db.VacationPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.TripId == trip.Id, ct);
         if (entity is null)
@@ -54,7 +60,6 @@ internal static class TripPlans
         entity.Content = Serialize(new VacationPlanDto
         {
             RouteMode = plan.RouteMode,
-            Bookings = plan.Bookings,
             Tasks = plan.Tasks,
         });
 
@@ -83,8 +88,25 @@ internal static class TripPlans
             (lodging.Price, lodging.Reference) = (item.Cost, item.Reference);
             (lodging.Latitude, lodging.Longitude) = (item.Latitude, item.Longitude);
             (lodging.Notes, lodging.Url) = (item.Notes, item.Url);
+            (lodging.PaidById, lodging.SplitBetween) = Ids(item.PaidBy, item.SplitBetween, people);
         }
         db.TripAccommodations.RemoveRange(lodgings.Values);
+
+        var bookings = await db.TripBookings.Where(b => b.TripId == trip.Id).ToDictionaryAsync(b => b.Id, ct);
+        var line = 0;
+        foreach (var item in plan.Bookings)
+        {
+            if (item.Id is not { } id || !bookings.Remove(id, out var booking))
+                db.TripBookings.Add(booking = new TripBooking { TripId = trip.Id, Name = "" });
+            item.Id = booking.Id;
+
+            booking.SortOrder = line++;
+            (booking.Type, booking.Name, booking.Date) = (item.Type, item.Name, item.Date);
+            (booking.Price, booking.Reference) = (item.Cost, item.Reference);
+            (booking.Notes, booking.Url) = (item.Notes, item.Url);
+            (booking.PaidById, booking.SplitBetween) = Ids(item.PaidBy, item.SplitBetween, people);
+        }
+        db.TripBookings.RemoveRange(bookings.Values);
 
         var activities = await db.TripActivities.Where(a => a.TripId == trip.Id).ToDictionaryAsync(a => a.Id, ct);
         var order = 0;
@@ -138,27 +160,16 @@ internal static class TripPlans
                 (lodging.CheckIn, lodging.CheckOut) = (lodging.CheckIn < start ? start : lodging.CheckIn, lodging.CheckOut > end ? end : lodging.CheckOut);
         }
 
-        var content = FitContent(entity.Content, start, end);
-        if (content is not null)
-            entity.Content = content;
-        if (content is not null || days.Count > 0 || activities.Count > 0 || lodgings.Count > 0)
+        var bookings = await db.TripBookings.Where(b => b.TripId == trip.Id && (b.Date < start || b.Date > end)).ToListAsync(ct);
+        foreach (var booking in bookings)
+            booking.Date = null;
+
+        if (bookings.Count > 0 || days.Count > 0 || activities.Count > 0 || lodgings.Count > 0)
             entity.UpdatedAtUtc = DateTime.UtcNow; // versão nova: quem tiver o plano aberto recarrega-o
     }
 
-    /// <summary>As reservas do JSON. Devolve o conteúdo novo, ou null se nada mudou.</summary>
-    private static string? FitContent(string content, DateOnly start, DateOnly end)
-    {
-        var plan = Deserialize(content);
-        var changed = false;
-
-        foreach (var booking in plan.Bookings.Where(b => b.Date < start || b.Date > end))
-        {
-            booking.Date = null;
-            changed = true;
-        }
-
-        return changed ? Serialize(plan) : null;
-    }
+    private static (Guid?, List<Guid>) Ids(string? paidBy, List<string> splitBetween, IReadOnlyDictionary<string, Guid> people) =>
+        (paidBy is null ? null : people[paidBy], splitBetween.Select(name => people[name]).ToList());
 
     private static PlanPlaceDto ToDto(TripActivity a) => new()
     {
@@ -175,7 +186,7 @@ internal static class TripPlans
         Visited = a.Visited,
     };
 
-    private static PlanPlaceDto ToDto(TripAccommodation a) => new()
+    private static PlanPlaceDto ToDto(TripAccommodation a, Dictionary<Guid, string> usernames) => new()
     {
         Id = a.Id,
         Kind = PlaceKind.Lodging,
@@ -189,6 +200,22 @@ internal static class TripPlans
         Longitude = a.Longitude,
         Notes = a.Notes,
         Url = a.Url,
+        PaidBy = a.PaidById is { } payer ? usernames[payer] : null,
+        SplitBetween = a.SplitBetween.Select(id => usernames[id]).ToList(),
+    };
+
+    private static PlanBookingDto ToDto(TripBooking b, Dictionary<Guid, string> usernames) => new()
+    {
+        Id = b.Id,
+        Type = b.Type,
+        Name = b.Name,
+        Date = b.Date,
+        Cost = b.Price,
+        Reference = b.Reference,
+        Url = b.Url,
+        Notes = b.Notes,
+        PaidBy = b.PaidById is { } payer ? usernames[payer] : null,
+        SplitBetween = b.SplitBetween.Select(id => usernames[id]).ToList(),
     };
 
     private static string Serialize(VacationPlanDto plan) => JsonSerializer.Serialize(plan, Json);

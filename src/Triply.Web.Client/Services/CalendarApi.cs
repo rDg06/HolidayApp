@@ -253,11 +253,14 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
     public Task<TripExpensesDto> UpdateExpenseAsync(Guid tripId, Guid expenseId, SaveExpenseRequest request, CancellationToken ct = default) =>
         SendAsync<SaveExpenseRequest, TripExpensesDto>(HttpMethod.Put, $"api/trips/{tripId}/expenses/{expenseId}", request, ct);
 
-    public async Task<TripExpensesDto> DeleteExpenseAsync(Guid tripId, Guid expenseId, CancellationToken ct = default)
-    {
-        using var response = await http.DeleteAsync($"api/trips/{tripId}/expenses/{expenseId}", ct);
-        return await ReadAsync<TripExpensesDto>(response, ct);
-    }
+    public Task<TripExpensesDto> DeleteExpenseAsync(Guid tripId, Guid expenseId, CancellationToken ct = default) =>
+        DeleteAsync<TripExpensesDto>($"api/trips/{tripId}/expenses/{expenseId}", ct);
+
+    public Task<TripExpensesDto> AddPaymentAsync(Guid tripId, SavePaymentRequest request, CancellationToken ct = default) =>
+        SendAsync<SavePaymentRequest, TripExpensesDto>(HttpMethod.Post, $"api/trips/{tripId}/payments", request, ct);
+
+    public Task<TripExpensesDto> DeletePaymentAsync(Guid tripId, Guid paymentId, CancellationToken ct = default) =>
+        DeleteAsync<TripExpensesDto>($"api/trips/{tripId}/payments/{paymentId}", ct);
 
     public Task<TripExpensesDto> SetBudgetAsync(Guid tripId, ExpenseCategory category, SaveBudgetRequest request, CancellationToken ct = default) =>
         SendAsync<SaveBudgetRequest, TripExpensesDto>(HttpMethod.Put, $"api/trips/{tripId}/budget/{category}", request, ct);
@@ -270,6 +273,13 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
         await EnsureSuccessAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<T>(ct)
                ?? throw new ApiException("O servidor devolveu uma resposta vazia.");
+    }
+
+    /// <summary>Apaga e devolve o que ficou.</summary>
+    private async Task<T> DeleteAsync<T>(string url, CancellationToken ct)
+    {
+        using var response = await http.DeleteAsync(url, ct);
+        return await ReadAsync<T>(response, ct);
     }
 
     private async Task DeleteAsync(string url, CancellationToken ct)

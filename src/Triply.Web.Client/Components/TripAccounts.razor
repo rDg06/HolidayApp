@@ -1,0 +1,192 @@
+@inject ICalendarApi Api
+@inject IJSRuntime JS
+@* As contas entre as pessoas da viagem: saldos, quem deve a quem e os pagamentos já feitos. *@
+
+<PlanSection Id="accounts" Title="Contas do grupo" Wide="true">
+    <ChildContent>
+
+    @if (HasUnsaved)
+    {
+        <p class="muted small" role="status">Tens alterações por guardar. As reservas e o alojamento só entram nas contas depois de carregares em "Guardar".</p>
+    }
+
+    @if (_error is not null)
+    {
+        <p class="alert small" role="alert">@_error</p>
+    }
+
+    @if (Money.Balances.Count == 0)
+    {
+        <p class="muted small">Diz quem pagou cada despesa, reserva ou alojamento e por quem se divide. As contas aparecem aqui.</p>
+    }
+    else
+    {
+        <div class="accounts-scroll">
+            <table class="accounts">
+                <thead><tr><th scope="col">Pessoa</th><th scope="col">Pagou</th><th scope="col">Cabe-lhe</th><th scope="col">Saldo</th></tr></thead>
+                <tbody>
+                    @foreach (var b in Money.Balances)
+                    {
+                        <tr>
+                            <th scope="row">@Name(b.Person)</th>
+                            <td>@Display.Money(b.Paid, Currency)</td>
+                            <td>@Display.Money(b.Share, Currency)</td>
+                            <td class="@(b.Balance > 0 ? "receives" : b.Balance < 0 ? "owes" : null)">
+                                @if (b.Balance == 0)
+                                {
+                                    <text>Em dia</text>
+                                }
+                                else
+                                {
+                                    <span class="balance-word">@(b.Balance > 0 ? "Recebe " : "Deve ")</span>@Display.Money(Math.Abs(b.Balance), Currency)
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <h3 class="accounts-title">Quem deve a quem</h3>
+        @if (Money.Debts.Count == 0)
+        {
+            <p class="settled small">Está tudo acertado ✓</p>
+        }
+        else
+        {
+            <ul class="plain-list transfers">
+                @foreach (var debt in Money.Debts)
+                {
+                    var d = debt;
+                    <li>
+                        <span><strong>@Name(d.From)</strong> deve <strong>@Display.Money(d.Amount, Currency)</strong> a <strong>@Name(d.To)</strong></span>
+                        <button type="button" class="btn small" @onclick="() => Open(d)" aria-label="@($"Registar pagamento de {d.From.Name} a {d.To.Name}")">Registar pagamento</button>
+                    </li>
+                }
+            </ul>
+        }
+    }
+
+    @if (_open)
+    {
+        <form class="payment-form" @onsubmit="SaveAsync" aria-label="Registar pagamento">
+            <label class="small">De
+                <select class="input" aria-label="Quem pagou a outra pessoa" @bind="_from">
+                    @foreach (var p in Everyone) { <option value="@p.Username">@Name(p)</option> }
+                </select>
+            </label>
+            <label class="small">Para
+                <select class="input" aria-label="Quem recebeu" @bind="_to">
+                    @foreach (var p in Everyone) { <option value="@p.Username">@Name(p)</option> }
+                </select>
+            </label>
+            <label class="small">@($"Valor ({Currencies.SymbolOf(Currency)})")
+                <input class="input amount" type="number" min="0.01" step="0.01" required aria-label="Valor do pagamento" @bind="_amount" />
+            </label>
+            <label class="small">Dia
+                <input class="input" type="date" required aria-label="Dia do pagamento" @bind="_date" @bind:format="yyyy-MM-dd" />
+            </label>
+            <div class="form-actions">
+                <button type="button" class="btn ghost" @onclick="() => _open = false">Cancelar</button>
+                <button type="submit" class="btn primary" disabled="@_saving">Registar</button>
+            </div>
+            <p class="muted small form-note">É só um registo: o Triply não move dinheiro.</p>
+        </form>
+    }
+    else if (Everyone.Count > 1 && Money.Balances.Count > 0)
+    {
+        <button type="button" class="btn ghost small other-payment" @onclick="() => Open(null)">+ Outro pagamento</button>
+    }
+
+    @if (Money.Payments.Count > 0)
+    {
+        <h3 class="accounts-title">Pagamentos feitos</h3>
+        <ul class="plain-list transfers">
+            @foreach (var payment in Money.Payments)
+            {
+                var p = payment;
+                <li>
+                    <span>@Name(p.From) pagou <strong>@Display.Money(p.Amount, Currency)</strong> a @Name(p.To) <span class="muted small">· @Display.Long(p.Date)</span></span>
+                    <button type="button" class="btn icon ghost small" disabled="@_saving" @onclick="() => DeleteAsync(p)"
+                            aria-label="@($"Apagar o pagamento de {p.From.Name} a {p.To.Name}")">✕</button>
+                </li>
+            }
+        </ul>
+    }
+    </ChildContent>
+</PlanSection>
+
+@code {
+    [Parameter, EditorRequired] public Guid TripId { get; set; }
+    [Parameter, EditorRequired] public TripExpensesDto Money { get; set; } = default!;
+    [Parameter] public EventCallback<TripExpensesDto> MoneyChanged { get; set; }
+
+    /// <summary>Moeda da viagem (código ISO 4217).</summary>
+    [Parameter] public string Currency { get; set; } = Currencies.Default;
+    [Parameter] public string? MyUsername { get; set; }
+
+    /// <summary>O plano tem alterações por guardar, que ainda não estão nas contas.</summary>
+    [Parameter] public bool HasUnsaved { get; set; }
+
+    private bool _open;
+    private string _from = "";
+    private string _to = "";
+    private decimal? _amount;
+    private DateOnly? _date;
+    private bool _saving;
+    private string? _error;
+
+    private List<PersonDto> Everyone => [.. Money.People, .. Money.Former];
+
+    private string Name(PersonDto person) => person.Username == MyUsername ? $"{person.Name} (eu)" : person.Name;
+
+    private void Open(DebtDto? debt)
+    {
+        _from = debt?.From.Username ?? Everyone[0].Username;
+        _to = debt?.To.Username ?? Everyone[1].Username;
+        _amount = debt?.Amount;
+        _date = DateOnly.FromDateTime(DateTime.Today);
+        (_open, _error) = (true, null);
+    }
+
+    private async Task SaveAsync()
+    {
+        var request = new SavePaymentRequest(_from, _to, _amount ?? 0, _date ?? default);
+        if (ExpenseValidator.Validate(request) is { Count: > 0 } errors)
+        {
+            _error = errors.First().Value[0];
+            return;
+        }
+        if (await SendAsync(() => Api.AddPaymentAsync(TripId, request)))
+            _open = false;
+    }
+
+    private async Task DeleteAsync(PaymentDto payment)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", $"Apagar o pagamento de {Display.Money(payment.Amount, Currency)} de {payment.From.Name} a {payment.To.Name}? A dívida volta a aparecer."))
+            await SendAsync(() => Api.DeletePaymentAsync(TripId, payment.Id));
+    }
+
+    private async Task<bool> SendAsync(Func<Task<TripExpensesDto>> send)
+    {
+        if (_saving)
+            return false;
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            await MoneyChanged.InvokeAsync(await send());
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            return false;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

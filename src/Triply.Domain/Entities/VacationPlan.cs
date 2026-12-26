@@ -1,8 +1,8 @@
 namespace Triply.Domain.Entities;
 
 /// <summary>
-/// O plano de uma viagem (um por viagem): reservas, locais, dias, tarefas e despesas, num documento
-/// JSON. Estas partes passam a tabelas próprias ao longo da fase 4 e da fase 5.
+/// O plano de uma viagem (um por viagem): a parte que ainda está num documento
+/// JSON, ou seja, as tarefas e a forma de deslocação. O resto está em tabelas próprias.
 /// </summary>
 public sealed class VacationPlan
 {

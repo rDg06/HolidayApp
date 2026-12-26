@@ -69,6 +69,13 @@
                         }
                         <button type="button" class="btn icon ghost" aria-label="Apagar alojamento" @onclick="() => RemoveAsync(l)">✕</button>
                     </div>
+                    @if (Money is not null && l.Cost > 0)
+                    {
+                        <div class="notes">
+                            <CostSplit Money="Money" PaidBy="@l.PaidBy" SplitBetween="l.SplitBetween" MyUsername="@MyUsername" Currency="@Currency"
+                                       Amount="l.Cost" OnChanged="x => SplitChangedAsync(l, x)" />
+                        </div>
+                    }
                     <textarea class="input notes" rows="2" placeholder="Notas" aria-label="Notas do alojamento"
                               maxlength="@VacationPlanValidator.LodgingNotesMaxLength" @bind="l.Notes" @bind:after="ChangedAsync"></textarea>
                 </div>
@@ -86,6 +93,10 @@
 
     /// <summary>Moeda da viagem (código ISO 4217).</summary>
     [Parameter] public string Currency { get; set; } = Currencies.Default;
+
+    /// <summary>As pessoas da viagem, para dizer quem pagou.</summary>
+    [Parameter] public TripExpensesDto? Money { get; set; }
+    [Parameter] public string? MyUsername { get; set; }
 
     /// <summary>Avisa a página de que algo mudou (aviso "por guardar", orçamento e plano).</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
@@ -111,6 +122,12 @@
     private Task CheckInChangedAsync(PlanPlaceDto lodging)
     {
         lodging.FixStay();
+        return ChangedAsync();
+    }
+
+    private Task SplitChangedAsync(PlanPlaceDto lodging, (string? PaidBy, List<string> SplitBetween) split)
+    {
+        (lodging.PaidBy, lodging.SplitBetween) = split;
         return ChangedAsync();
     }
 

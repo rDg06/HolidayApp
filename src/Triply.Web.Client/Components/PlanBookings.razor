@@ -22,7 +22,7 @@
             @foreach (var booking in Bookings)
             {
                 var b = booking;
-                <div class="booking-row">
+                <div class="booking-row" @key="b">
                     <select class="input" aria-label="Tipo" @bind="b.Type" @bind:after="ChangedAsync">
                         @foreach (var type in Enum.GetValues<BookingType>())
                         {
@@ -54,6 +54,13 @@
                         <input class="input booking-notes" placeholder="Notas" aria-label="Notas"
                                maxlength="@VacationPlanValidator.NotesMaxLength" @bind="b.Notes" @bind:after="ChangedAsync" />
                     </div>
+                    @if (Money is not null && b.Cost > 0)
+                    {
+                        <div class="split-field">
+                            <CostSplit Money="Money" PaidBy="@b.PaidBy" SplitBetween="b.SplitBetween" MyUsername="@MyUsername" Currency="@Currency"
+                                       Amount="b.Cost" OnChanged="x => SplitChangedAsync(b, x)" />
+                        </div>
+                    }
                     <button type="button" class="btn icon ghost" aria-label="Apagar reserva" @onclick="() => RemoveAsync(b)">✕</button>
                 </div>
             }
@@ -70,6 +77,10 @@
     /// <summary>Moeda da viagem (código ISO 4217).</summary>
     [Parameter] public string Currency { get; set; } = Currencies.Default;
 
+    /// <summary>As pessoas da viagem, para dizer quem pagou.</summary>
+    [Parameter] public TripExpensesDto? Money { get; set; }
+    [Parameter] public string? MyUsername { get; set; }
+
     /// <summary>Avisa a página de que algo mudou (aviso "por guardar", orçamento e plano).</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
 
@@ -84,6 +95,12 @@
     private Task RemoveAsync(PlanBookingDto booking)
     {
         Bookings.Remove(booking);
+        return ChangedAsync();
+    }
+
+    private Task SplitChangedAsync(PlanBookingDto booking, (string? PaidBy, List<string> SplitBetween) split)
+    {
+        (booking.PaidBy, booking.SplitBetween) = split;
         return ChangedAsync();
     }
 

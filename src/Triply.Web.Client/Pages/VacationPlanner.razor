@@ -132,9 +132,9 @@
 
                 case PlanTab.Bookings:
                     <PlanLodgings Currency="@_trip.Currency" Places="_plan.Places" TripStart="_trip.StartDate" TripEnd="_trip.EndDate"
-                                  OnChanged="StateHasChanged" OnPutOnMap="PutLodgingOnMap" />
+                                  Money="_money" MyUsername="@_myUsername" OnChanged="StateHasChanged" OnPutOnMap="PutLodgingOnMap" />
                     <PlanBookings Currency="@_trip.Currency" Bookings="_plan.Bookings" TripStart="_trip.StartDate" TripEnd="_trip.EndDate"
-                                  OnChanged="StateHasChanged" />
+                                  Money="_money" MyUsername="@_myUsername" OnChanged="StateHasChanged" />
                     break;
 
                 case PlanTab.Tasks:
@@ -148,6 +148,10 @@
                     @* Se a moeda da viagem mudar, o formulário recomeça *@
                     <TripExpenses @key="_trip.Currency" TripId="Id" Currency="@_trip.Currency" @bind-Money="_money" Plan="_plan"
                                   TripStart="_trip.StartDate" TripEnd="_trip.EndDate" MyUsername="@_myUsername" />
+                    @if (_money.People.Count + _money.Former.Count > 1)
+                    {
+                        <TripAccounts TripId="Id" Currency="@_trip.Currency" @bind-Money="_money" MyUsername="@_myUsername" HasUnsaved="IsDirty" />
+                    }
                     break;
 
                 default:
@@ -320,6 +324,17 @@
         catch (Exception ex)
         {
             _errors = [ex.Message];
+            _saving = false;
+            return;
+        }
+
+        try
+        {
+            _money = await Api.GetExpensesAsync(Id); // as reservas entram nas contas do grupo
+        }
+        catch (Exception ex)
+        {
+            _errors = [$"O plano ficou guardado, mas não foi possível atualizar as contas. {ex.Message}"];
         }
         finally
         {

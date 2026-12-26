@@ -267,11 +267,16 @@ internal sealed class AccountService(
                 Budget = budgets[t.Id].Select(b => new { b.Category, b.Amount, b.Notes }),
                 Expenses = expenses[t.Id].Select(e => new { e.Category, e.Description, e.Amount, e.Currency, e.Rate, e.Date, PaidByMe = e.PaidById == userId, e.CreatedAtUtc }),
             }),
-            // As que paguei ou registei nas viagens dos outros
+            // As que paguei, dividi ou registei nas viagens dos outros
             expensesInOtherTrips = await db.TripExpenses.AsNoTracking()
-                .Where(e => (e.PaidById == userId || e.CreatedById == userId) && !tripIds.Contains(e.TripId))
+                .Where(e => (e.PaidById == userId || e.CreatedById == userId || e.SplitBetween.Contains(userId)) && !tripIds.Contains(e.TripId))
                 .OrderBy(e => e.CreatedAtUtc)
                 .Select(e => new { e.TripId, e.Category, e.Description, e.Amount, e.Currency, e.Date, PaidByMe = e.PaidById == userId, e.CreatedAtUtc })
+                .ToListAsync(ct),
+            // Os acertos de contas que fiz ou recebi
+            payments = await db.TripPayments.AsNoTracking().Where(p => p.FromId == userId || p.ToId == userId)
+                .OrderBy(p => p.Date)
+                .Select(p => new { p.TripId, p.Amount, p.Date, Received = p.ToId == userId })
                 .ToListAsync(ct),
             visitedPlaces = await db.VisitedPlaces.IgnoreQueryFilters().AsNoTracking().Where(p => p.UserId == userId)
                 .OrderByDescending(p => p.Year)
