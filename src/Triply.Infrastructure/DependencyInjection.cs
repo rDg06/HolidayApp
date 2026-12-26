@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Triply.Application.Services;
 using Triply.Application.Validation;
 using Triply.Domain.Holidays;
 using Triply.Infrastructure.Email;
+using Triply.Infrastructure.ExchangeRates;
 using Triply.Infrastructure.Identity;
 using Triply.Infrastructure.Persistence;
 using Triply.Infrastructure.Services;
@@ -87,6 +89,18 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<LocalFileStorage>();
         services.AddSingleton<IFileStorageService>(sp => sp.GetRequiredService<LocalFileStorage>());
+
+        // Taxas de câmbio (Frankfurter). Se falhar, a taxa escreve-se à mão.
+        services.AddOptions<ExchangeRateOptions>()
+            .Bind(configuration.GetSection(ExchangeRateOptions.Section))
+            .Validate(o => o.IsValid, "'ExchangeRates:BaseUrl' tem de ser um endereço http(s), ou vazio para desligar as taxas automáticas.")
+            .ValidateOnStart();
+        services.AddHttpClient(FrankfurterRates.ClientName, (sp, client) =>
+        {
+            client.BaseAddress = new Uri(sp.GetRequiredService<IOptions<ExchangeRateOptions>>().Value.BaseUrl.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(5);
+        });
+        services.AddSingleton<IExchangeRates, FrankfurterRates>();
 
         services.AddHealthChecks().AddDbContextCheck<TriplyDbContext>("postgresql");
 

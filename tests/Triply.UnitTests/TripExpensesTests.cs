@@ -71,6 +71,80 @@ public sealed class TripExpensesTests : BunitContext
         Assert.Equal("0.9", cut.Find("input[aria-label='Taxa de câmbio']").GetAttribute("value"));
     }
 
+    private static string? Rate(IRenderedComponent<TripExpenses> cut) => cut.Find("input[aria-label='Taxa de câmbio']").GetAttribute("value");
+
+    [Fact]
+    public void The_rate_of_the_day_is_filled_in_and_follows_the_day()
+    {
+        _api.Rates[Nov(3)] = 0.90000000m;
+        _api.Rates[Nov(4)] = 0.91m;
+        var cut = RenderExpenses();
+        cut.Find("input[aria-label='Valor']").Change("100");
+        cut.Find("select[aria-label='Moeda da despesa']").Change("USD");
+        Assert.Equal("0.9", Rate(cut));
+        Assert.Contains("Taxa de 3 nov 2026", cut.Find(".rate").TextContent);
+
+        cut.Find("input[aria-label='Dia da despesa']").Change("2026-11-04");
+        Assert.Equal("0.91", Rate(cut));
+        cut.Find("form").Submit();
+        Assert.Equal(0.91m, _api.LastExpense!.Rate);
+    }
+
+    [Fact]
+    public void A_rate_typed_by_hand_stays_until_the_other_one_is_chosen()
+    {
+        _api.Rates[Nov(3)] = 0.9m;
+        _api.Rates[Nov(4)] = 0.91m;
+        var cut = RenderExpenses();
+        cut.Find("input[aria-label='Valor']").Change("100");
+        cut.Find("select[aria-label='Moeda da despesa']").Change("USD");
+        cut.Find("input[aria-label='Taxa de câmbio']").Input("0.95");
+        cut.Find("input[aria-label='Dia da despesa']").Change("2026-11-04");
+        Assert.Equal("0.95", Rate(cut));
+
+        cut.Find("form").Submit();
+        cut.Find("button[aria-label='Mudar Alimentação']").Click();
+        Assert.Equal("0.95", Rate(cut)); // a que ficou gravada
+        Assert.Contains("0,91", cut.Find(".use-rate").TextContent);
+        cut.Find(".use-rate").Click();
+        Assert.Equal("0.91", Rate(cut));
+        Assert.Empty(cut.FindAll(".use-rate"));
+    }
+
+    [Fact]
+    public void Saving_waits_for_a_rate_still_on_its_way()
+    {
+        _api.Rates[Nov(3)] = 0.9m;
+        _api.RateDelay = new();
+        var cut = RenderExpenses();
+        cut.Find("input[aria-label='Valor']").Change("100");
+        cut.Find("select[aria-label='Moeda da despesa']").Change("USD");
+        Assert.Contains("A procurar a taxa", cut.Find(".rate").TextContent);
+        cut.Find("form").Submit();
+        Assert.Null(_api.LastExpense);
+
+        _api.RateDelay.SetResult();
+        cut.WaitForAssertion(() => Assert.Equal(0.9m, _api.LastExpense?.Rate));
+        Assert.Single(_api.Money.Expenses);
+    }
+
+    [Fact]
+    public void Missing_rates_can_be_filled_in_at_once()
+    {
+        ExpenseDto Dollars(int day) => new(Guid.NewGuid(), ExpenseCategory.Food, $"Dia {day}", 100, "USD", null, null, Nov(day), null);
+        _api.Money = _api.Money with { Expenses = [Dollars(3), Dollars(4)] };
+        _api.Rates[Nov(3)] = 0.9m;
+        var cut = RenderExpenses();
+        cut.Find(".missing-rate button").Click();
+        Assert.Contains("= 90,00 €", cut.Markup);
+        Assert.Contains("Não foi possível encontrar todas", cut.Find("[role=alert]").TextContent);
+
+        _api.Rates[Nov(4)] = 0.9m;
+        cut.Find(".missing-rate button").Click();
+        Assert.Empty(cut.FindAll(".missing-rate"));
+        Assert.Empty(cut.FindAll("[role=alert]"));
+    }
+
     [Fact]
     public void An_error_keeps_what_was_typed()
     {

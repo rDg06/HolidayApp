@@ -50,12 +50,13 @@ atividades já estão em tabelas (`TripDay`, `TripActivity`). O alojamento tamb�
 reservas estão em `TripBooking`. As tarefas estão em `TripTask`, com prazo e
 responsável opcionais. Já não há JSON no plano.
 
-**Fase 5 (despesas): em curso.** Feitas as despesas (`TripExpense`) e o orçamento por categoria (`TripBudget`), no
+**Fase 5 (despesas): concluída.** Feitas as despesas (`TripExpense`) e o orçamento por categoria (`TripBudget`), no
 `TripExpenseService` (`/api/trips/{id}/expenses` e `/budget/{category}`). Decisões do utilizador: cada despesa
-grava-se logo, sem o botão "Guardar"; guarda o valor e a moeda originais, com a taxa escrita à mão (sem serviço
-externo); e diz quem pagou. Feitas também as contas do grupo (`GroupAccounts`, `TripPayment`): partes iguais
-por quem se escolher, reservas e alojamento incluídos, e registo de pagamentos. Só entram pessoas com conta. Falta: taxas
-de câmbio automáticas.
+grava-se logo, sem o botão "Guardar"; guarda o valor e a moeda originais, com a taxa do dia da
+despesa já preenchida, que se pode mudar; e diz quem pagou. Feitas também as contas do grupo (`GroupAccounts`, `TripPayment`): partes iguais
+por quem se escolher, reservas e alojamento incluídos, e registo de pagamentos. Só entram pessoas com conta. As
+taxas vêm do Frankfurter (decisão do utilizador), só através de `IExchangeRates`: pede-as o servidor, com moedas e datas e mais
+nada, e se falhar a taxa escreve-se à mão. Uma taxa gravada nunca muda sozinha.
 
 Já existe e não deve ser duplicado:
 

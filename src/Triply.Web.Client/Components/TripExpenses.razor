@@ -32,7 +32,7 @@
             </select>
         </label>
         <label class="field small">Dia
-            <input class="input" type="date" aria-label="Dia da despesa" @bind="_date" @bind:format="yyyy-MM-dd" />
+            <input class="input" type="date" aria-label="Dia da despesa" @bind="_date" @bind:format="yyyy-MM-dd" @bind:after="SuggestRateAsync" />
         </label>
         <label class="field small description">Descrição
             <input class="input" placeholder="Jantar, bilhetes do metro…" aria-label="Descrição da despesa"
@@ -40,19 +40,40 @@
         </label>
         @if (_currency != Currency)
         {
-            <label class="field small rate">Taxa: 1 @_currency em @Currency
-                <input class="input amount" type="number" min="0.00000001" step="any" placeholder="ex.: 0,026" aria-label="Taxa de câmbio" @bind="_rate" @bind:event="oninput" />
+            <div class="field small rate">
+                <label for="expense-rate">Taxa: 1 @_currency em @Currency</label>
+                <input id="expense-rate" class="input amount" type="number" min="0.00000001" step="any" placeholder="ex.: 0,026" aria-label="Taxa de câmbio"
+                       @bind="_rate" @bind:event="oninput" @bind:after="() => _ownRate = true" />
                 <span class="muted">
                     @if (_rate is > 0)
                     {
                         <text>= @Display.Money(Math.Round((_amount ?? 0) * _rate.Value, 2, MidpointRounding.AwayFromZero), Currency)</text>
+                    }
+                    else if (_findingRate)
+                    {
+                        <text>A procurar a taxa…</text>
                     }
                     else
                     {
                         <text>Sem taxa, a despesa não conta nos totais.</text>
                     }
                 </span>
-            </label>
+                @if (_suggested is { } suggested)
+                {
+                    @if (_rate == suggested.Rate)
+                    {
+                        <span class="muted">Taxa de @Display.Short(suggested.Date) @suggested.Date.Year, do <a href="https://frankfurter.dev" target="_blank" rel="noopener noreferrer">Frankfurter</a>. Podes escrever a do teu banco.</span>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn small use-rate" @onclick="UseSuggested">Usar a taxa de @Display.Short(suggested.Date): @Display.Rate(suggested.Rate)</button>
+                    }
+                }
+                else if (!_findingRate && _rate is null)
+                {
+                    <span class="muted">Não encontrámos a taxa deste dia. Podes escrevê-la.</span>
+                }
+            </div>
         }
         <div class="split-field">
             <CostSplit Money="Money" PaidBy="@_paidBy" SplitBetween="_split" MyUsername="@MyUsername" Currency="@Currency"
@@ -76,6 +97,7 @@
     {
         <p class="missing-rate small" role="status">
             @(MissingRates == 1 ? "Há 1 despesa que não conta nos totais porque falta a taxa de câmbio." : $"Há {MissingRates} despesas que não contam nos totais porque falta a taxa de câmbio.")
+            <button type="button" class="btn small" disabled="@_saving" @onclick="FillRatesAsync">Preencher as taxas em falta</button>
         </p>
     }
 
@@ -145,6 +167,12 @@
     private decimal? _amount;
     private string _currency = "";
     private decimal? _rate;
+
+    /// <summary>A taxa foi escrita por quem regista, ou já estava na despesa: não se troca pela sugerida.</summary>
+    private bool _ownRate;
+    private ExchangeRateDto? _suggested;
+    private bool _findingRate;
+    private Task _search = Task.CompletedTask;
     private ExpenseCategory _category = ExpenseCategory.Food;
     private string? _description;
     private DateOnly? _date;
@@ -183,25 +211,73 @@
         _split = _paidBy is null ? [] : Money.People.Select(p => p.Username).ToList();
         if (_currency == "")
             _currency = Currency;
-        CurrencyChanged();
+        (_rate, _ownRate) = (_suggested?.Rate ?? LastRate, false);
     }
 
-    /// <summary>Propõe a última taxa usada com esta moeda.</summary>
-    private void CurrencyChanged() =>
-        _rate = _currency == Currency ? null : Trim(Money.Expenses.FirstOrDefault(e => e.Currency == _currency && e.Rate is not null)?.Rate);
+    /// <summary>A última taxa usada com esta moeda: serve quando não se consegue saber a do dia.</summary>
+    private decimal? LastRate =>
+        _currency == Currency ? null : Trim(Money.Expenses.FirstOrDefault(e => e.Currency == _currency && e.Rate is not null)?.Rate);
+
+    private Task CurrencyChanged()
+    {
+        (_rate, _ownRate) = (null, false); // a taxa era de outra moeda
+        return SuggestRateAsync();
+    }
+
+    private Task SuggestRateAsync() => _search = FindRateAsync();
+
+    /// <summary>Procura a taxa do dia da despesa. Só a põe no campo se não houver lá uma escrita por quem regista.</summary>
+    private async Task FindRateAsync()
+    {
+        _suggested = null;
+        _findingRate = _currency != Currency;
+        if (!_findingRate)
+            return;
+
+        if (!_ownRate)
+            _rate = null;
+        var (currency, date) = (_currency, _date);
+        ExchangeRateDto? found = null;
+        try
+        {
+            found = await Api.GetExchangeRateAsync(currency, Currency, date);
+        }
+        catch (Exception)
+        {
+            // É só uma sugestão: a taxa pode escrever-se à mão
+        }
+
+        if ((currency, date) != (_currency, _date))
+            return; // entretanto escolheu-se outra moeda ou outro dia
+
+        (_suggested, _findingRate) = (found is null ? null : found with { Rate = Trim(found.Rate)!.Value }, false);
+        if (!_ownRate)
+            _rate = _suggested?.Rate ?? LastRate;
+    }
+
+    private void UseSuggested() => (_rate, _ownRate) = (_suggested?.Rate, false);
 
     /// <summary>Sem os zeros à direita com que a base de dados devolve a taxa (0,00600000 → 0,006).</summary>
     private static decimal? Trim(decimal? rate) => rate / 1.0000000000000000000000000000m;
 
-    private void Edit(ExpenseDto e)
+    private Task Edit(ExpenseDto e)
     {
         (_editing, _amount, _currency, _rate) = (e.Id, e.Amount, e.Currency, Trim(e.Rate));
         (_category, _description, _date, _paidBy, _error) = (e.Category, e.Description, e.Date, e.PaidBy?.Username, null);
         _split = [.. e.SplitBetween];
+        _ownRate = e.Rate is not null;
+        return SuggestRateAsync();
     }
 
     private async Task SaveAsync()
     {
+        if (_saving)
+            return;
+
+        // Quem grava logo a seguir a escolher a moeda não perde a taxa que ainda vem a caminho
+        if (_rate is null)
+            await _search;
+
         var request = new SaveExpenseRequest(_category, _description, _amount ?? 0, _currency, _currency == Currency ? null : _rate, _date, _paidBy, _split);
         if (ExpenseValidator.Validate(request) is { Count: > 0 } errors)
         {
@@ -210,6 +286,13 @@
         }
 
         await SendAsync(() => _editing is { } id ? Api.UpdateExpenseAsync(TripId, id, request) : Api.AddExpenseAsync(TripId, request), clear: true);
+    }
+
+    private async Task FillRatesAsync()
+    {
+        await SendAsync(() => Api.FillRatesAsync(TripId), clear: false);
+        if (_error is null && MissingRates > 0)
+            _error = "Não foi possível encontrar todas as taxas. Tenta mais tarde ou escreve-as em cada despesa.";
     }
 
     private async Task DeleteAsync(ExpenseDto expense, string name)

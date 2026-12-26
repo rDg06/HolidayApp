@@ -63,8 +63,8 @@ Browser ──► Triply.Web (Blazor Web App, Interactive Auto) ──/api──
     opcionais). O alojamento está em `TripAccommodations`: a reserva e o ponto no
     mapa são o mesmo registo. As outras reservas estão em `TripBookings`. As tarefas estão em `TripTasks`, com prazo e responsável
     opcionais. `VacationPlans` só guarda a forma de deslocação e a versão do plano.
-  - As despesas estão em `TripExpenses`, com o valor e a moeda originais e a taxa para a moeda da viagem,
-    escrita por quem as regista. O orçamento está em `TripBudgets`, um valor por categoria. Gravam-se uma a uma, fora do botão "Guardar".
+  - As despesas estão em `TripExpenses`, com o valor e a moeda originais e a taxa para a moeda da viagem.
+    A taxa do dia vem do Frankfurter (`IExchangeRates`), pedida pelo servidor, e pode ser mudada à mão. O orçamento está em `TripBudgets`, um valor por categoria. Gravam-se uma a uma, fora do botão "Guardar".
   - Uma despesa, reserva ou alojamento diz quem pagou (`PaidById`) e por quem se divide (`SplitBetween`), em partes
     iguais. `GroupAccounts` calcula os saldos e o menor número de transferências; os acertos ficam em `TripPayments`.
   - Guardar o plano ou mudar as datas bloqueia a linha da viagem (`LockTripAsync`): uma alteração de cada vez.
@@ -141,6 +141,7 @@ projects**, com o `Triply.Api` e o `Triply.Web` em **Start**.
 | `Email:RequireTls` | API | Exige ligação cifrada ao servidor SMTP (por omissão, `true`). |
 | `Email:FromAddress`, `Email:FromName` | API | Remetente dos emails. |
 | `Email:PublicUrl` | API | Endereço público da Web, usado nos links dos emails (ex.: `https://triply.pt`). |
+| `ExchangeRates:BaseUrl` | API | Serviço das taxas de câmbio (por omissão, `https://api.frankfurter.dev/`). Aceita um [Frankfurter alojado por ti](https://frankfurter.dev/deploy/). Vazio desliga as taxas automáticas. |
 | `Storage:LocalPath` | API | Pasta das fotografias enviadas (por omissão, `App_Data/uploads`). No Docker é o volume `uploads`. |
 | `Storage:UploadsPerMinute` | API | Quantas fotografias cada conta pode enviar por minuto (por omissão, 40). |
 | `Legal:ResponsibleName`, `Legal:ContactEmail` | Web | Quem é o responsável por este servidor. Aparece nos termos e na política de privacidade: preenche antes de abrir o site ao público (RGPD). |
@@ -360,5 +361,5 @@ As fases estão descritas na secção 16 da especificação.
 | 2. Utilizadores | **Concluída**: confirmação de email, recuperação de password, mudança de email, perfis, avatar, privacidade e páginas legais. |
 | 3. Rede social | **Concluída**: publicações com fotografias, gostos, comentários, seguidores e guardados. |
 | 4. Viagens | **Concluída**: entidade `Trip` própria, com destino, país, moeda e fotografia de capa, e dias, atividades, alojamento, reservas e tarefas em tabelas. |
-| 5. Gestão financeira | **Em curso**: despesas e orçamento em tabelas próprias, várias moedas, divisão de custos, quem deve a quem e pagamentos, já feitos. Faltam as taxas de câmbio automáticas. |
+| 5. Gestão financeira | **Concluída**: despesas e orçamento em tabelas próprias, várias moedas, divisão de custos, quem deve a quem, pagamentos e taxas de câmbio automáticas. |
 | 6–8 | Descoberta, comunidade e lançamento. |

@@ -134,6 +134,9 @@ public static class Display
         NumberGroupSizes = [3],
     };
 
+    /// <summary>Uma taxa de câmbio, sem zeros à direita: 0,935454.</summary>
+    public static string Rate(decimal rate) => rate.ToString("#,0.########", Portuguese);
+
     /// <summary>Valor na moeda da viagem (1234.5 → "1 234,50 €").</summary>
     public static string Money(decimal value, string currency = Currencies.Default) =>
         (value < 0 ? "-" : "") + Math.Abs(value).ToString("#,0.00", Portuguese) + " " + Currencies.SymbolOf(currency);

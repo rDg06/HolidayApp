@@ -8,7 +8,7 @@ using Triply.Infrastructure.Persistence;
 
 namespace Triply.Infrastructure.Services;
 
-internal sealed class TripExpenseService(TriplyDbContext db, TripAccess access) : ITripExpenseService
+internal sealed class TripExpenseService(TriplyDbContext db, TripAccess access, IExchangeRates rates) : ITripExpenseService
 {
     private const string CannotEdit = "Só podes ver esta viagem. Pede a quem a criou que te deixe editar.";
     private const string NotInTrip = "Quem pagou e quem divide têm de ser pessoas da viagem.";
@@ -41,6 +41,41 @@ internal sealed class TripExpenseService(TriplyDbContext db, TripAccess access) 
             await db.TripExpenses.Where(e => e.Id == expenseId && e.TripId == tripId).ExecuteDeleteAsync(ct) > 0
                 ? null
                 : ServiceResult<TripExpensesDto>.NotFound, ct);
+
+    public async Task<ServiceResult<TripExpensesDto>> FillRatesAsync(Guid tripId, CancellationToken ct = default)
+    {
+        var (trip, role) = await access.FindAsync(tripId, ct);
+        if (trip is null)
+            return ServiceResult<TripExpensesDto>.NotFound;
+        if (role is not (TripRole.Owner or TripRole.Editor))
+            return ServiceResult<TripExpensesDto>.Forbidden(CannotEdit);
+
+        // As taxas pedem-se antes de bloquear a viagem: o serviço externo pode demorar
+        var currency = trip.Currency;
+        var wanted = await db.TripExpenses.Where(e => e.TripId == tripId && e.Rate == null && e.Currency != currency)
+            .Select(e => new { e.Currency, e.Date }).Distinct().ToListAsync(ct);
+        var found = new Dictionary<(string, DateOnly?), decimal>();
+        var until = DateTime.UtcNow.AddSeconds(20);
+        foreach (var day in wanted.GroupBy(w => w.Date))
+        {
+            if (DateTime.UtcNow > until)
+                break; // o que faltar fica para a próxima vez
+            foreach (var item in day)
+                if (await rates.GetAsync(item.Currency, currency, item.Date, ct) is { } rate)
+                    found[(item.Currency, item.Date)] = rate.Rate;
+        }
+
+        return await ChangeAsync(tripId, async locked =>
+        {
+            // Entretanto alguém pode ter mudado a moeda da viagem: aquelas taxas já não serviam
+            if (locked.Currency != currency)
+                return null;
+            foreach (var expense in await db.TripExpenses.Where(e => e.TripId == tripId && e.Rate == null && e.Currency != currency).ToListAsync(ct))
+                if (found.TryGetValue((expense.Currency, expense.Date), out var rate))
+                    expense.Rate = rate;
+            return null;
+        }, ct);
+    }
 
     public Task<ServiceResult<TripExpensesDto>> AddPaymentAsync(Guid tripId, SavePaymentRequest request, CancellationToken ct = default) =>
         ChangeAsync(tripId, async trip =>

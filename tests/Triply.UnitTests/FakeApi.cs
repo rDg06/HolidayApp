@@ -72,6 +72,24 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
             Budget = [.. Money.Budget.Where(b => b.Category != category), .. request.Amount is null && request.Notes is null ? [] : new[] { new BudgetDto(category, request.Amount ?? 0, request.Notes) }],
         });
 
+    /// <summary>As taxas que o "servidor" conhece, por dia; sem nenhuma, é como se o serviço falhasse.</summary>
+    public Dictionary<DateOnly, decimal> Rates { get; } = [];
+
+    /// <summary>Se existir, a resposta da taxa espera por isto.</summary>
+    public TaskCompletionSource? RateDelay { get; set; }
+
+    public async Task<ExchangeRateDto?> GetExchangeRateAsync(string from, string to, DateOnly? date, CancellationToken ct = default)
+    {
+        if (RateDelay is not null)
+            await RateDelay.Task;
+        return date is { } day && Rates.TryGetValue(day, out var rate) ? new(rate, day) : null;
+    }
+
+    public Task<TripExpensesDto> FillRatesAsync(Guid tripId, CancellationToken ct = default) => Task.FromResult(Money = Money with
+    {
+        Expenses = [.. Money.Expenses.Select(e => e.Converted is null && e.Date is { } day && Rates.TryGetValue(day, out var rate) ? e with { Rate = rate, Converted = e.Amount * rate } : e)],
+    });
+
     public SavePaymentRequest? LastPayment { get; private set; }
 
     public Task<TripExpensesDto> AddPaymentAsync(Guid tripId, SavePaymentRequest request, CancellationToken ct = default)

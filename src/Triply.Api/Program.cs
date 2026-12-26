@@ -49,6 +49,7 @@ api.MapEventEndpoints();
 api.MapTripEndpoints();
 api.MapPlanEndpoints();
 api.MapExpenseEndpoints();
+api.MapExchangeRateEndpoints();
 api.MapCalendarEndpoints();
 api.MapSettingsEndpoints();
 api.MapVisitedPlaceEndpoints();

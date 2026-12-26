@@ -13,6 +13,12 @@ public interface ITripExpenseService
     Task<ServiceResult<TripExpensesDto>> UpdateAsync(Guid tripId, Guid expenseId, SaveExpenseRequest request, CancellationToken ct = default);
     Task<ServiceResult<TripExpensesDto>> DeleteAsync(Guid tripId, Guid expenseId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Preenche a taxa de câmbio das despesas que não a têm, com a do dia de cada uma. As que o
+    /// serviço não souber ficam como estão.
+    /// </summary>
+    Task<ServiceResult<TripExpensesDto>> FillRatesAsync(Guid tripId, CancellationToken ct = default);
+
     /// <summary>Regista dinheiro que uma pessoa deu a outra. A aplicação não move dinheiro.</summary>
     Task<ServiceResult<TripExpensesDto>> AddPaymentAsync(Guid tripId, SavePaymentRequest request, CancellationToken ct = default);
     Task<ServiceResult<TripExpensesDto>> DeletePaymentAsync(Guid tripId, Guid paymentId, CancellationToken ct = default);
