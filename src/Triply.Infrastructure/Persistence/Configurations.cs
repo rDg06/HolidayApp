@@ -120,6 +120,29 @@ internal sealed class TripActivityConfiguration : IEntityTypeConfiguration<TripA
     }
 }
 
+internal sealed class TripAccommodationConfiguration : IEntityTypeConfiguration<TripAccommodation>
+{
+    public void Configure(EntityTypeBuilder<TripAccommodation> builder)
+    {
+        builder.ToTable("TripAccommodations", t =>
+        {
+            t.HasCheckConstraint("CK_TripAccommodations_Location", "(\"Latitude\" IS NULL) = (\"Longitude\" IS NULL)");
+            t.HasCheckConstraint("CK_TripAccommodations_Stay", "(\"CheckIn\" IS NULL) = (\"CheckOut\" IS NULL) AND \"CheckOut\" >= \"CheckIn\"");
+        });
+        builder.HasKey(a => a.Id);
+        builder.HasIndex(a => new { a.TripId, a.SortOrder });
+
+        builder.Property(a => a.Name).IsRequired().HasMaxLength(VacationPlanValidator.ShortTextMaxLength);
+        builder.Property(a => a.Address).HasMaxLength(VacationPlanValidator.AddressMaxLength);
+        builder.Property(a => a.Reference).HasMaxLength(VacationPlanValidator.ReferenceMaxLength);
+        builder.Property(a => a.Url).HasMaxLength(VacationPlanValidator.UrlMaxLength);
+        builder.Property(a => a.Notes).HasMaxLength(VacationPlanValidator.LodgingNotesMaxLength);
+        builder.Property(a => a.Price).HasPrecision(12, 2);
+
+        builder.HasOne<Trip>().WithMany().HasForeignKey(a => a.TripId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class VacationPlanConfiguration : IEntityTypeConfiguration<VacationPlan>
 {
     public void Configure(EntityTypeBuilder<VacationPlan> builder)

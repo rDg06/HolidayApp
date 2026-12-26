@@ -96,13 +96,21 @@ public sealed class VacationPlanDto
     /// </summary>
     public long? Version { get; set; }
 
+    /// <summary>Os alojamentos, que estão na lista de locais.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IEnumerable<PlanPlaceDto> Lodgings => Places.Where(p => p.IsLodging);
+
+    /// <summary>O que custam as reservas e os alojamentos.</summary>
+    public decimal BookingsTotal() => Bookings.Sum(b => b.Cost ?? 0) + Lodgings.Sum(l => l.Cost ?? 0);
+
     /// <summary>
-    /// Spent per category: actual amount of the expenses + amount of the bookings (in the
-    /// category of the booking type). In the fixed category order; only those with an amount.
+    /// Gasto por categoria: o valor real das despesas, mais o das reservas (na categoria do tipo) e o
+    /// dos alojamentos. Pela ordem fixa das categorias; só as que têm valor.
     /// </summary>
     public List<CategoryAmountDto> SpentByCategory() =>
         Expenses.Select(e => (e.Category, Amount: e.Actual ?? 0))
             .Concat(Bookings.Select(b => (Category: PlanBookingDto.BudgetCategory(b.Type), Amount: b.Cost ?? 0)))
+            .Concat(Lodgings.Select(l => (Category: ExpenseCategory.Lodging, Amount: l.Cost ?? 0)))
             .Where(x => x.Amount > 0)
             .GroupBy(x => x.Category)
             .Select(g => new CategoryAmountDto(g.Key, g.Sum(x => x.Amount)))
@@ -116,7 +124,7 @@ public sealed class VacationPlanDto
 /// </summary>
 public sealed class PlanPlaceDto
 {
-    /// <summary>O id da atividade, dado pelo servidor ao guardar. O alojamento ainda não tem.</summary>
+    /// <summary>O id da atividade ou do alojamento, dado pelo servidor ao guardar.</summary>
     public Guid? Id { get; set; }
 
     public string Name { get; set; } = "";
@@ -146,8 +154,21 @@ public sealed class PlanPlaceDto
     /// <summary>Horário, preço dos bilhetes, dicas…</summary>
     public string? Notes { get; set; }
 
-    /// <summary>Link (official site, tickets, lodging booking…).</summary>
+    /// <summary>Link (site oficial, bilhetes, reserva do alojamento…).</summary>
     public string? Url { get; set; }
+
+    /// <summary>Só no alojamento.</summary>
+    public string? Address { get; set; }
+
+    /// <summary>Só no alojamento: o código da reserva.</summary>
+    public string? Reference { get; set; }
+
+    /// <summary>Só no alojamento: preço total, na moeda da viagem. Conta no orçamento.</summary>
+    public decimal? Cost { get; set; }
+
+    /// <summary>É um alojamento com dados da reserva, que se perdem se for apagado ou mudar de tipo.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasBooking => IsLodging && (Cost is not null || !string.IsNullOrWhiteSpace(Reference));
 
     public bool Visited { get; set; }
 
@@ -179,9 +200,18 @@ public sealed class PlanPlaceDto
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsTransport => Kind is PlaceKind.Airport or PlaceKind.Metro or PlaceKind.Bus or PlaceKind.Train;
 
+    /// <summary>O check-in mudou: o check-out nunca é antes dele, e sem check-in não há check-out.</summary>
+    public void FixStay()
+    {
+        if (Date is not { } from)
+            EndDate = null;
+        else if (EndDate is not { } to || to < from)
+            EndDate = from;
+    }
+
     /// <summary>
-    /// Whether this is the lodging on that day. On the day you change lodging (e.g. Rome 1–3,
-    /// Paris 3–6) both count.
+    /// Se é o alojamento desse dia. No dia em que se muda de alojamento (por exemplo, Roma 1–3 e
+    /// Paris 3–6) contam os dois.
     /// </summary>
     public bool StaysOn(DateOnly day) =>
         IsLodging && Date is { } from && from <= day && day <= (EndDate ?? from);
@@ -202,7 +232,7 @@ public sealed class PlanPlaceDto
 
 public sealed class PlanBookingDto
 {
-    public BookingType Type { get; set; } = BookingType.Lodging;
+    public BookingType Type { get; set; } = BookingType.Flight;
     public string Name { get; set; } = "";
     public DateOnly? Date { get; set; }
     public string? Reference { get; set; }
@@ -212,11 +242,10 @@ public sealed class PlanBookingDto
     /// <summary>Custo da reserva, na moeda da viagem. Conta no orçamento automaticamente.</summary>
     public decimal? Cost { get; set; }
 
-    /// <summary>Budget category where this booking's cost is counted.</summary>
+    /// <summary>A categoria do orçamento onde conta o custo desta reserva.</summary>
     public static ExpenseCategory BudgetCategory(BookingType type) => type switch
     {
         BookingType.Flight or BookingType.Transport => ExpenseCategory.Transport,
-        BookingType.Lodging => ExpenseCategory.Lodging,
         BookingType.Activity => ExpenseCategory.Activities,
         _ => ExpenseCategory.Other,
     };

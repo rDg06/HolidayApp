@@ -56,7 +56,7 @@ internal sealed class VacationPlanService(
         return vacations.Select(e =>
         {
             var plan = plans.GetValueOrDefault(e.Id) ?? new VacationPlanDto();
-            var bookingsTotal = plan.Bookings.Sum(b => b.Cost ?? 0);
+            var bookingsTotal = plan.BookingsTotal();
 
             return new VacationSummaryDto(
                 e.Id,
@@ -65,7 +65,7 @@ internal sealed class VacationPlanService(
                 e.EndDate,
                 WorkdayCalculator.CountWorkdays(e.StartDate, e.EndDate, holidayDates),
                 e.Destination,
-                plan.Bookings.Count,
+                plan.Bookings.Count + plan.Lodgings.Count(),
                 plan.Places.Count(p => p is { IsVisit: true, HasLocation: true }),
                 plan.Places.Count(p => p is { IsVisit: true, HasLocation: true, Visited: true }),
                 plan.Tasks.Count,
@@ -113,11 +113,13 @@ internal sealed class VacationPlanService(
         var plan = (await TripPlans.LoadAsync(db, [tripId], ct)).GetValueOrDefault(tripId) ?? new VacationPlanDto { Version = 0 };
 
         // Com a referência de uma reserva (voo, hotel) dá para a mudar ou cancelar: quem só vê a
-        // viagem por ser pública não a recebe.
+        // viagem por ser pública não a recebe, nem a morada do alojamento.
         if (role == TripRole.PublicViewer)
         {
             foreach (var booking in plan.Bookings)
                 booking.Reference = null;
+            foreach (var lodging in plan.Lodgings)
+                (lodging.Reference, lodging.Address) = (null, null);
         }
 
         return plan;
@@ -203,7 +205,7 @@ internal sealed class VacationPlanService(
             .OrderBy(p => p.IsLodging ? 0 : 1) // o alojamento primeiro, tal como é lido; o resto fica pela ordem em que está
             .Select(p => new PlanPlaceDto
             {
-                Id = p.IsLodging ? null : p.Id,
+                Id = p.Id,
                 Name = p.Name.Trim(),
                 // 6 casas decimais ≈ 10 cm: chega
                 Latitude = p.Latitude is { } lat ? Math.Round(lat, 6) : null,
@@ -215,6 +217,9 @@ internal sealed class VacationPlanService(
                 EndTime = p.IsLodging ? null : p.EndTime,
                 Notes = Clean(p.Notes),
                 Url = Clean(p.Url),
+                Address = p.IsLodging ? Clean(p.Address) : null,
+                Reference = p.IsLodging ? Clean(p.Reference) : null,
+                Cost = p.IsLodging && p.Cost is { } cost ? Math.Round(cost, 2) : null,
                 Visited = p.IsVisit && p.Visited, // só os locais a visitar têm "visitado"
                 Kind = p.Kind,
             })

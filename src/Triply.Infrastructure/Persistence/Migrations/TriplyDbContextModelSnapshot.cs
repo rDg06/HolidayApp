@@ -486,6 +486,67 @@ namespace Triply.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Triply.Domain.Entities.TripAccommodation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateOnly?>("CheckIn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("CheckOut")
+                        .HasColumnType("date");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TripId", "SortOrder");
+
+                    b.ToTable("TripAccommodations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TripAccommodations_Location", "(\"Latitude\" IS NULL) = (\"Longitude\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_TripAccommodations_Stay", "(\"CheckIn\" IS NULL) = (\"CheckOut\" IS NULL) AND \"CheckOut\" >= \"CheckIn\"");
+                        });
+                });
+
             modelBuilder.Entity("Triply.Domain.Entities.TripActivity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -993,6 +1054,15 @@ namespace Triply.Infrastructure.Persistence.Migrations
                     b.HasOne("Triply.Infrastructure.Identity.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Triply.Domain.Entities.TripAccommodation", b =>
+                {
+                    b.HasOne("Triply.Domain.Entities.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

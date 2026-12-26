@@ -1,5 +1,6 @@
 @* Uma atividade ou um local na lista: tipo, nome, dia (ou estadia, no alojamento), visitado, hora, notas e link.
    As visitas e os transportes têm uma pega para arrastar e mudar a ordem (o arrastar é feito no plan-map.js). *@
+@inject IJSRuntime JS
 
 <li class="@Css" data-index="@Index" data-visit="@(Place.IsLodging ? null : "true")">
     @if (!Place.IsLodging)
@@ -33,7 +34,7 @@
         <div class="place-row">
             <input class="input" aria-label="Nome do local" maxlength="@VacationPlanValidator.ShortTextMaxLength"
                    @bind="Place.Name" @bind:after="ChangedAsync" />
-            <button type="button" class="btn icon ghost small" aria-label="Apagar @Place.Name" @onclick="OnRemove">✕</button>
+            <button type="button" class="btn icon ghost small" aria-label="Apagar @Place.Name" @onclick="RemoveAsync">✕</button>
         </div>
 
         <div class="place-row">
@@ -128,7 +129,7 @@
                     </div>
                 }
                 <textarea class="input" rows="2" placeholder="Horário, preço dos bilhetes, dicas…" aria-label="Notas de @Place.Name"
-                          maxlength="@VacationPlanValidator.NotesMaxLength" @bind="Place.Notes" @bind:after="ChangedAsync"></textarea>
+                          maxlength="@VacationPlanValidator.NotesMaxLengthOf(Place)" @bind="Place.Notes" @bind:after="ChangedAsync"></textarea>
                 <div class="place-row">
                     <input class="input" type="url" placeholder="https://… (site, bilhetes, reserva)" aria-label="Link de @Place.Name"
                            maxlength="@VacationPlanValidator.UrlMaxLength" @bind="Place.Url" @bind:after="ChangedAsync" />
@@ -204,12 +205,22 @@
     /// <summary>Kind button: with the kind's colour (the number colour for visits).</summary>
     private string KindButtonCss => "btn ghost small kind-button" + (Place.IsVisit ? "" : " " + PlaceIcons.Css(Place.Kind));
 
-    /// <summary>Changes the kind: lodging gets a stay, and only visits have "visited".</summary>
+    /// <summary>A reserva e o ponto no mapa são o mesmo registo: apagar um apaga o outro.</summary>
+    private async Task RemoveAsync()
+    {
+        if (await ConfirmLosingBookingAsync("Apagar"))
+            await OnRemove.InvokeAsync();
+    }
+
+    private async Task<bool> ConfirmLosingBookingAsync(string action) =>
+        !Place.HasBooking || await JS.InvokeAsync<bool>("confirm", $"{action} {Place.Name}? Também se perdem a referência e o preço da reserva.");
+
+    /// <summary>Muda o tipo: o alojamento ganha uma estadia, e só as visitas têm "visitado".</summary>
     private async Task SetKindAsync(PlaceKind kind)
     {
         if (KindMenuOpen)
             await OnToggleKindMenu.InvokeAsync(); // chosen: close the menu
-        if (Place.Kind == kind)
+        if (Place.Kind == kind || !await ConfirmLosingBookingAsync("Mudar o tipo de"))
             return;
 
         var wasLodging = Place.IsLodging;
@@ -226,8 +237,9 @@
         }
         else if (wasLodging)
         {
-            // No longer lodging: keeps the first day of the stay
+            // Já não é alojamento: fica o primeiro dia da estadia, sem os dados da reserva
             Place.EndDate = null;
+            (Place.Address, Place.Reference, Place.Cost) = (null, null, null);
         }
 
         await ChangedAsync();
@@ -242,15 +254,10 @@
         await ChangedAsync();
     }
 
-    /// <summary>The first day changed: the last one is never before it (and no dates means none at all).</summary>
-    private async Task StayStartChangedAsync()
+    private Task StayStartChangedAsync()
     {
-        if (Place.Date is not { } start)
-            Place.EndDate = null;
-        else if (Place.EndDate is not { } end || end < start)
-            Place.EndDate = start;
-
-        await ChangedAsync();
+        Place.FixStay();
+        return ChangedAsync();
     }
 
     private Task ChangedAsync() => OnChanged.InvokeAsync();

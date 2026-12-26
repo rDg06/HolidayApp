@@ -12,10 +12,9 @@
 .booking-row:last-child { border-bottom: 0; padding-bottom: 0; }
 .booking-row .notes-field { grid-column: 1 / -2; display: flex; gap: 8px; }
 .notes-field .booking-notes { flex: 1; min-width: 0; }
-.put-on-map { color: var(--c-lodging); }
 .link-field { display: flex; gap: 6px; }
 
-/* Booking day outside the vacation dates (typed by hand or from old data) */
+/* Dia da reserva fora das datas da viagem (escrito à mão ou de dados antigos) */
 .input.out-of-range { border-color: var(--c-danger); color: var(--c-danger); }
 
 @media (max-width: 900px) {

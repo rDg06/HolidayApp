@@ -25,6 +25,10 @@
                                     <PlaceIcon />
                                 </span>
                                 <span class="day-item-name">@stay.Name</span>
+                                @if (stay.Date == d.Date && !string.IsNullOrWhiteSpace(stay.Reference))
+                                {
+                                    <span class="muted small">@stay.Reference</span>
+                                }
                             </li>
                         }
                     </ul>

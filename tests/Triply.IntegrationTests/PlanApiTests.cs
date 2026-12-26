@@ -224,7 +224,8 @@ public sealed class PlanApiTests : IAsyncLifetime
         var ev = await CreateVacationAsync();
         await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", new VacationPlanDto
         {
-            Bookings = [new PlanBookingDto { Type = BookingType.Lodging, Name = "Hotel", Cost = 500 }],
+            Bookings = [new PlanBookingDto { Type = BookingType.Flight, Name = "Flight", Cost = 100 }],
+            Places = [new PlanPlaceDto { Kind = PlaceKind.Lodging, Name = "Hotel", Cost = 400 }],
             Expenses = [new PlanExpenseDto { Category = ExpenseCategory.Food, Planned = 200, Actual = 250 }],
             Tasks = [new PlanTaskDto { Text = "Suitcases", Done = true }, new PlanTaskDto { Text = "Tickets" }],
         });

@@ -215,6 +215,39 @@ public sealed class PlaceMapTests : BunitContext
     }
 
     [Fact]
+    public async Task Putting_a_lodging_on_the_map_fills_in_the_address_without_the_name()
+    {
+        _module.Setup<List<PlaceMap.SearchResult>>("search", _ => true)
+            .SetResult([new() { Name = "Hotel Trevi", Description = "Hotel Trevi, Via Cavour 1, Roma", Lat = 41.9, Lng = 12.48 }]);
+        var hotel = new PlanPlaceDto { Name = "Hotel Trevi", IsLodging = true, Date = Nov(2), EndDate = Nov(3) };
+        var cut = RenderMap([hotel]);
+
+        await cut.InvokeAsync(() => cut.Instance.PutOnMapAsync(hotel));
+        cut.Find(".search-result").Click();
+
+        Assert.Equal(("Via Cavour 1, Roma", 41.9, 12.48), (hotel.Address, hotel.Latitude, hotel.Longitude));
+        Assert.Equal((Nov(2), Nov(3)), (hotel.Date, hotel.EndDate)); // a estadia não muda
+    }
+
+    [Fact]
+    public void Removing_a_lodging_with_a_booking_asks_first()
+    {
+        var places = Trip();
+        places[0].Reference = "ABC123";
+        var cut = RenderMap(places);
+
+        var confirm = JSInterop.Setup<bool>("confirm", _ => true).SetResult(false);
+        cut.Find("button[aria-label='Apagar Hotel Roma']").Click();
+        Assert.Equal("Hotel Roma", places[0].Name);
+
+        confirm.SetResult(true);
+        cut.Find("button[aria-label='Apagar Hotel Roma']").Click();
+        cut.Find("button[aria-label='Apagar Hotel Paris']").Click(); // sem reserva: não pergunta
+        Assert.DoesNotContain(places, p => p.IsLodging);
+        Assert.Equal(2, confirm.Invocations.Count);
+    }
+
+    [Fact]
     public void The_end_time_needs_a_start_and_the_time_shows_on_the_list()
     {
         var places = Trip();

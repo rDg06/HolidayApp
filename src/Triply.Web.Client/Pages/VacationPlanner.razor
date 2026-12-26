@@ -131,8 +131,10 @@
                     break;
 
                 case PlanTab.Bookings:
-                    <PlanBookings Currency="@_trip.Currency" Bookings="_plan.Bookings" Places="_plan.Places" TripStart="_trip.StartDate" TripEnd="_trip.EndDate"
-                                  OnChanged="StateHasChanged" OnPutOnMap="PutLodgingOnMapAsync" />
+                    <PlanLodgings Currency="@_trip.Currency" Places="_plan.Places" TripStart="_trip.StartDate" TripEnd="_trip.EndDate"
+                                  OnChanged="StateHasChanged" OnPutOnMap="PutLodgingOnMap" />
+                    <PlanBookings Currency="@_trip.Currency" Bookings="_plan.Bookings" TripStart="_trip.StartDate" TripEnd="_trip.EndDate"
+                                  OnChanged="StateHasChanged" />
                     break;
 
                 case PlanTab.Tasks:
@@ -140,7 +142,7 @@
                     break;
 
                 case PlanTab.Budget:
-                    <PlanBudget Currency="@_trip.Currency" Expenses="_plan.Expenses" Bookings="_plan.Bookings" OnChanged="StateHasChanged" />
+                    <PlanBudget Currency="@_trip.Currency" Expenses="_plan.Expenses" Bookings="_plan.Bookings" Places="_plan.Places" OnChanged="StateHasChanged" />
                     @* Atualiza enquanto o orçamento é editado *@
                     <SpendingChart Currency="@_trip.Currency" Amounts="_plan.SpentByCategory()" />
                     break;
@@ -286,11 +288,13 @@
         if (_plan is null)
             return;
 
-        // Rows left blank are not an error: they are simply ignored
+        // As linhas deixadas em branco não são um erro: ignoram-se
         _plan.Tasks.RemoveAll(t => string.IsNullOrWhiteSpace(t.Text));
         _plan.Bookings.RemoveAll(b => string.IsNullOrWhiteSpace(b.Name) && string.IsNullOrWhiteSpace(b.Reference)
                                       && string.IsNullOrWhiteSpace(b.Url) && string.IsNullOrWhiteSpace(b.Notes)
                                       && b.Cost is null);
+        _plan.Places.RemoveAll(p => p is { IsLodging: true, HasLocation: false, HasBooking: false } && string.IsNullOrWhiteSpace(p.Name)
+                                    && string.IsNullOrWhiteSpace(p.Address) && string.IsNullOrWhiteSpace(p.Url) && string.IsNullOrWhiteSpace(p.Notes));
         _plan.Expenses.RemoveAll(e => string.IsNullOrWhiteSpace(e.Description) && e.Planned is null && e.Actual is null);
         _plan.Days = _days.Where(d => !string.IsNullOrWhiteSpace(d.Place) || !string.IsNullOrWhiteSpace(d.Notes)).ToList();
 
@@ -372,15 +376,11 @@
             context.PreventNavigation();
     }
 
-    /// <summary>
-    /// Lodging booking → goes to the Places tab and looks it up on the map (it becomes
-    /// lodging from the booking day). The search runs when the map shows up.
-    /// </summary>
-    private Task PutLodgingOnMapAsync(PlanBookingDto booking)
+    /// <summary>Abre o separador das atividades e procura lá o alojamento. A pesquisa corre quando o mapa aparecer.</summary>
+    private void PutLodgingOnMap(PlanPlaceDto lodging)
     {
-        _pendingLodging = booking;
+        _pendingLodging = lodging;
         _tab = PlanTab.Places;
-        return Task.CompletedTask;
     }
 
     /// <summary>Opens the share/PDF summary. Saves first, because the summary shows what is saved.</summary>
@@ -406,15 +406,15 @@
 
     private readonly Dictionary<PlanTab, ElementReference> _tabButtons = [];
 
-    /// <summary>Lodging booking waiting for the map to show up to be looked up.</summary>
-    private PlanBookingDto? _pendingLodging;
+    /// <summary>Alojamento à espera de que o mapa apareça para ser procurado.</summary>
+    private PlanPlaceDto? _pendingLodging;
 
     private IEnumerable<TabInfo> Tabs
     {
         get
         {
             var visits = _plan!.Places.Count(p => p.IsVisit);
-            var bookings = _plan.Bookings.Count;
+            var bookings = _plan.Bookings.Count + _plan.Lodgings.Count();
             var tasks = _plan.Tasks.Count;
             yield return new(PlanTab.Places, "Atividades", visits > 0 ? visits.ToString() : null);
             yield return new(PlanTab.Bookings, "Reservas", bookings > 0 ? bookings.ToString() : null);
@@ -456,11 +456,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // "Pôr no mapa" numa reserva: o separador das atividades abriu, agora há mapa
-        if (_pendingLodging is { } booking && _placeMap is not null)
+        // "Pôr no mapa" num alojamento: o separador das atividades abriu, agora há mapa
+        if (_pendingLodging is { } lodging && _placeMap is not null)
         {
             _pendingLodging = null;
-            await _placeMap.FindLodgingAsync(booking.Name, booking.Date);
+            await _placeMap.PutOnMapAsync(lodging);
         }
     }
 }

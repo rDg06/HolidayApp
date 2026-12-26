@@ -1,0 +1,24 @@
+.lodging-list { display: grid; gap: 14px; }
+
+.lodging-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    align-items: end;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+}
+
+.lodging-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.lodging-row .wide { grid-column: span 2; }
+.lodging-row .notes { grid-column: 1 / -1; }
+.stay-field { display: grid; gap: 4px; color: var(--muted); }
+.link-field { display: flex; gap: 6px; }
+.link-field .input { flex: 1; min-width: 0; }
+.row-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.put-on-map { color: var(--c-lodging); }
+
+@media (max-width: 900px) {
+    .lodging-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .row-actions { order: 1; }
+}
