@@ -64,6 +64,10 @@
         </p>
 
         <article class="share-doc">
+            @if (_trip.Cover is not null)
+            {
+                <img class="share-cover" src="@_trip.Cover.Url" alt="Capa de @_trip.Title" />
+            }
             <header class="share-header">
                 <h1>@_trip.Title</h1>
                 <p>

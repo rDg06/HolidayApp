@@ -12,6 +12,22 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
     public SaveTripRequest? LastTrip { get; private set; }
     public bool TripDeleted { get; private set; }
 
+    public string? CoverError { get; set; }
+    public byte[]? UploadedCover { get; private set; }
+
+    public async Task<TripDto> SetTripCoverAsync(Guid id, Stream image, CancellationToken ct = default)
+    {
+        if (CoverError is not null)
+            throw new ApiException(CoverError);
+        using var copy = new MemoryStream();
+        await image.CopyToAsync(copy, ct);
+        UploadedCover = copy.ToArray();
+        return Trip = Trip with { Cover = new("/capa.webp", "/capa-s.webp") };
+    }
+
+    public Task<TripDto> RemoveTripCoverAsync(Guid id, CancellationToken ct = default) =>
+        Task.FromResult(Trip = Trip with { Cover = null });
+
     public Task<TripDto> GetTripAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Trip);
 
     public Task<TripDto> CreateTripAsync(SaveTripRequest request, CancellationToken ct = default) => UpdateTripAsync(tripId, request, ct);
@@ -20,7 +36,7 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
     {
         LastTrip = request;
         Trip = new(id, request.Title, request.StartDate, request.EndDate, request.Destination, request.CountryCode, request.Currency,
-            request.Description, request.Notes, Trip.Role, Trip.Version + 1);
+            request.Description, request.Notes, Trip.Role, Trip.Version + 1, Trip.Cover);
         return Task.FromResult(Trip);
     }
 

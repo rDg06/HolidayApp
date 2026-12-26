@@ -1,17 +1,19 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Triply.Application;
 using Triply.Application.Services;
 using Triply.Domain.Entities;
 using Triply.Infrastructure.Persistence;
+using Triply.Infrastructure.Storage;
 
 namespace Triply.Infrastructure.Services;
 
-internal sealed class TripService(TriplyDbContext db, TripAccess access) : ITripService
+internal sealed class TripService(TriplyDbContext db, TripAccess access, IFileStorageService storage, ILogger<TripService> logger) : ITripService
 {
     public async Task<TripDto?> GetAsync(Guid id, CancellationToken ct = default)
     {
         var (trip, role) = await access.FindAsync(id, ct);
-        return trip is null ? null : ToDto(trip, role);
+        return trip is null ? null : await ToDtoAsync(trip, role, ct);
     }
 
     public async Task<TripDto> CreateAsync(SaveTripRequest request, CancellationToken ct = default)
@@ -20,7 +22,7 @@ internal sealed class TripService(TriplyDbContext db, TripAccess access) : ITrip
         Apply(trip, request);
         db.Trips.Add(trip);
         await db.SaveChangesAsync(ct);
-        return ToDto(trip, TripRole.Owner);
+        return await ToDtoAsync(trip, TripRole.Owner, ct);
     }
 
     public async Task<ServiceResult<TripDto>> UpdateAsync(Guid id, SaveTripRequest request, CancellationToken ct = default)
@@ -29,7 +31,7 @@ internal sealed class TripService(TriplyDbContext db, TripAccess access) : ITrip
         if (found is null)
             return ServiceResult<TripDto>.NotFound;
         if (role is not (TripRole.Owner or TripRole.Editor))
-            return ServiceResult<TripDto>.Forbidden("Só podes ver esta viagem. Pede a quem a criou que te deixe editar.");
+            return ServiceResult<TripDto>.Forbidden(CannotEdit);
 
         var trip = await db.Trips.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == id, ct);
         if (trip is null)
@@ -50,7 +52,7 @@ internal sealed class TripService(TriplyDbContext db, TripAccess access) : ITrip
             await VacationPlanService.FitPlanAsync(db, trip, ct);
 
         await db.SaveChangesAsync(ct);
-        return ServiceResult<TripDto>.Ok(ToDto(trip, role));
+        return ServiceResult<TripDto>.Ok(await ToDtoAsync(trip, role, ct));
     }
 
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
@@ -62,8 +64,89 @@ internal sealed class TripService(TriplyDbContext db, TripAccess access) : ITrip
 
         db.Trips.Remove(trip);
         await db.SaveChangesAsync(ct);
+        await StoredFiles.DeleteAsync(storage, logger, [trip.CoverKey, trip.CoverThumbnailKey]);
         return true;
     }
+
+    // ---------- Fotografia de capa ----------
+
+    public async Task<ServiceResult<TripDto>> SetCoverAsync(Guid id, byte[] file, CancellationToken ct = default)
+    {
+        var (trip, role) = await access.FindAsync(id, ct);
+        if (trip is null)
+            return ServiceResult<TripDto>.NotFound;
+        if (role is not (TripRole.Owner or TripRole.Editor))
+            return ServiceResult<TripDto>.Forbidden(CannotEdit);
+        if (trip.IsPublic && !await access.CanPublishAsync(ct))
+            return ServiceResult<TripDto>.Forbidden(TripAccess.ConfirmEmailFirst);
+
+        var (photo, error) = await PhotoImage.CreateAsync(file, ct);
+        if (photo is null)
+            return ServiceResult<TripDto>.Invalid(error!);
+
+        // Nomes novos a cada fotografia: o browser nunca mostra a antiga por a ter guardada
+        var name = Guid.NewGuid().ToString("N");
+        var large = $"trips/{name}.{UploadedImage.Extension}";
+        var small = $"trips/{name}-s.{UploadedImage.Extension}";
+
+        var replaced = false;
+        try
+        {
+            await storage.UploadAsync(large, new MemoryStream(photo.Large), UploadedImage.ContentType, ct);
+            await storage.UploadAsync(small, new MemoryStream(photo.Thumbnail), UploadedImage.ContentType, ct);
+            replaced = await ReplaceCoverAsync(trip, large, small, ct);
+        }
+        finally
+        {
+            if (!replaced)
+                await StoredFiles.DeleteAsync(storage, logger, [large, small]);
+        }
+
+        if (!replaced)
+            return ServiceResult<TripDto>.Conflict(CoverConflict);
+
+        (trip.CoverKey, trip.CoverThumbnailKey) = (large, small);
+        return ServiceResult<TripDto>.Ok(await ToDtoAsync(trip, role, ct));
+    }
+
+    public async Task<ServiceResult<TripDto>> RemoveCoverAsync(Guid id, CancellationToken ct = default)
+    {
+        var (trip, role) = await access.FindAsync(id, ct);
+        if (trip is null)
+            return ServiceResult<TripDto>.NotFound;
+        if (role is not (TripRole.Owner or TripRole.Editor))
+            return ServiceResult<TripDto>.Forbidden(CannotEdit);
+
+        if (trip.CoverKey is not null && !await ReplaceCoverAsync(trip, null, null, ct))
+            return ServiceResult<TripDto>.Conflict(CoverConflict);
+
+        (trip.CoverKey, trip.CoverThumbnailKey) = (null, null);
+        return ServiceResult<TripDto>.Ok(await ToDtoAsync(trip, role, ct));
+    }
+
+    public Task<bool> CanReadCoverAsync(string key, CancellationToken ct = default) =>
+        access.VisibleTrips().AnyAsync(t => t.CoverKey == key || t.CoverThumbnailKey == key, ct);
+
+    /// <summary>
+    /// Troca a capa e apaga os ficheiros da anterior. A condição sobre a capa anterior vai no próprio
+    /// UPDATE: com duas trocas ao mesmo tempo só uma ganha, e não ficam ficheiros esquecidos. Não muda
+    /// a versão da viagem, porque os detalhes que alguém tenha abertos continuam certos.
+    /// </summary>
+    private async Task<bool> ReplaceCoverAsync(Trip trip, string? large, string? small, CancellationToken ct)
+    {
+        var previous = trip.CoverKey;
+        var updated = await db.Trips.IgnoreQueryFilters()
+            .Where(t => t.Id == trip.Id && t.CoverKey == previous)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.CoverKey, large).SetProperty(t => t.CoverThumbnailKey, small), ct);
+        if (updated == 0)
+            return false;
+
+        await StoredFiles.DeleteAsync(storage, logger, [trip.CoverKey, trip.CoverThumbnailKey]);
+        return true;
+    }
+
+    private const string CoverConflict = "Outra pessoa mudou a capa ao mesmo tempo. Recarrega a página e tenta outra vez.";
+    private const string CannotEdit = "Só podes ver esta viagem. Pede a quem a criou que te deixe editar.";
 
     private static void Apply(Trip trip, SaveTripRequest request)
     {
@@ -79,8 +162,8 @@ internal sealed class TripService(TriplyDbContext db, TripAccess access) : ITrip
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static TripDto ToDto(Trip t, TripRole role) => new(
+    private async Task<TripDto> ToDtoAsync(Trip t, TripRole role, CancellationToken ct) => new(
         t.Id, t.Title, t.StartDate, t.EndDate, t.Destination, t.CountryCode, t.Currency, t.Description,
         role == TripRole.PublicViewer ? null : t.Notes, // as notas são de quem participa
-        role, VacationPlanService.VersionOf(t.UpdatedAtUtc));
+        role, VacationPlanService.VersionOf(t.UpdatedAtUtc), await access.CoverAsync(t, ct));
 }

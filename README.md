@@ -68,7 +68,7 @@ Browser ──► Triply.Web (Blazor Web App, Interactive Auto) ──/api──
     e grava em WebP (`UploadedImage`, com o SkiaSharp; `AvatarImage` e `PhotoImage` dizem as medidas). Isto tira os metadados, incluindo as
     coordenadas GPS das fotografias de telemóvel.
   - Cada pasta tem a sua regra de acesso: os avatares são de quem tem conta; as fotografias das
-    publicações só abrem a quem pode ver a publicação.
+    publicações só abrem a quem pode ver a publicação, e as capas a quem pode ver a viagem.
   - As fotografias são enviadas antes de publicar. As que não chegam a ser publicadas só são vistas
     por quem as enviou e são apagadas ao fim de 24 horas (`DraftPhotoCleaner`).
 - **Privacidade verificada num só sítio.** O `TripAccess` decide quem vê cada viagem e cada perfil, e
@@ -243,6 +243,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
   aplicação faz hoje; convém um jurista revê-los antes do lançamento.
 - **Viagens** (`/trips`), cada uma com:
   - título, datas, destino, país, moeda, descrição e notas (`/trips/new` ou "Detalhes" no planeador);
+  - fotografia de capa, que aparece nos cartões, no resumo e no feed (aí, no lugar do mapa);
   - o resumo (`/trips/{id}`);
   - o planeador (`/trips/{id}/edit`), com locais no mapa, reservas, tarefas, orçamento e plano
     dia a dia;
@@ -311,6 +312,8 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | GET / PUT | `/api/trips/{id}/plan` | Plano da viagem |
 | GET / POST | `/api/trips` | As minhas viagens, com o resumo do plano / criar uma |
 | GET / PUT / DELETE | `/api/trips/{id}` | Os dados de uma viagem / mudá-los (dono e quem pode editar) / apagá-la (dono) |
+| PUT / DELETE | `/api/trips/{id}/cover` | Mudar a fotografia de capa (o ficheiro vai no corpo do pedido, até 10 MB) / tirá-la (dono e quem pode editar) |
+| GET | `/api/files/trips/{nome}` | A capa de uma viagem (só quem pode ver a viagem) |
 | GET | `/api/calendar/{year}/holidays` | Feriados do ano |
 | GET | `/api/calendar/{year}/summary` | Saldo de férias e pontes |
 | GET / PUT | `/api/settings` | Definições |
@@ -340,6 +343,6 @@ As fases estão descritas na secção 16 da especificação.
 | 1. Fundação | **Concluída**: solução Triply, PostgreSQL, Identity, Blazor Web App (Interactive Auto), BFF, layout, Docker e CI. |
 | 2. Utilizadores | **Concluída**: confirmação de email, recuperação de password, mudança de email, perfis, avatar, privacidade e páginas legais. |
 | 3. Rede social | **Concluída**: publicações com fotografias, gostos, comentários, seguidores e guardados. |
-| 4. Viagens | **Em curso**: entidade `Trip` própria, com destino, país e moeda, já feita. Faltam a fotografia de capa e o itinerário (dias, atividades e alojamento) em tabelas. |
+| 4. Viagens | **Em curso**: entidade `Trip` própria, com destino, país, moeda e fotografia de capa, já feita. Falta passar o itinerário (dias, atividades e alojamento) para tabelas. |
 | 5. Gestão financeira | `Expense` e `Budget` em tabelas próprias, várias moedas e partilha de custos. |
 | 6–8 | Descoberta, comunidade e lançamento. |

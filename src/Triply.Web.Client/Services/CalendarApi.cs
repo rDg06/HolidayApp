@@ -35,6 +35,20 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
     public Task<TripDto> UpdateTripAsync(Guid id, SaveTripRequest request, CancellationToken ct = default) =>
         SendAsync<SaveTripRequest, TripDto>(HttpMethod.Put, $"api/trips/{id}", request, ct);
 
+    public async Task<TripDto> SetTripCoverAsync(Guid id, Stream image, CancellationToken ct = default)
+    {
+        using var content = new StreamContent(image);
+        content.Headers.ContentType = new("application/octet-stream"); // a API descobre o formato pelo conteúdo
+        using var response = await http.PutAsync($"api/trips/{id}/cover", content, ct);
+        return await ReadAsync<TripDto>(response, ct);
+    }
+
+    public async Task<TripDto> RemoveTripCoverAsync(Guid id, CancellationToken ct = default)
+    {
+        using var response = await http.DeleteAsync($"api/trips/{id}/cover", ct);
+        return await ReadAsync<TripDto>(response, ct);
+    }
+
     public async Task DeleteTripAsync(Guid id, CancellationToken ct = default)
     {
         using var response = await http.DeleteAsync($"api/trips/{id}", ct);

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Triply.Domain.Entities;
 using Triply.Infrastructure.Persistence;
+using Triply.Infrastructure.Storage;
 
 namespace Triply.Infrastructure.Services;
 
@@ -22,21 +23,8 @@ internal static class DraftPhotos
         return true;
     }
 
-    /// <summary>Se falhar, fica um ficheiro a mais no armazenamento, mas ninguém o consegue abrir: basta registar.</summary>
-    public static async Task DeleteFilesAsync(IFileStorageService storage, ILogger logger, IEnumerable<PostMedia> photos)
-    {
-        foreach (var key in photos.SelectMany(p => new[] { p.StorageKey, p.ThumbnailKey }))
-        {
-            try
-            {
-                await storage.DeleteAsync(key, CancellationToken.None);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Não foi possível apagar o ficheiro {Key}.", key);
-            }
-        }
-    }
+    public static Task DeleteFilesAsync(IFileStorageService storage, ILogger logger, IEnumerable<PostMedia> photos) =>
+        StoredFiles.DeleteAsync(storage, logger, photos.SelectMany(p => new[] { p.StorageKey, p.ThumbnailKey }));
 
     /// <summary>Apaga as fotografias enviadas antes de <paramref name="before"/> que nunca foram publicadas.</summary>
     public static async Task DeleteOldAsync(TriplyDbContext db, IFileStorageService storage, ILogger logger, DateTime before, CancellationToken ct)

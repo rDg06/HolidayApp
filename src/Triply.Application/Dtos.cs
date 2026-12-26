@@ -52,7 +52,11 @@ public sealed record TripDto(
     string? Description,
     string? Notes,
     TripRole Role,
-    long Version);
+    long Version,
+    CoverDto? Cover = null);
+
+/// <summary>A fotografia de capa de uma viagem: a versão grande e a pequena.</summary>
+public sealed record CoverDto(string Url, string ThumbnailUrl);
 
 /// <summary>Criar uma viagem ou mudar os dados dela.</summary>
 /// <param name="Version">
@@ -242,7 +246,8 @@ public sealed record VacationSummaryDto(
     PersonDto? Owner = null,
     int People = 0,
     bool IsPublic = false,
-    string Currency = Currencies.Default)
+    string Currency = Currencies.Default,
+    CoverDto? Cover = null)
 {
     /// <summary>Someone else's trip that I was added to.</summary>
     public bool IsShared => Role is TripRole.Editor or TripRole.Viewer;
@@ -385,7 +390,8 @@ public sealed record FeedTripDto(
     bool LikedByMe,
     int CommentCount,
     IReadOnlyList<CommentDto> LatestComments,
-    bool SavedByMe = false)
+    bool SavedByMe = false,
+    CoverDto? Cover = null)
 {
     /// <summary>Places to visit (the numbered ones).</summary>
     public int VisitCount => Places.Count(p => p.IsVisit);

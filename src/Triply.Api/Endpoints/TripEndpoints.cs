@@ -1,3 +1,4 @@
+using Triply.Api.Identity;
 using Triply.Application;
 using Triply.Application.Validation;
 
@@ -35,6 +36,17 @@ public static class TripEndpoints
             var errors = TripValidator.Validate(request);
             return errors.Count > 0 ? Results.ValidationProblem(errors) : (await service.UpdateAsync(id, request, ct)).ToHttp("Trip");
         });
+
+        // PUT /api/trips/{id}/cover — a fotografia de capa (o ficheiro no corpo do pedido); o dono e quem pode editar
+        trips.MapPut("/{id:guid}/cover", async (Guid id, HttpRequest request, ITripService service, CancellationToken ct) =>
+            await UploadBody.ReadAsync(request, PostRules.MaxPhotoBytes, ct) is { } file
+                ? (await service.SetCoverAsync(id, file, ct)).ToHttp("Cover")
+                : Results.Problem(title: PostRules.PhotoTooLarge, statusCode: StatusCodes.Status413PayloadTooLarge))
+            .RequireRateLimiting(AuthenticationSetup.UploadPolicy);
+
+        // DELETE /api/trips/{id}/cover
+        trips.MapDelete("/{id:guid}/cover", async (Guid id, ITripService service, CancellationToken ct) =>
+            (await service.RemoveCoverAsync(id, ct)).ToHttp("Cover"));
 
         // DELETE /api/trips/{id} — só o dono
         trips.MapDelete("/{id:guid}", async (Guid id, ITripService service, CancellationToken ct) =>

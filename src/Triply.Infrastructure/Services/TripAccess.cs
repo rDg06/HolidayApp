@@ -131,6 +131,12 @@ internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser, I
         return people;
     }
 
+    /// <summary>Os endereços da capa, ou null se a viagem não tiver.</summary>
+    public async Task<CoverDto?> CoverAsync(Trip trip, CancellationToken ct) =>
+        trip is { CoverKey: { } large, CoverThumbnailKey: { } small }
+            ? new CoverDto(await storage.GetReadUrlAsync(large, ct), await storage.GetReadUrlAsync(small, ct))
+            : null;
+
     /// <summary>Alguém cuja conta já não existe.</summary>
     public static PersonDto Unknown { get; } = new("", "Alguém");
 }

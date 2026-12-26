@@ -153,6 +153,10 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
 
         var saved = (await db.SavedTrips.Where(s => s.UserId == me && ids.Contains(s.TripId)).Select(s => s.TripId).ToListAsync(ct)).ToHashSet();
 
+        var covers = new Dictionary<Guid, CoverDto?>();
+        foreach (var trip in trips)
+            covers[trip.Id] = await access.CoverAsync(trip, ct);
+
         return trips.Select(e =>
         {
             var plan = plans.TryGetValue(e.Id, out var content) ? VacationPlanService.Deserialize(content) : new VacationPlanDto();
@@ -171,7 +175,8 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
                 like?.Mine ?? false,
                 commentCounts.GetValueOrDefault(e.Id),
                 latest.GetValueOrDefault(e.Id)?.Select(c => ToDto(c, e.UserId, people)).ToList() ?? [],
-                saved.Contains(e.Id));
+                saved.Contains(e.Id),
+                covers[e.Id]);
         }).ToDictionary(t => t.Id);
     }
 

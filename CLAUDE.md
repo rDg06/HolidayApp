@@ -25,7 +25,8 @@ por SMTP (`Triply.Infrastructure/Email`). Publicar e comentar exigem o email con
 Os ficheiros enviados passam pelo `IFileStorageService` (hoje `LocalFileStorage`, em
 `Triply.Infrastructure/Storage`). `AppUser.AvatarUrl` guarda a chave do ficheiro, não um URL. O
 endpoint `/api/files/avatars` mostra os ficheiros a qualquer conta. Cada pasta nova precisa do seu
-endpoint, com a sua verificação de acesso (ver `/api/files/posts`).
+endpoint, com a sua verificação de acesso (ver `/api/files/posts` e `/api/files/trips`). Quem apaga linhas com ficheiros apaga também os
+ficheiros, com `StoredFiles.DeleteAsync` (as foreign keys só apagam as linhas).
 
 Privacidade: `TripAccess` (`VisiblePeople`, `VisiblePosts`, `VisibleTrips`, `TrustsMeAsync`) é a única regra de quem vê perfis e
 viagens públicas. Qualquer consulta nova a viagens ou publicações de outras pessoas tem de passar
@@ -43,7 +44,7 @@ própria pessoa vê. Ficaram por fazer, da secção 4.1: editar publicações, v
 Bloqueios e denúncias são da fase 7.
 
 **Fase 4 (viagens): em curso, por partes** (decisão do utilizador). Feita a entidade `Trip` (`TripService`,
-`/api/trips`), que substituiu as entradas de férias. Falta a fotografia de capa e, depois, passar os dias,
+`/api/trips`), que substituiu as entradas de férias, e a fotografia de capa (`/api/trips/{id}/cover`). Falta passar os dias,
 as atividades e o alojamento do JSON para tabelas. As despesas ficam para a fase 5.
 
 Já existe e não deve ser duplicado:

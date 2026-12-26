@@ -70,3 +70,5 @@
 /* Someone else's trip that I was added to */
 .tag.shared-tag { background: color-mix(in srgb, var(--c-personal) 16%, transparent); color: var(--c-personal); }
 .plan-save .btn.selected { border-color: var(--c-primary); color: var(--c-primary); }
+
+.trip-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }

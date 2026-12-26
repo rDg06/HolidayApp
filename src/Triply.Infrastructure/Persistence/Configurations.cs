@@ -66,6 +66,12 @@ internal sealed class TripConfiguration : IEntityTypeConfiguration<Trip>
         builder.Property(t => t.Currency).IsRequired().HasMaxLength(3).IsFixedLength();
         builder.Property(t => t.Description).HasMaxLength(TripValidator.DescriptionMaxLength);
         builder.Property(t => t.Notes).HasMaxLength(CalendarEventValidator.NotesMaxLength);
+        builder.Property(t => t.CoverKey).HasMaxLength(200);
+        builder.Property(t => t.CoverThumbnailKey).HasMaxLength(200);
+
+        // Cada pedido da imagem procura a viagem pela chave do ficheiro
+        builder.HasIndex(t => t.CoverKey).IsUnique();
+        builder.HasIndex(t => t.CoverThumbnailKey).IsUnique();
 
         builder.HasOne<AppUser>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
 

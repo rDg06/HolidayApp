@@ -1,4 +1,4 @@
-@* Uma viagem no feed: quem foi, o mapa dos locais, os gostos e os comentários *@
+@* Uma viagem no feed: quem foi, a capa (ou, sem ela, o mapa dos locais), os gostos e os comentários *@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
@@ -6,7 +6,11 @@
     <PostHeader Author="Trip.Owner" IsMine="Trip.IsMine" AtUtc="Trip.PublishedAtUtc" />
 
     <a class="post-body" href="@TripHref">
-        @if (_mapPlaces > 0)
+        @if (Trip.Cover is not null)
+        {
+            <img class="post-cover" src="@Trip.Cover.Url" alt="Capa de @Trip.Title" loading="lazy" />
+        }
+        else if (_mapPlaces > 0)
         {
             <div class="post-map" @ref="_mapElement" aria-label="@($"Mapa de {Trip.Title}")"></div>
         }
@@ -54,7 +58,7 @@
     /// <summary>As minhas viagens abrem o plano; as dos outros abrem o resumo (só de leitura).</summary>
     private string TripHref => Trip.IsMine ? $"trips/{Trip.Id}/edit?from=feed" : $"trips/{Trip.Id}?from=feed";
 
-    protected override void OnInitialized() => _mapPlaces = Trip.Places.Count;
+    protected override void OnInitialized() => _mapPlaces = Trip.Cover is null ? Trip.Places.Count : 0;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

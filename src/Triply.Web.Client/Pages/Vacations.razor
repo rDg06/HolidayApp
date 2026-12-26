@@ -130,6 +130,10 @@
     {
         var status = Status(v);
         <a class="card vacation-card @(status == Ongoing ? "current" : null)" href="@Href(v)">
+            @if (v.Cover is not null)
+            {
+                <img class="vacation-cover" src="@v.Cover.ThumbnailUrl" alt="" loading="lazy" />
+            }
             <div class="vacation-top">
                 <div class="vacation-title">
                     <strong>@v.Title</strong>
