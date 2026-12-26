@@ -33,6 +33,12 @@ internal sealed class VacationPlanService(
         var ids = vacations.Select(e => e.Id).ToList();
         var plans = await TripPlans.LoadAsync(db, ids, ct);
 
+        var expenses = (await db.TripExpenses.AsNoTracking().Where(x => ids.Contains(x.TripId)).ToListAsync(ct)).ToLookup(x => x.TripId);
+        var budgets = await db.TripBudgets.Where(b => ids.Contains(b.TripId))
+            .GroupBy(b => b.TripId)
+            .Select(g => new { g.Key, Total = g.Sum(b => b.Amount) })
+            .ToDictionaryAsync(x => x.Key, x => x.Total, ct);
+
         // Quantas pessoas tem cada viagem, e de quem são as partilhadas
         var peopleCount = await db.TripMembers.AsNoTracking()
             .Where(m => ids.Contains(m.TripId))
@@ -56,7 +62,6 @@ internal sealed class VacationPlanService(
         return vacations.Select(e =>
         {
             var plan = plans.GetValueOrDefault(e.Id) ?? new VacationPlanDto();
-            var bookingsTotal = plan.BookingsTotal();
 
             return new VacationSummaryDto(
                 e.Id,
@@ -70,8 +75,8 @@ internal sealed class VacationPlanService(
                 plan.Places.Count(p => p is { IsVisit: true, HasLocation: true, Visited: true }),
                 plan.Tasks.Count,
                 plan.Tasks.Count(t => t.Done),
-                plan.Expenses.Sum(x => x.Planned ?? 0) + bookingsTotal,
-                plan.Expenses.Sum(x => x.Actual ?? 0) + bookingsTotal,
+                budgets.GetValueOrDefault(e.Id),
+                expenses[e.Id].Sum(x => x.AmountIn(e.Currency) ?? 0) + plan.BookingsTotal(),
                 MapPoints(plan, e.Destination ?? e.Title),
                 e.UserId == me ? TripRole.Owner : added[e.Id] ? TripRole.Editor : TripRole.Viewer,
                 e.UserId == me ? null : owners.GetValueOrDefault(e.UserId) ?? TripAccess.Unknown,
@@ -191,15 +196,6 @@ internal sealed class VacationPlanService(
             .ToList(),
         Tasks = plan.Tasks
             .Select(t => new PlanTaskDto { Text = t.Text.Trim(), Done = t.Done })
-            .ToList(),
-        Expenses = plan.Expenses
-            .Select(e => new PlanExpenseDto
-            {
-                Category = e.Category,
-                Description = Clean(e.Description),
-                Planned = e.Planned,
-                Actual = e.Actual,
-            })
             .ToList(),
         Places = plan.Places
             .OrderBy(p => p.IsLodging ? 0 : 1) // o alojamento primeiro, tal como é lido; o resto fica pela ordem em que está

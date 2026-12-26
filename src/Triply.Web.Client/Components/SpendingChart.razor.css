@@ -4,11 +4,12 @@
 .cat-activities { --cat: var(--cat-4); }
 .cat-shopping { --cat: var(--cat-5); }
 .cat-other { --cat: var(--cat-6); }
+.cat-flights { --cat: var(--cat-7); }
 
 
 .spending-body {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); /* a legenda passa para baixo se não couber */
     gap: 28px;
     align-items: center;
 }

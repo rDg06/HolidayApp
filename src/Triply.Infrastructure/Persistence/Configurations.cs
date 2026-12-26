@@ -143,6 +143,47 @@ internal sealed class TripAccommodationConfiguration : IEntityTypeConfiguration<
     }
 }
 
+internal sealed class TripExpenseConfiguration : IEntityTypeConfiguration<TripExpense>
+{
+    public void Configure(EntityTypeBuilder<TripExpense> builder)
+    {
+        builder.ToTable("TripExpenses", t =>
+        {
+            t.HasCheckConstraint("CK_TripExpenses_Amount", "\"Amount\" > 0");
+            t.HasCheckConstraint("CK_TripExpenses_Rate", "\"Rate\" > 0");
+        });
+        builder.HasKey(e => e.Id);
+        builder.HasIndex(e => new { e.TripId, e.Date });
+
+        builder.Property(e => e.Category).HasConversion<string>().HasMaxLength(20);
+        builder.Property(e => e.Description).HasMaxLength(VacationPlanValidator.ShortTextMaxLength);
+        builder.Property(e => e.Amount).HasPrecision(14, 2);
+        builder.Property(e => e.Currency).IsRequired().HasMaxLength(3);
+        builder.Property(e => e.Rate).HasPrecision(18, ExpenseValidator.RateDecimals);
+
+        builder.HasOne<Trip>().WithMany().HasForeignKey(e => e.TripId).OnDelete(DeleteBehavior.Cascade);
+
+        // A despesa é da viagem: fica, mesmo que a conta de quem a pagou ou registou seja apagada
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(e => e.PaidById).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(e => e.CreatedById).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class TripBudgetConfiguration : IEntityTypeConfiguration<TripBudget>
+{
+    public void Configure(EntityTypeBuilder<TripBudget> builder)
+    {
+        builder.ToTable("TripBudgets", t => t.HasCheckConstraint("CK_TripBudgets_Amount", "\"Amount\" >= 0"));
+        builder.HasKey(b => new { b.TripId, b.Category });
+
+        builder.Property(b => b.Category).HasConversion<string>().HasMaxLength(20);
+        builder.Property(b => b.Amount).HasPrecision(14, 2);
+        builder.Property(b => b.Notes).HasMaxLength(ExpenseValidator.NotesMaxLength);
+
+        builder.HasOne<Trip>().WithMany().HasForeignKey(b => b.TripId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class VacationPlanConfiguration : IEntityTypeConfiguration<VacationPlan>
 {
     public void Configure(EntityTypeBuilder<VacationPlan> builder)

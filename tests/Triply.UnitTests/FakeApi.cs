@@ -46,6 +46,39 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
         return Task.CompletedTask;
     }
 
+    /// <summary>As despesas e o orçamento, como o servidor os tem.</summary>
+    public TripExpensesDto Money { get; set; } = new([], [], [new PersonDto("ana", "Ana"), new PersonDto("rui", "Rui")]);
+    public SaveExpenseRequest? LastExpense { get; private set; }
+    public string? ExpenseError { get; set; }
+
+    public Task<TripExpensesDto> GetExpensesAsync(Guid tripId, CancellationToken ct = default) => Task.FromResult(Money);
+
+    public Task<TripExpensesDto> AddExpenseAsync(Guid tripId, SaveExpenseRequest request, CancellationToken ct = default)
+    {
+        if (ExpenseError is not null)
+            throw new ApiException(ExpenseError);
+        return Task.FromResult(Money = Money with { Expenses = [ToExpense(Guid.NewGuid(), request), .. Money.Expenses] });
+    }
+
+    public Task<TripExpensesDto> UpdateExpenseAsync(Guid tripId, Guid expenseId, SaveExpenseRequest request, CancellationToken ct = default) =>
+        Task.FromResult(Money = Money with { Expenses = [.. Money.Expenses.Select(e => e.Id == expenseId ? ToExpense(expenseId, request) : e)] });
+
+    public Task<TripExpensesDto> DeleteExpenseAsync(Guid tripId, Guid expenseId, CancellationToken ct = default) =>
+        Task.FromResult(Money = Money with { Expenses = [.. Money.Expenses.Where(e => e.Id != expenseId)] });
+
+    public Task<TripExpensesDto> SetBudgetAsync(Guid tripId, ExpenseCategory category, SaveBudgetRequest request, CancellationToken ct = default) =>
+        Task.FromResult(Money = Money with
+        {
+            Budget = [.. Money.Budget.Where(b => b.Category != category), .. request.Amount is null && request.Notes is null ? [] : new[] { new BudgetDto(category, request.Amount ?? 0, request.Notes) }],
+        });
+
+    private ExpenseDto ToExpense(Guid id, SaveExpenseRequest r)
+    {
+        LastExpense = r;
+        return new(id, r.Category, r.Description, r.Amount, r.Currency, r.Rate, r.Currency == Trip.Currency ? r.Amount : r.Amount * r.Rate, r.Date,
+            Money.People.FirstOrDefault(p => p.Username == r.PaidBy));
+    }
+
     public Task<VacationPlanDto> GetPlanAsync(Guid tripId, CancellationToken ct = default) =>
         Task.FromResult(new VacationPlanDto
         {

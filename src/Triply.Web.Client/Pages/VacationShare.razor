@@ -262,7 +262,7 @@
                 </section>
             }
 
-            @if (_showMoney && _plan.SpentByCategory() is { Count: > 0 } spent)
+            @if (_showMoney && _money.SpentByCategory(_plan) is { Count: > 0 } spent)
             {
                 <section class="share-section">
                     <h2>Despesas</h2>
@@ -290,6 +290,7 @@
 
     private TripDto? _trip;
     private VacationPlanDto? _plan;
+    private TripExpensesDto _money = new([], [], []);
     private string? _loadError;
 
     // What goes into the PDF: by default, no money and no references (it is for sharing)
@@ -331,9 +332,11 @@
         {
             var tripTask = Api.GetTripAsync(Id);
             var planTask = Api.GetPlanAsync(Id);
+            var moneyTask = Api.GetExpensesAsync(Id);
             var sharingTask = Api.GetSharingAsync(Id);
             var meTask = Api.GetMeAsync();
             _trip = await tripTask;
+            _money = await moneyTask;
             _plan = await planTask;
             _sharing = await sharingTask;
             _myUsername = (await meTask)?.Username;

@@ -22,7 +22,6 @@ public static class PlanEndpoints
             plan.Bookings ??= [];
             plan.Days ??= [];
             plan.Tasks ??= [];
-            plan.Expenses ??= [];
             plan.Places ??= [];
 
             var result = await service.SavePlanAsync(id, plan, ct);

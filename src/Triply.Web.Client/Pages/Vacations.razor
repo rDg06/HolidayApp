@@ -185,10 +185,10 @@
                 <div class="wide">
                     <dt>Orçamento</dt>
                     <dd>
-                        @Display.Money(v.Planned, v.Currency)
+                        @(v.Planned > 0 || v.Spent == 0 ? Display.Money(v.Planned, v.Currency) : "Sem orçamento")
                         @if (v.Spent > 0)
                         {
-                            <span class="@(v.Spent > v.Planned ? "muted small over" : "muted small")"> · gasto @Display.Money(v.Spent, v.Currency)</span>
+                            <span class="@(v.Planned > 0 && v.Spent > v.Planned ? "muted small over" : "muted small")"> · gasto @Display.Money(v.Spent, v.Currency)</span>
                         }
                     </dd>
                 </div>

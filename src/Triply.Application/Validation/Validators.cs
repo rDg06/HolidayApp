@@ -87,7 +87,6 @@ public static class VacationPlanValidator
     public const int TaskMaxLength = 200;
     public const int MaxBookings = 50;
     public const int MaxTasks = 200;
-    public const int MaxExpenses = 200;
     public const int MaxPlaces = 200;
     public const decimal MaxAmount = 1_000_000m;
 
@@ -136,9 +135,9 @@ public static class VacationPlanValidator
     public static Dictionary<string, string[]> Validate(VacationPlanDto plan)
     {
         // Os pedidos à API podem trazer listas ou itens nulos: é um erro do pedido, não do servidor
-        if (plan.Bookings is null || plan.Days is null || plan.Tasks is null || plan.Expenses is null || plan.Places is null
+        if (plan.Bookings is null || plan.Days is null || plan.Tasks is null || plan.Places is null
             || plan.Bookings.Contains(null!) || plan.Days.Contains(null!) || plan.Tasks.Contains(null!)
-            || plan.Expenses.Contains(null!) || plan.Places.Contains(null!))
+            || plan.Places.Contains(null!))
         {
             return new Dictionary<string, string[]> { [MalformedKey] = ["O plano enviado tem listas ou itens vazios."] };
         }
@@ -199,19 +198,6 @@ public static class VacationPlanValidator
                 Add(nameof(plan.Tasks), $"Cada tarefa não pode ter mais de {TaskMaxLength} caracteres.");
         }
 
-        if (plan.Expenses.Count > MaxExpenses)
-            Add(nameof(plan.Expenses), $"Não podes ter mais de {MaxExpenses} despesas.");
-
-        foreach (var expense in plan.Expenses)
-        {
-            if (!Enum.IsDefined(expense.Category))
-                Add(nameof(plan.Expenses), "Categoria de despesa inválida.");
-            if (expense.Description is { Length: > ShortTextMaxLength })
-                Add(nameof(plan.Expenses), $"A descrição da despesa não pode ter mais de {ShortTextMaxLength} caracteres.");
-            if (expense.Planned is < 0 or > MaxAmount || expense.Actual is < 0 or > MaxAmount)
-                Add(nameof(plan.Expenses), $"Os valores das despesas têm de estar entre 0 e {MaxAmount:0} €.");
-        }
-
         if (plan.Places.Count > MaxPlaces)
             Add(nameof(plan.Places), $"Não podes ter mais de {MaxPlaces} atividades e locais.");
 
@@ -257,6 +243,45 @@ public static class VacationPlanValidator
         url is { Length: > 0 and <= UrlMaxLength }
         && Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
         && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+}
+
+public static class ExpenseValidator
+{
+    public const int MaxExpenses = 500;
+    public const int NotesMaxLength = 2000;
+    public const int RateDecimals = 8;
+
+    /// <summary>Alto de propósito: há moedas em que um jantar custa centenas de milhares.</summary>
+    public const decimal MaxAmount = 1_000_000_000m;
+    public const decimal MaxRate = 1_000_000m;
+
+    public static Dictionary<string, string[]> Validate(SaveExpenseRequest request)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (!Enum.IsDefined(request.Category))
+            errors[nameof(request.Category)] = ["Categoria de despesa inválida."];
+        if (request.Amount is < 0.01m or > MaxAmount)
+            errors[nameof(request.Amount)] = [$"O valor da despesa tem de estar entre 0,01 e {MaxAmount:0}."];
+        if (request.Description is { Length: > VacationPlanValidator.ShortTextMaxLength })
+            errors[nameof(request.Description)] = [$"A descrição não pode ter mais de {VacationPlanValidator.ShortTextMaxLength} caracteres."];
+        if (!Currencies.IsValid(request.Currency))
+            errors[nameof(request.Currency)] = ["Escolhe uma moeda da lista."];
+        if (request.Rate is < 0.00000001m or > MaxRate)
+            errors[nameof(request.Rate)] = ["A taxa de câmbio tem de ser maior do que zero."];
+        return errors;
+    }
+
+    public static Dictionary<string, string[]> Validate(ExpenseCategory category, SaveBudgetRequest request)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (!Enum.IsDefined(category))
+            errors[nameof(category)] = ["Categoria de despesa inválida."];
+        if (request.Amount is < 0 or > MaxAmount)
+            errors[nameof(request.Amount)] = [$"O orçamento tem de estar entre 0 e {MaxAmount:0}."];
+        if (request.Notes is { Length: > NotesMaxLength })
+            errors[nameof(request.Notes)] = [$"As notas não podem ter mais de {NotesMaxLength} caracteres."];
+        return errors;
+    }
 }
 
 public static class AccountValidator

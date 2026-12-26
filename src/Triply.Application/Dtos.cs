@@ -83,7 +83,6 @@ public sealed class VacationPlanDto
     public List<PlanBookingDto> Bookings { get; set; } = [];
     public List<PlanDayDto> Days { get; set; } = [];
     public List<PlanTaskDto> Tasks { get; set; } = [];
-    public List<PlanExpenseDto> Expenses { get; set; } = [];
     public List<PlanPlaceDto> Places { get; set; } = [];
 
     /// <summary>How people get around between places (route and times on the map): walking by default.</summary>
@@ -102,20 +101,6 @@ public sealed class VacationPlanDto
 
     /// <summary>O que custam as reservas e os alojamentos.</summary>
     public decimal BookingsTotal() => Bookings.Sum(b => b.Cost ?? 0) + Lodgings.Sum(l => l.Cost ?? 0);
-
-    /// <summary>
-    /// Gasto por categoria: o valor real das despesas, mais o das reservas (na categoria do tipo) e o
-    /// dos alojamentos. Pela ordem fixa das categorias; só as que têm valor.
-    /// </summary>
-    public List<CategoryAmountDto> SpentByCategory() =>
-        Expenses.Select(e => (e.Category, Amount: e.Actual ?? 0))
-            .Concat(Bookings.Select(b => (Category: PlanBookingDto.BudgetCategory(b.Type), Amount: b.Cost ?? 0)))
-            .Concat(Lodgings.Select(l => (Category: ExpenseCategory.Lodging, Amount: l.Cost ?? 0)))
-            .Where(x => x.Amount > 0)
-            .GroupBy(x => x.Category)
-            .Select(g => new CategoryAmountDto(g.Key, g.Sum(x => x.Amount)))
-            .OrderBy(x => x.Category)
-            .ToList();
 }
 
 /// <summary>
@@ -245,7 +230,8 @@ public sealed class PlanBookingDto
     /// <summary>A categoria do orçamento onde conta o custo desta reserva.</summary>
     public static ExpenseCategory BudgetCategory(BookingType type) => type switch
     {
-        BookingType.Flight or BookingType.Transport => ExpenseCategory.Transport,
+        BookingType.Flight => ExpenseCategory.Flights,
+        BookingType.Transport => ExpenseCategory.Transport,
         BookingType.Activity => ExpenseCategory.Activities,
         _ => ExpenseCategory.Other,
     };
@@ -264,13 +250,52 @@ public sealed class PlanTaskDto
     public bool Done { get; set; }
 }
 
-public sealed class PlanExpenseDto
+/// <summary>As despesas e o orçamento de uma viagem.</summary>
+/// <param name="People">Quem participa na viagem: o dono e as pessoas adicionadas.</param>
+public sealed record TripExpensesDto(IReadOnlyList<BudgetDto> Budget, IReadOnlyList<ExpenseDto> Expenses, IReadOnlyList<PersonDto> People)
 {
-    public ExpenseCategory Category { get; set; } = ExpenseCategory.Other;
-    public string? Description { get; set; }
-    public decimal? Planned { get; set; }
-    public decimal? Actual { get; set; }
+    /// <summary>
+    /// Gasto por categoria: as despesas, mais as reservas (na categoria do tipo) e os alojamentos do
+    /// plano. Só as categorias com valor. As despesas sem taxa de câmbio não entram.
+    /// </summary>
+    public List<CategoryAmountDto> SpentByCategory(VacationPlanDto plan) =>
+        Expenses.Select(e => (e.Category, Amount: e.Converted ?? 0))
+            .Concat(plan.Bookings.Select(b => (Category: PlanBookingDto.BudgetCategory(b.Type), Amount: b.Cost ?? 0)))
+            .Concat(plan.Lodgings.Select(l => (Category: ExpenseCategory.Lodging, Amount: l.Cost ?? 0)))
+            .Where(x => x.Amount > 0)
+            .GroupBy(x => x.Category)
+            .Select(g => new CategoryAmountDto(g.Key, g.Sum(x => x.Amount)))
+            .OrderBy(x => x.Category)
+            .ToList();
 }
+
+/// <summary>Quanto se conta gastar numa categoria, na moeda da viagem.</summary>
+public sealed record BudgetDto(ExpenseCategory Category, decimal Amount, string? Notes);
+
+/// <param name="Rate">Quanto vale uma unidade de <paramref name="Currency"/> na moeda da viagem.</param>
+/// <param name="Converted">O valor na moeda da viagem, ou null se faltar a taxa.</param>
+public sealed record ExpenseDto(
+    Guid Id,
+    ExpenseCategory Category,
+    string? Description,
+    decimal Amount,
+    string Currency,
+    decimal? Rate,
+    decimal? Converted,
+    DateOnly? Date,
+    PersonDto? PaidBy);
+
+/// <param name="PaidBy">O nome de utilizador de quem pagou (opcional).</param>
+public sealed record SaveExpenseRequest(
+    ExpenseCategory Category,
+    string? Description,
+    decimal Amount,
+    string Currency,
+    decimal? Rate = null,
+    DateOnly? Date = null,
+    string? PaidBy = null);
+
+public sealed record SaveBudgetRequest(decimal? Amount, string? Notes = null);
 
 /// <summary>Resumo de uma viagem, para a página "As minhas viagens" (todas, de todos os anos).</summary>
 public sealed record VacationSummaryDto(

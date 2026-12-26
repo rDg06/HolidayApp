@@ -53,10 +53,11 @@ public sealed class AccommodationTests : IAsyncLifetime
         Assert.Equal((May(3), May(7), true), (hotel.Date, hotel.EndDate, hotel.HasLocation));
         var visit = loaded.Places.Single(p => p.IsVisit);
         Assert.Equal((null, null, null), (visit.Address, visit.Reference, visit.Cost)); // só o alojamento tem reserva
-        Assert.Equal(new CategoryAmountDto(ExpenseCategory.Lodging, 420.25m), loaded.SpentByCategory().Single());
+        var money = (await _ana.GetFromJsonAsync<TripExpensesDto>($"api/trips/{_trip}/expenses"))!;
+        Assert.Equal(new CategoryAmountDto(ExpenseCategory.Lodging, 420.25m), money.SpentByCategory(loaded).Single());
 
         var summary = Assert.Single((await _ana.GetFromJsonAsync<List<VacationSummaryDto>>("api/trips"))!);
-        Assert.Equal((1, 420.25m, 420.25m), (summary.Bookings, summary.Planned, summary.Spent));
+        Assert.Equal((1, 0m, 420.25m), (summary.Bookings, summary.Planned, summary.Spent));
     }
 
     [Fact]

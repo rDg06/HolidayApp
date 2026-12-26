@@ -48,6 +48,7 @@ api.MapAccountEndpoints();
 api.MapEventEndpoints();
 api.MapTripEndpoints();
 api.MapPlanEndpoints();
+api.MapExpenseEndpoints();
 api.MapCalendarEndpoints();
 api.MapSettingsEndpoints();
 api.MapVisitedPlaceEndpoints();

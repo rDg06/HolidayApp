@@ -41,6 +41,8 @@ public sealed class TriplyDbContext(DbContextOptions<TriplyDbContext> options, I
     public DbSet<TripDay> TripDays => Set<TripDay>();
     public DbSet<TripActivity> TripActivities => Set<TripActivity>();
     public DbSet<TripAccommodation> TripAccommodations => Set<TripAccommodation>();
+    public DbSet<TripExpense> TripExpenses => Set<TripExpense>();
+    public DbSet<TripBudget> TripBudgets => Set<TripBudget>();
 
     /// <summary>
     /// Gostos e comentários nas viagens. Não têm filtro por utilizador, porque quem vê a viagem

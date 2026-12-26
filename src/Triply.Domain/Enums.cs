@@ -60,7 +60,10 @@ public enum PlaceKind
     Train = 5,
 }
 
-/// <summary>Category of an expense in the vacation budget.</summary>
+/// <summary>
+/// Categoria de uma despesa. Os números dão a ordem das cores no gráfico, por isso os voos, que vieram
+/// depois, estão no fim (a ordem na interface é a de <c>Display.Categories</c>).
+/// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ExpenseCategory>))]
 public enum ExpenseCategory
 {
@@ -70,6 +73,7 @@ public enum ExpenseCategory
     Activities = 3,
     Shopping = 4,
     Other = 5,
+    Flights = 6,
 }
 
 /// <summary>What the signed-in person can do with a trip.</summary>

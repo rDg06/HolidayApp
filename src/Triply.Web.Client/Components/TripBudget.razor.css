@@ -1,0 +1,20 @@
+.budget-list { display: grid; gap: 8px; }
+
+.budget-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px 10px;
+    align-items: center;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+}
+
+.budget-name { font-weight: 600; }
+.budget-spent { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.budget-notes { grid-column: 1 / -1; }
+.over { color: var(--c-danger); }
+.under { color: var(--c-vacation); }
+
+.budget-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 4px 0 0; }
+.budget-totals dt { font-size: 0.8rem; color: var(--muted); }
+.budget-totals dd { margin: 2px 0 0; font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; }

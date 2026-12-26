@@ -109,8 +109,16 @@ public static class Display
         _ => "Local a visitar",
     };
 
+    /// <summary>As categorias de despesa, pela ordem em que aparecem.</summary>
+    public static IReadOnlyList<ExpenseCategory> Categories { get; } =
+    [
+        ExpenseCategory.Flights, ExpenseCategory.Transport, ExpenseCategory.Lodging, ExpenseCategory.Food,
+        ExpenseCategory.Activities, ExpenseCategory.Shopping, ExpenseCategory.Other,
+    ];
+
     public static string Label(ExpenseCategory category) => category switch
     {
+        ExpenseCategory.Flights => "Voos",
         ExpenseCategory.Transport => "Transportes",
         ExpenseCategory.Lodging => "Alojamento",
         ExpenseCategory.Food => "Alimentação",

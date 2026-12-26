@@ -142,9 +142,12 @@
                     break;
 
                 case PlanTab.Budget:
-                    <PlanBudget Currency="@_trip.Currency" Expenses="_plan.Expenses" Bookings="_plan.Bookings" Places="_plan.Places" OnChanged="StateHasChanged" />
-                    @* Atualiza enquanto o orçamento é editado *@
-                    <SpendingChart Currency="@_trip.Currency" Amounts="_plan.SpentByCategory()" />
+                    var spent = _money.SpentByCategory(_plan);
+                    <TripBudget TripId="Id" Currency="@_trip.Currency" @bind-Money="_money" Spent="spent" />
+                    <SpendingChart Currency="@_trip.Currency" Amounts="spent" />
+                    @* Se a moeda da viagem mudar, o formulário recomeça *@
+                    <TripExpenses @key="_trip.Currency" TripId="Id" Currency="@_trip.Currency" @bind-Money="_money" Plan="_plan"
+                                  TripStart="_trip.StartDate" TripEnd="_trip.EndDate" MyUsername="@_myUsername" />
                     break;
 
                 default:
@@ -181,6 +184,9 @@
 
     private TripDto? _trip;
     private VacationPlanDto? _plan;
+
+    /// <summary>As despesas e o orçamento. Gravam-se logo, por isso não contam para "por guardar".</summary>
+    private TripExpensesDto _money = new([], [], []);
     private PlaceMap? _placeMap;
 
     /// <summary>Who sees the trip (people added, public or private) and what I can do.</summary>
@@ -215,7 +221,7 @@
     private bool IsDirty => _plan is not null && CurrentState() != _savedState;
 
     private string CurrentState() =>
-        JsonSerializer.Serialize(new { _plan!.RouteMode, _plan.Bookings, _plan.Tasks, _plan.Expenses, _plan.Places, Days = _days });
+        JsonSerializer.Serialize(new { _plan!.RouteMode, _plan.Bookings, _plan.Tasks, _plan.Places, Days = _days });
 
     private RenderFragment Errors => __builder =>
     {
@@ -251,6 +257,7 @@
         {
             var tripTask = Api.GetTripAsync(Id);
             var planTask = Api.GetPlanAsync(Id);
+            var moneyTask = Api.GetExpensesAsync(Id);
             var sharingTask = Api.GetSharingAsync(Id);
             var meTask = Api.GetMeAsync();
             _sharing = await sharingTask;
@@ -264,6 +271,7 @@
 
             _myUsername = (await meTask)?.Username;
             _trip = await tripTask;
+            _money = await moneyTask;
             _plan = await planTask;
             BuildDays();
             _savedState = CurrentState();
@@ -295,7 +303,6 @@
                                       && b.Cost is null);
         _plan.Places.RemoveAll(p => p is { IsLodging: true, HasLocation: false, HasBooking: false } && string.IsNullOrWhiteSpace(p.Name)
                                     && string.IsNullOrWhiteSpace(p.Address) && string.IsNullOrWhiteSpace(p.Url) && string.IsNullOrWhiteSpace(p.Notes));
-        _plan.Expenses.RemoveAll(e => string.IsNullOrWhiteSpace(e.Description) && e.Planned is null && e.Actual is null);
         _plan.Days = _days.Where(d => !string.IsNullOrWhiteSpace(d.Place) || !string.IsNullOrWhiteSpace(d.Notes)).ToList();
 
         _errors = VacationPlanValidator.Validate(_plan, _trip!.StartDate, _trip.EndDate).SelectMany(kv => kv.Value).ToList();
@@ -342,23 +349,28 @@
     private async Task DetailsSavedAsync(TripDto trip)
     {
         var datesChanged = trip.StartDate != _trip!.StartDate || trip.EndDate != _trip.EndDate;
+        var currencyChanged = trip.Currency != _trip.Currency;
         _trip = trip;
         _showDetails = false;
         _form = null;
-        if (!datesChanged)
+        if (!datesChanged && !currencyChanged)
             return;
 
         try
         {
+            _money = await Api.GetExpensesAsync(Id);
+            if (!datesChanged)
+                return; // o que está por guardar no plano fica como está
+
             _plan = await Api.GetPlanAsync(Id);
             BuildDays();
             _savedState = CurrentState();
         }
         catch (Exception ex)
         {
-            // Sem o plano ajustado às datas novas, o que está no ecrã já não serve
+            // Sem o plano ajustado às datas e à moeda novas, o que está no ecrã já não serve
             _trip = null;
-            _loadError = $"As datas ficaram guardadas, mas não foi possível carregar o plano. {ex.Message}";
+            _loadError = $"Os detalhes ficaram guardados, mas não foi possível carregar o plano. {ex.Message}";
         }
     }
 
