@@ -33,7 +33,7 @@
         </div>
     </div>
 
-    <PostReactions Kind="FeedKind.Post" Id="Post.Id" Likes="Post.Likes" LikedByMe="Post.LikedByMe"
+    <PostReactions Kind="FeedKind.Post" Id="Post.Id" Likes="Post.Likes" LikedByMe="Post.LikedByMe" SavedByMe="Post.SavedByMe" SavedChanged="SavedChanged"
                    CommentCount="Post.CommentCount" LatestComments="Post.LatestComments">
         <Actions>
             @if (Post.IsMine)
@@ -62,6 +62,9 @@
 
 @code {
     [Parameter, EditorRequired] public PostDto Post { get; set; } = default!;
+
+    /// <summary>Chamado depois de guardar (true) ou de deixar de guardar (false).</summary>
+    [Parameter] public EventCallback<bool> SavedChanged { get; set; }
 
     /// <summary>Chamado depois de apagar a publicação.</summary>
     [Parameter] public EventCallback Deleted { get; set; }

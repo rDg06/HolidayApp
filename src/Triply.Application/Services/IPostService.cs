@@ -21,6 +21,9 @@ public interface IPostService
     /// <summary>Apaga uma publicação minha e os ficheiros dela.</summary>
     Task<bool> DeleteAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>Guarda a publicação, ou deixa de a guardar. False se não a puder ver.</summary>
+    Task<bool> SetSavedAsync(Guid id, bool saved, CancellationToken ct = default);
+
     Task<LikesDto?> SetLikeAsync(Guid id, bool like, CancellationToken ct = default);
 
     /// <summary>Todos os comentários, do mais antigo para o mais recente.</summary>

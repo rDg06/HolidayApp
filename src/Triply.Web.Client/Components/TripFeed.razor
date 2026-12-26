@@ -1,4 +1,4 @@
-@* Lista de publicações e viagens públicas, com "ver mais antigas". Usada no feed (toda a gente) e nos perfis (uma pessoa). *@
+@* Lista de publicações e viagens públicas, com "ver mais antigas". Usada no feed, nos guardados e nos perfis. *@
 @inject ICalendarApi Api
 
 <div class="trip-feed">
@@ -18,11 +18,11 @@
                 <li @key="item.Id">
                     @if (item.Post is { } post)
                     {
-                        <PhotoPost Post="post" Deleted="@(() => RemoveAsync(item))" />
+                        <PhotoPost Post="post" SavedChanged="@(saved => SavedChangedAsync(item, saved))" Deleted="@(() => DeletedAsync(item))" />
                     }
                     else if (item.Trip is { } trip)
                     {
-                        <FeedPost Trip="trip" />
+                        <FeedPost Trip="trip" SavedChanged="@(saved => SavedChangedAsync(item, saved))" />
                     }
                 </li>
             }
@@ -51,6 +51,9 @@
     /// <summary>Só de quem eu sigo.</summary>
     [Parameter] public bool Following { get; set; }
 
+    /// <summary>Só o que guardei, pela ordem em que o guardei.</summary>
+    [Parameter] public bool Saved { get; set; }
+
     /// <summary>O que mostrar quando não há nada.</summary>
     [Parameter] public RenderFragment? Empty { get; set; }
 
@@ -64,12 +67,20 @@
 
     protected override Task OnInitializedAsync() => LoadMoreAsync();
 
+    private async Task DeletedAsync(FeedItemDto item)
+    {
+        await RemoveAsync(item);
+        await PostDeleted.InvokeAsync();
+    }
+
+    /// <summary>Nos guardados, o que se deixa de guardar sai da lista.</summary>
+    private Task SavedChangedAsync(FeedItemDto item, bool saved) => Saved && !saved ? RemoveAsync(item) : Task.CompletedTask;
+
     private async Task RemoveAsync(FeedItemDto item)
     {
         _items.Remove(item);
-        await PostDeleted.InvokeAsync();
 
-        // Apagou a última que estava à vista: ainda pode haver mais antigas
+        // Tirou a última que estava à vista: ainda pode haver mais antigas
         if (_items.Count == 0 && _hasMore)
             await LoadMoreAsync();
     }
@@ -81,7 +92,7 @@
         _error = null;
         try
         {
-            var page = await Api.GetFeedAsync(_items.Count, Username, Following);
+            var page = Saved ? await Api.GetSavedAsync(_items.Count) : await Api.GetFeedAsync(_items.Count, Username, Following);
 
             // Uma entrada nova empurra as outras: nunca mostrar a mesma duas vezes
             var shown = _items.Select(i => i.Id).ToHashSet();

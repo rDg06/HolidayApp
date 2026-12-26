@@ -190,6 +190,28 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
         return Task.FromResult(new FeedPageDto(items.Skip(skip).Take(FeedPageSize).ToList(), items.Count > skip + FeedPageSize));
     }
 
+    /// <summary>O que guardei, do mais recente para o mais antigo.</summary>
+    public List<(FeedKind Kind, Guid Id)> Saved { get; } = [];
+    public bool FailSaves { get; set; }
+
+    public Task<FeedPageDto> GetSavedAsync(int skip, CancellationToken ct = default)
+    {
+        var items = Saved.Select(s => s.Kind == FeedKind.Post
+            ? new FeedItemDto(Post: Posts.Single(p => p.Id == s.Id) with { SavedByMe = true })
+            : new FeedItemDto(FeedTrips.Single(t => t.Id == s.Id) with { SavedByMe = true })).ToList();
+        return Task.FromResult(new FeedPageDto(items.Skip(skip).Take(FeedPageSize).ToList(), items.Count > skip + FeedPageSize));
+    }
+
+    public Task SetSavedAsync(FeedKind kind, Guid id, bool saved, CancellationToken ct = default)
+    {
+        if (FailSaves)
+            throw new ApiException("Sem ligação.");
+        Saved.Remove((kind, id));
+        if (saved)
+            Saved.Insert(0, (kind, id));
+        return Task.CompletedTask;
+    }
+
     public Task<LikesDto> SetLikeAsync(FeedKind kind, Guid eventId, bool like, CancellationToken ct = default)
     {
         if (FailLikes)

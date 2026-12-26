@@ -352,7 +352,8 @@ public sealed record FeedTripDto(
     int Likes,
     bool LikedByMe,
     int CommentCount,
-    IReadOnlyList<CommentDto> LatestComments)
+    IReadOnlyList<CommentDto> LatestComments,
+    bool SavedByMe = false)
 {
     /// <summary>Places to visit (the numbered ones).</summary>
     public int VisitCount => Places.Count(p => p.IsVisit);
@@ -384,7 +385,8 @@ public sealed record PostDto(
     int Likes,
     bool LikedByMe,
     int CommentCount,
-    IReadOnlyList<CommentDto> LatestComments);
+    IReadOnlyList<CommentDto> LatestComments,
+    bool SavedByMe = false);
 
 /// <summary>Uma fotografia: a versão grande, a pequena, e as dimensões da grande.</summary>
 public sealed record PhotoDto(Guid Id, string Url, string ThumbnailUrl, int Width, int Height);

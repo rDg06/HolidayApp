@@ -15,6 +15,14 @@ public interface IFeedService
     /// <param name="following">Só de quem eu sigo.</param>
     Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, bool following = false, CancellationToken ct = default);
 
+    /// <summary>
+    /// O que guardei e ainda posso ver, do guardado mais recentemente para o mais antigo.
+    /// </summary>
+    Task<FeedPageDto> GetSavedAsync(int skip, CancellationToken ct = default);
+
+    /// <summary>Guarda a viagem, ou deixa de a guardar. False se não a puder ver.</summary>
+    Task<bool> SetSavedAsync(Guid eventId, bool saved, CancellationToken ct = default);
+
     /// <summary>Likes or unlikes the trip. Null if I cannot see it.</summary>
     Task<LikesDto?> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default);
 

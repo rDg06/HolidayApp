@@ -37,10 +37,63 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
             visiblePosts = visiblePosts.Where(p => followed.Contains(p.UserId));
         }
 
-        // Primeiro só os ids e as datas, com as viagens e as publicações misturadas; depois carrega-se
-        // o conteúdo das que cabem nesta página
-        var page = await publicTrips.Select(e => new { e.Id, At = e.PublishedAtUtc ?? e.CreatedAtUtc, IsPost = false })
-            .Concat(visiblePosts.Select(p => new { p.Id, At = p.CreatedAtUtc, IsPost = true }))
+        return await PageAsync(
+            publicTrips.Select(e => new Entry { Id = e.Id, At = e.PublishedAtUtc ?? e.CreatedAtUtc, IsPost = false }),
+            visiblePosts.Select(p => new Entry { Id = p.Id, At = p.CreatedAtUtc, IsPost = true }), skip, ct);
+    }
+
+    public Task<FeedPageDto> GetSavedAsync(int skip, CancellationToken ct = default)
+    {
+        // Só o que ainda posso ver: se a viagem ou o perfil passou a privado, deixa de aparecer
+        var trips = access.VisibleTrips();
+        var visiblePosts = access.VisiblePosts();
+        return PageAsync(
+            db.SavedTrips.Where(s => s.UserId == access.Me && trips.Any(e => e.Id == s.EventId))
+                .Select(s => new Entry { Id = s.EventId, At = s.CreatedAtUtc, IsPost = false }),
+            db.SavedPosts.Where(s => s.UserId == access.Me && visiblePosts.Any(p => p.Id == s.PostId))
+                .Select(s => new Entry { Id = s.PostId, At = s.CreatedAtUtc, IsPost = true }), skip, ct);
+    }
+
+    public async Task<bool> SetSavedAsync(Guid eventId, bool saved, CancellationToken ct = default)
+    {
+        if (!await access.VisibleTrips().AnyAsync(e => e.Id == eventId, ct))
+            return false;
+
+        if (!saved)
+        {
+            await db.SavedTrips.Where(s => s.EventId == eventId && s.UserId == access.Me).ExecuteDeleteAsync(ct);
+        }
+        else if (!await db.SavedTrips.AnyAsync(s => s.EventId == eventId && s.UserId == access.Me, ct))
+        {
+            db.SavedTrips.Add(new SavedTrip { EventId = eventId, UserId = access.Me });
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                db.ChangeTracker.Clear(); // dois toques ao mesmo tempo: a chave só deixa ficar um
+            }
+        }
+        return true;
+    }
+
+    /// <summary>Uma viagem ou uma publicação, e a data que a ordena.</summary>
+    private sealed class Entry
+    {
+        public Guid Id { get; init; }
+        public DateTime At { get; init; }
+        public bool IsPost { get; init; }
+    }
+
+    /// <summary>
+    /// Uma página com as viagens e as publicações misturadas, das mais recentes para as mais antigas.
+    /// Quem chama já filtrou o que posso ver. Primeiro lê só os ids e as datas; depois, o conteúdo das
+    /// que cabem nesta página.
+    /// </summary>
+    private async Task<FeedPageDto> PageAsync(IQueryable<Entry> tripEntries, IQueryable<Entry> postEntries, int skip, CancellationToken ct)
+    {
+        var page = await tripEntries.Concat(postEntries)
             .OrderByDescending(x => x.At)
             .ThenByDescending(x => x.Id)
             .Skip(Math.Max(skip, 0))
@@ -98,6 +151,8 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
         var people = await access.PeopleAsync(
             trips.Select(e => e.UserId).Concat(latest.Values.SelectMany(list => list).Select(c => c.UserId)), ct);
 
+        var saved = (await db.SavedTrips.Where(s => s.UserId == me && ids.Contains(s.EventId)).Select(s => s.EventId).ToListAsync(ct)).ToHashSet();
+
         return trips.Select(e =>
         {
             var plan = plans.TryGetValue(e.Id, out var content) ? VacationPlanService.Deserialize(content) : new VacationPlanDto();
@@ -115,7 +170,8 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
                 like?.Count ?? 0,
                 like?.Mine ?? false,
                 commentCounts.GetValueOrDefault(e.Id),
-                latest.GetValueOrDefault(e.Id)?.Select(c => ToDto(c, e.UserId, people)).ToList() ?? []);
+                latest.GetValueOrDefault(e.Id)?.Select(c => ToDto(c, e.UserId, people)).ToList() ?? [],
+                saved.Contains(e.Id));
         }).ToDictionary(t => t.Id);
     }
 

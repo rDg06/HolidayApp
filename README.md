@@ -236,6 +236,8 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 - **Seguidores**: seguir pessoas a partir do perfil, ver as listas (`/profile/{username}/followers` e
   `/following`) e ter um feed só de quem se segue (`/feed?view=following`). Num perfil privado, seguir
   é um pedido que o dono aceita ou recusa.
+- **Guardados** (`/feed?view=saved`): publicações e viagens guardadas para ver mais tarde. Só a própria
+  pessoa os vê, e o que deixar de poder ver sai da lista.
 - **Termos de utilização e política de privacidade** (`/terms`, `/privacy`). Descrevem o que a
   aplicação faz hoje; convém um jurista revê-los antes do lançamento.
 - **Viagens** (`/trips`), cada uma com:
@@ -321,6 +323,8 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | GET / DELETE | `/api/posts/{id}` | Uma publicação / apagá-la (o autor) |
 | … | `/api/posts/{id}/like`, `/api/posts/{id}/comments` | Gostos e comentários, como nas viagens |
 | GET | `/api/files/posts/{nome}` | Uma fotografia de uma publicação (só quem a pode ver) |
+| GET | `/api/saved?skip=0` | O que guardei, 10 de cada vez |
+| PUT / DELETE | `/api/events/{id}/save`, `/api/posts/{id}/save` | Guardar / deixar de guardar |
 | GET / POST / DELETE | `/api/visited` | Sítios onde já estive (acrescentados à mão) |
 
 ## Roadmap
@@ -331,7 +335,7 @@ As fases estão descritas na secção 16 da especificação.
 | --- | --- |
 | 1. Fundação | **Concluída**: solução Triply, PostgreSQL, Identity, Blazor Web App (Interactive Auto), BFF, layout, Docker e CI. |
 | 2. Utilizadores | **Concluída**: confirmação de email, recuperação de password, mudança de email, perfis, avatar, privacidade e páginas legais. |
-| 3. Rede social | **Em curso**: publicações com fotografias, gostos, comentários e seguidores já feitos. Faltam os guardados. |
+| 3. Rede social | **Concluída**: publicações com fotografias, gostos, comentários, seguidores e guardados. |
 | 4. Viagens | Entidade `Trip` própria (a substituir as entradas de férias), destinos, itinerário por dias e participantes. |
 | 5. Gestão financeira | `Expense` e `Budget` em tabelas próprias, várias moedas e partilha de custos. |
 | 6–8 | Descoberta, comunidade e lançamento. |

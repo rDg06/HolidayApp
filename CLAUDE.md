@@ -35,10 +35,14 @@ pedido por aceitar não dá acesso a nada. Seguir não torna ninguém "de confia
 Os textos de `/terms` e `/privacy` (`Triply.Web/Components/Pages`) descrevem o que a app faz. Se uma
 entrega mudar os dados guardados, os cookies ou os serviços externos, atualiza o texto e a data.
 
-**Fase 3 (rede social): em curso.** Feitas as publicações com fotografias (`Post`, `PostMedia`,
+**Fase 3 (rede social): concluída.** Feitas as publicações com fotografias (`Post`, `PostMedia`,
 `PostService`), no feed (`FeedItemDto`: viagem ou publicação) e no perfil. Uma `PostMedia` sem `PostId`
 é um rascunho: só o autor a vê e é apagada ao fim de 24 horas. Feitos também os seguidores
-(`Follow`, `FollowService`). Faltam os guardados. Bloqueios e denúncias são da fase 7.
+(`Follow`, `FollowService`). E os guardados (`SavedPost`, `SavedTrip`), que só a
+própria pessoa vê. Ficaram por fazer, da secção 4.1: editar publicações, vídeos, localização e partilhas.
+Bloqueios e denúncias são da fase 7.
+
+**Fase 4 (viagens): por começar.**
 
 Já existe e não deve ser duplicado:
 

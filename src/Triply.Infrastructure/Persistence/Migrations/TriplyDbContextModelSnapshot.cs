@@ -375,6 +375,42 @@ namespace Triply.Infrastructure.Persistence.Migrations
                     b.ToTable("PostMedia", (string)null);
                 });
 
+            modelBuilder.Entity("Triply.Domain.Entities.SavedPost", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "PostId");
+
+                    b.HasIndex("PostId");
+
+                    b.ToTable("SavedPosts", (string)null);
+                });
+
+            modelBuilder.Entity("Triply.Domain.Entities.SavedTrip", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "EventId");
+
+                    b.HasIndex("EventId");
+
+                    b.ToTable("SavedTrips", (string)null);
+                });
+
             modelBuilder.Entity("Triply.Domain.Entities.TripComment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -749,6 +785,36 @@ namespace Triply.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("PostId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Triply.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Triply.Domain.Entities.SavedPost", b =>
+                {
+                    b.HasOne("Triply.Domain.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Triply.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Triply.Domain.Entities.SavedTrip", b =>
+                {
+                    b.HasOne("Triply.Domain.Entities.CalendarEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.HasOne("Triply.Infrastructure.Identity.AppUser", null)
                         .WithMany()

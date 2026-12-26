@@ -6,7 +6,7 @@
     border-top: 1px solid var(--border);
 }
 
-.post-like {
+.post-like, .post-save {
     display: grid;
     place-items: center;
     width: 36px;
@@ -19,10 +19,14 @@
     cursor: pointer;
 }
 
-.post-like svg { width: 24px; height: 24px; fill: none; transition: transform 0.15s; }
-.post-like:hover { background: var(--surface-2); }
+.post-like svg, .post-save svg { width: 24px; height: 24px; fill: none; transition: transform 0.15s; }
+.post-like:hover, .post-save:hover { background: var(--surface-2); }
 .post-like.liked { color: var(--c-danger); }
 .post-like.liked svg { fill: currentColor; transform: scale(1.08); }
+
+.post-side { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.post-save.saved-by-me { color: var(--c-primary); }
+.post-save.saved-by-me svg { fill: currentColor; }
 
 .post-count { font-weight: 600; font-size: 0.9rem; }
 

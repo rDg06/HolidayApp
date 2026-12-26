@@ -231,3 +231,27 @@ internal sealed class FollowConfiguration : IEntityTypeConfiguration<Follow>
         builder.HasOne<AppUser>().WithMany().HasForeignKey(f => f.FollowingId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+internal sealed class SavedPostConfiguration : IEntityTypeConfiguration<SavedPost>
+{
+    public void Configure(EntityTypeBuilder<SavedPost> builder)
+    {
+        builder.ToTable("SavedPosts");
+        builder.HasKey(s => new { s.UserId, s.PostId });
+        builder.HasIndex(s => s.PostId);
+        builder.HasOne<Post>().WithMany().HasForeignKey(s => s.PostId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class SavedTripConfiguration : IEntityTypeConfiguration<SavedTrip>
+{
+    public void Configure(EntityTypeBuilder<SavedTrip> builder)
+    {
+        builder.ToTable("SavedTrips");
+        builder.HasKey(s => new { s.UserId, s.EventId });
+        builder.HasIndex(s => s.EventId);
+        builder.HasOne<CalendarEvent>().WithMany().HasForeignKey(s => s.EventId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
