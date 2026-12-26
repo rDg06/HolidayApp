@@ -1,0 +1,107 @@
+@inject ICalendarApi Api
+@* Orçamento por categoria, ao lado do que já se gastou. Cada valor grava-se logo ao mudar. *@
+
+<PlanSection Id="budget" Title="Orçamento">
+    <Info>
+        @if (_saved)
+        {
+            <span class="saved small" role="status">Guardado ✓</span>
+        }
+    </Info>
+    <ChildContent>
+
+    <p class="muted small">Quanto contas gastar em cada categoria. As reservas e o alojamento contam como gasto.</p>
+
+    @if (_error is not null)
+    {
+        <p class="alert small" role="alert">@_error</p>
+    }
+
+    <div class="budget-list">
+        @foreach (var item in Display.Categories)
+        {
+            var category = item;
+            var budget = Money.Budget.FirstOrDefault(b => b.Category == category);
+            var spent = Spent.FirstOrDefault(c => c.Category == category)?.Amount ?? 0;
+            <div class="budget-row" @key="category">
+                <span class="budget-name">@Display.Label(category)</span>
+                <input class="input amount" type="number" min="0" step="0.01" placeholder="—"
+                       aria-label="@($"Orçamento para {Display.Label(category)} ({Currencies.SymbolOf(Currency)})")"
+                       value="@(budget is { Amount: > 0 } ? budget.Amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "")"
+                       @onchange="e => SaveAsync(category, b => new(Parse(e.Value?.ToString()), b?.Notes))" />
+                <span class="budget-spent">
+                    @Display.Money(spent, Currency)
+                    @if (budget is { Amount: > 0 } && spent > budget.Amount)
+                    {
+                        <span class="over small">+@Display.Money(spent - budget.Amount, Currency)</span>
+                    }
+                </span>
+                @if (budget is not null)
+                {
+                    <input class="input budget-notes small" placeholder="Notas (ex.: seguro, lembranças…)"
+                           aria-label="@($"Notas do orçamento para {Display.Label(category)}")" maxlength="@ExpenseValidator.NotesMaxLength"
+                           value="@budget.Notes" @onchange="e => SaveAsync(category, b => new(b?.Amount, e.Value?.ToString()))" />
+                }
+            </div>
+        }
+    </div>
+
+    <dl class="budget-totals">
+        <div><dt>Previsto</dt><dd>@Display.Money(TotalPlanned, Currency)</dd></div>
+        <div><dt>Gasto</dt><dd>@Display.Money(TotalSpent, Currency)</dd></div>
+        @if (TotalPlanned > 0)
+        {
+            <div>
+                <dt>@(TotalSpent > TotalPlanned ? "Acima do orçamento" : "Sobra")</dt>
+                <dd class="@(TotalSpent > TotalPlanned ? "over" : "under")">@Display.Money(Math.Abs(TotalPlanned - TotalSpent), Currency)</dd>
+            </div>
+        }
+    </dl>
+    </ChildContent>
+</PlanSection>
+
+@code {
+    [Parameter, EditorRequired] public Guid TripId { get; set; }
+    [Parameter, EditorRequired] public TripExpensesDto Money { get; set; } = default!;
+    [Parameter] public EventCallback<TripExpensesDto> MoneyChanged { get; set; }
+
+    /// <summary>Gasto por categoria, já com as reservas.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<CategoryAmountDto> Spent { get; set; } = [];
+
+    /// <summary>Moeda da viagem (código ISO 4217).</summary>
+    [Parameter] public string Currency { get; set; } = Currencies.Default;
+
+    /// <summary>Uma gravação de cada vez: quem passa depressa de campo em campo não perde nada.</summary>
+    private readonly SemaphoreSlim _queue = new(1);
+    private bool _saved;
+    private string? _error;
+
+    private decimal TotalPlanned => Money.Budget.Sum(b => b.Amount);
+    private decimal TotalSpent => Spent.Sum(c => c.Amount);
+
+    private static decimal? Parse(string? value) =>
+        decimal.TryParse(value, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amount) ? amount : null;
+
+    /// <param name="change">O pedido, a partir do que está guardado quando chegar a vez dele.</param>
+    private async Task SaveAsync(ExpenseCategory category, Func<BudgetDto?, SaveBudgetRequest> change)
+    {
+        await _queue.WaitAsync();
+        _saved = false;
+        _error = null;
+        try
+        {
+            var request = change(Money.Budget.FirstOrDefault(b => b.Category == category));
+            Money = await Api.SetBudgetAsync(TripId, category, request);
+            await MoneyChanged.InvokeAsync(Money);
+            _saved = true;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _queue.Release();
+        }
+    }
+}

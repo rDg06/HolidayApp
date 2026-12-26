@@ -1,0 +1,262 @@
+@inject ICalendarApi Api
+@inject IJSRuntime JS
+@* As despesas da viagem: juntam-se, mudam-se e apagam-se uma a uma, sem o botão "Guardar" do plano. *@
+
+<PlanSection Id="expenses" Title="Despesas" Wide="true">
+    <Info>
+        @if (Money.Expenses.Count > 0)
+        {
+            <span class="muted small">@(Money.Expenses.Count == 1 ? "1 despesa" : $"{Money.Expenses.Count} despesas")</span>
+        }
+    </Info>
+    <ChildContent>
+
+    <form class="expense-form" @onsubmit="SaveAsync" aria-label="@(_editing is null ? "Juntar despesa" : "Mudar despesa")">
+        <label class="field small">Valor
+            <input class="input amount" type="number" min="0.01" step="0.01" required aria-label="Valor" @bind="_amount" />
+        </label>
+        <label class="field small">Moeda
+            <select class="input" aria-label="Moeda da despesa" @bind="_currency" @bind:after="CurrencyChanged">
+                @foreach (var currency in Currencies.All)
+                {
+                    <option value="@currency.Code" title="@currency.Name">@currency.Code</option>
+                }
+            </select>
+        </label>
+        <label class="field small">Categoria
+            <select class="input" aria-label="Categoria" @bind="_category">
+                @foreach (var category in Display.Categories)
+                {
+                    <option value="@category">@Display.Label(category)</option>
+                }
+            </select>
+        </label>
+        <label class="field small">Dia
+            <input class="input" type="date" aria-label="Dia da despesa" @bind="_date" @bind:format="yyyy-MM-dd" />
+        </label>
+        <label class="field small">Quem pagou
+            <select class="input" aria-label="Quem pagou" @bind="_paidBy">
+                <option value="">Não dizer</option>
+                @foreach (var person in Payers)
+                {
+                    <option value="@person.Username">@(person.Username == MyUsername ? $"{person.Name} (eu)" : person.Name)</option>
+                }
+            </select>
+        </label>
+        <label class="field small description">Descrição
+            <input class="input" placeholder="Jantar, bilhetes do metro…" aria-label="Descrição da despesa"
+                   maxlength="@VacationPlanValidator.ShortTextMaxLength" @bind="_description" />
+        </label>
+        @if (_currency != Currency)
+        {
+            <label class="field small rate">Taxa: 1 @_currency em @Currency
+                <input class="input amount" type="number" min="0.00000001" step="any" placeholder="ex.: 0,026" aria-label="Taxa de câmbio" @bind="_rate" @bind:event="oninput" />
+                <span class="muted">
+                    @if (_rate is > 0)
+                    {
+                        <text>= @Display.Money(Math.Round((_amount ?? 0) * _rate.Value, 2, MidpointRounding.AwayFromZero), Currency)</text>
+                    }
+                    else
+                    {
+                        <text>Sem taxa, a despesa não conta nos totais.</text>
+                    }
+                </span>
+            </label>
+        }
+        <div class="form-actions">
+            @if (_editing is not null)
+            {
+                <button type="button" class="btn ghost" @onclick="Clear">Cancelar</button>
+            }
+            <button type="submit" class="btn primary" disabled="@_saving">@(_editing is null ? "Juntar despesa" : "Guardar despesa")</button>
+        </div>
+    </form>
+
+    @if (_error is not null)
+    {
+        <p class="alert small" role="alert">@_error</p>
+    }
+
+    @if (MissingRates > 0)
+    {
+        <p class="missing-rate small" role="status">
+            @(MissingRates == 1 ? "Há 1 despesa que não conta nos totais porque falta a taxa de câmbio." : $"Há {MissingRates} despesas que não contam nos totais porque falta a taxa de câmbio.")
+        </p>
+    }
+
+    @if (PerPerson.Count > 0)
+    {
+        <p class="muted small per-person-title">Quanto pagou cada pessoa (sem contar as reservas)</p>
+        <dl class="per-person">
+            @foreach (var (name, total) in PerPerson)
+            {
+                <div><dt>@name</dt><dd>@Display.Money(total, Currency)</dd></div>
+            }
+        </dl>
+    }
+
+    @if (Money.Expenses.Count == 0 && Priced.Count == 0)
+    {
+        <p class="muted small">Ainda não há despesas. O que custam as reservas aparece aqui sozinho.</p>
+    }
+
+    <ul class="plain-list expense-list">
+        @foreach (var expense in Money.Expenses)
+        {
+            var e = expense;
+            var name = e.Description ?? Display.Label(e.Category);
+            <li class="@(_editing == e.Id ? "expense-item editing" : "expense-item")" @key="e.Id">
+                <div class="expense-main">
+                    <strong>@name</strong>
+                    <span class="muted small">
+                        @string.Join(" · ", new[] { e.Description is null ? null : Display.Label(e.Category), e.Date is { } day ? Display.Long(day) : null, e.PaidBy is { } payer ? $"pagou {payer.Name}" : null }.Where(x => x is not null))
+                    </span>
+                </div>
+                <div class="expense-amount">
+                    <strong>@Display.Money(e.Amount, e.Currency)</strong>
+                    @if (e.Currency != Currency)
+                    {
+                        <span class="@(e.Converted is null ? "missing-rate small" : "muted small")">@(e.Converted is { } converted ? $"= {Display.Money(converted, Currency)}" : "falta a taxa")</span>
+                    }
+                </div>
+                <div class="expense-actions">
+                    <button type="button" class="btn icon ghost small" aria-label="Mudar @name" @onclick="() => Edit(e)">✎</button>
+                    <button type="button" class="btn icon ghost small" aria-label="Apagar @name" disabled="@_saving" @onclick="() => DeleteAsync(e, name)">✕</button>
+                </div>
+            </li>
+        }
+        @* Reservas e alojamentos com custo: só de leitura; mudam-se nas Reservas *@
+        @foreach (var (category, name, cost) in Priced)
+        {
+            <li class="expense-item from-booking" title="Vem das Reservas: muda-se lá">
+                <div class="expense-main">
+                    <strong>@name</strong>
+                    <span class="muted small">@Display.Label(category) · reserva</span>
+                </div>
+                <div class="expense-amount"><strong>@Display.Money(cost, Currency)</strong></div>
+            </li>
+        }
+    </ul>
+    </ChildContent>
+</PlanSection>
+
+@code {
+    [Parameter, EditorRequired] public Guid TripId { get; set; }
+    [Parameter, EditorRequired] public TripExpensesDto Money { get; set; } = default!;
+    [Parameter] public EventCallback<TripExpensesDto> MoneyChanged { get; set; }
+
+    /// <summary>O plano: as reservas e os alojamentos com custo também aparecem na lista.</summary>
+    [Parameter, EditorRequired] public VacationPlanDto Plan { get; set; } = default!;
+
+    /// <summary>Moeda da viagem (código ISO 4217).</summary>
+    [Parameter] public string Currency { get; set; } = Currencies.Default;
+    [Parameter] public DateOnly TripStart { get; set; }
+    [Parameter] public DateOnly TripEnd { get; set; }
+    [Parameter] public string? MyUsername { get; set; }
+
+    /// <summary>Hoje (pode ser trocado nos testes): durante a viagem, é o dia de uma despesa nova.</summary>
+    [Parameter] public DateOnly Today { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+
+    private Guid? _editing;
+    private decimal? _amount;
+    private string _currency = "";
+    private decimal? _rate;
+    private ExpenseCategory _category = ExpenseCategory.Food;
+    private string? _description;
+    private DateOnly? _date;
+    private string _paidBy = "";
+    private bool _saving;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        Clear();
+        _date = Today >= TripStart && Today <= TripEnd ? Today : null;
+        _paidBy = Money.People.Any(p => p.Username == MyUsername) ? MyUsername! : "";
+    }
+
+    /// <summary>Quem participa e, ao mudar uma despesa, quem a pagou, mesmo que já tenha saído da viagem.</summary>
+    private IEnumerable<PersonDto> Payers =>
+        Money.Expenses.FirstOrDefault(e => e.Id == _editing)?.PaidBy is { } payer && Money.People.All(p => p.Username != payer.Username)
+            ? [.. Money.People, payer]
+            : Money.People;
+
+    private int MissingRates => Money.Expenses.Count(e => e.Converted is null);
+
+    private List<(string Name, decimal Total)> PerPerson =>
+        Money.Expenses.Where(e => e is { PaidBy: not null, Converted: not null })
+            .GroupBy(e => e.PaidBy!.Username)
+            .Select(g => (g.First().PaidBy!.Name, g.Sum(e => e.Converted!.Value)))
+            .OrderByDescending(x => x.Item2)
+            .ToList();
+
+    private List<(ExpenseCategory Category, string Name, decimal Cost)> Priced =>
+        Plan.Lodgings.Select(l => (ExpenseCategory.Lodging, l.Name, l.Cost ?? 0))
+            .Concat(Plan.Bookings.Select(b => (PlanBookingDto.BudgetCategory(b.Type), b.Name, b.Cost ?? 0)))
+            .Where(x => x.Item3 > 0)
+            .ToList();
+
+    /// <summary>Limpa o que muda de despesa para despesa; o dia, a categoria e quem pagou ficam.</summary>
+    private void Clear()
+    {
+        (_editing, _amount, _description, _error) = (null, null, null, null);
+        if (_currency == "")
+            _currency = Currency;
+        CurrencyChanged();
+    }
+
+    /// <summary>Propõe a última taxa usada com esta moeda.</summary>
+    private void CurrencyChanged() =>
+        _rate = _currency == Currency ? null : Trim(Money.Expenses.FirstOrDefault(e => e.Currency == _currency && e.Rate is not null)?.Rate);
+
+    /// <summary>Sem os zeros à direita com que a base de dados devolve a taxa (0,00600000 → 0,006).</summary>
+    private static decimal? Trim(decimal? rate) => rate / 1.0000000000000000000000000000m;
+
+    private void Edit(ExpenseDto e)
+    {
+        (_editing, _amount, _currency, _rate) = (e.Id, e.Amount, e.Currency, Trim(e.Rate));
+        (_category, _description, _date, _paidBy, _error) = (e.Category, e.Description, e.Date, e.PaidBy?.Username ?? "", null);
+    }
+
+    private async Task SaveAsync()
+    {
+        var request = new SaveExpenseRequest(_category, _description, _amount ?? 0, _currency, _currency == Currency ? null : _rate, _date, _paidBy);
+        if (ExpenseValidator.Validate(request) is { Count: > 0 } errors)
+        {
+            _error = errors.First().Value[0];
+            return;
+        }
+
+        await SendAsync(() => _editing is { } id ? Api.UpdateExpenseAsync(TripId, id, request) : Api.AddExpenseAsync(TripId, request), clear: true);
+    }
+
+    private async Task DeleteAsync(ExpenseDto expense, string name)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", $"Apagar a despesa \"{name}\" de {Display.Money(expense.Amount, expense.Currency)}?"))
+            await SendAsync(() => Api.DeleteExpenseAsync(TripId, expense.Id), clear: _editing == expense.Id);
+    }
+
+    private async Task SendAsync(Func<Task<TripExpensesDto>> send, bool clear)
+    {
+        if (_saving)
+            return;
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            Money = await send();
+            if (clear)
+                Clear();
+            await MoneyChanged.InvokeAsync(Money);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

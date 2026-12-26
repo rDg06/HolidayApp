@@ -198,7 +198,8 @@ public sealed class ItineraryTests : IAsyncLifetime
             var colosseum = plan.Places[2];
             Assert.Equal((41.89, 12.49, true, "Cedo", "https://example.com"), (colosseum.Latitude, colosseum.Longitude, colosseum.Visited, colosseum.Notes, colosseum.Url));
             Assert.Equal((May(4), "Roma", "Levar água"), (plan.Days.Single().Date, plan.Days.Single().Place, plan.Days.Single().Notes));
-            Assert.Equal((RouteMode.Car, "Malas", "TP834", 50m), (plan.RouteMode, plan.Tasks.Single().Text, plan.Bookings.Single().Name, plan.Expenses.Single().Planned));
+            Assert.Equal((RouteMode.Car, "Malas", "TP834"), (plan.RouteMode, plan.Tasks.Single().Text, plan.Bookings.Single().Name));
+            Assert.Equal(50m, (await _ana.GetFromJsonAsync<TripExpensesDto>($"api/trips/{old}/expenses"))!.Budget.Single(b => b.Category == ExpenseCategory.Food).Amount);
             Assert.Empty((await LoadAsync()).Places);
         }
 

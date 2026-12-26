@@ -4,7 +4,7 @@ O Triply junta, num só sítio:
 
 - uma comunidade de viajantes, com o feed de viagens públicas, gostos e comentários;
 - o planeamento de viagens: reservas, locais no mapa, plano dia a dia e tarefas;
-- o controlo de despesas: orçamento previsto e gastos reais por categoria.
+- o controlo de despesas: orçamento previsto e gastos reais por categoria e por pessoa, em várias moedas.
 
 Começa em Portugal e está preparado para crescer.
 
@@ -60,7 +60,9 @@ Browser ──► Triply.Web (Blazor Web App, Interactive Auto) ──/api──
   - Cada viagem é uma linha em `Trips`. O itinerário está em `TripDays` (as notas de cada
     dia) e `TripActivities` (locais, transportes e outras atividades, com ordem, hora e sítio no mapa
     opcionais). O alojamento está em `TripAccommodations`: a reserva e o ponto no
-    mapa são o mesmo registo. As outras reservas, as tarefas e as despesas ainda estão em `jsonb` (`VacationPlans`).
+    mapa são o mesmo registo. As outras reservas e as tarefas ainda estão em `jsonb` (`VacationPlans`).
+  - As despesas estão em `TripExpenses`, com o valor e a moeda originais e a taxa para a moeda da viagem,
+    escrita por quem as regista. O orçamento está em `TripBudgets`, um valor por categoria. Gravam-se uma a uma, fora do botão "Guardar".
   - Guardar o plano ou mudar as datas bloqueia a linha da viagem (`LockTripAsync`): uma alteração de cada vez.
   - As chaves que cifram os cookies (Data Protection) também ficam na base de dados.
 - **Fotografias fora da base de dados.** A base de dados só guarda a chave do ficheiro. Os bytes
@@ -248,8 +250,9 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
   - título, datas, destino, país, moeda, descrição e notas (`/trips/new` ou "Detalhes" no planeador);
   - fotografia de capa, que aparece nos cartões, no resumo e no feed (aí, no lugar do mapa);
   - o resumo (`/trips/{id}`);
-  - o planeador (`/trips/{id}/edit`), com atividades (com ou sem sítio no mapa, com hora), alojamento, outras reservas, tarefas, orçamento e plano
+  - o planeador (`/trips/{id}/edit`), com atividades (com ou sem sítio no mapa, com hora), alojamento, outras reservas, tarefas e plano
     dia a dia;
+  - o orçamento por categoria e as despesas, com moeda, taxa de câmbio, dia e quem pagou;
   - partilha com amigos, que podem editar ou só ver;
   - a opção de a tornar pública;
   - exportação para PDF.
@@ -313,6 +316,9 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | GET | `/api/events?year=2026` | Entradas do ano (as viagens aparecem como férias) |
 | GET / POST / PUT / DELETE | `/api/events/{id}` | Uma entrada |
 | GET / PUT | `/api/trips/{id}/plan` | Plano da viagem |
+| GET / POST | `/api/trips/{id}/expenses` | Orçamento, despesas e participantes / juntar uma despesa (dono e quem pode editar) |
+| PUT / DELETE | `/api/trips/{id}/expenses/{expenseId}` | Mudar / apagar uma despesa (dono e quem pode editar) |
+| PUT | `/api/trips/{id}/budget/{category}` | O orçamento de uma categoria (dono e quem pode editar) |
 | GET / POST | `/api/trips` | As minhas viagens, com o resumo do plano / criar uma |
 | GET / PUT / DELETE | `/api/trips/{id}` | Os dados de uma viagem / mudá-los (dono e quem pode editar) / apagá-la (dono) |
 | PUT / DELETE | `/api/trips/{id}/cover` | Mudar a fotografia de capa (o ficheiro vai no corpo do pedido, até 10 MB) / tirá-la (dono e quem pode editar) |
@@ -347,5 +353,5 @@ As fases estão descritas na secção 16 da especificação.
 | 2. Utilizadores | **Concluída**: confirmação de email, recuperação de password, mudança de email, perfis, avatar, privacidade e páginas legais. |
 | 3. Rede social | **Concluída**: publicações com fotografias, gostos, comentários, seguidores e guardados. |
 | 4. Viagens | **Em curso**: entidade `Trip` própria, com destino, país, moeda e fotografia de capa, e dias, atividades e alojamento em tabelas, já feitos. As outras reservas e as tarefas ainda estão em JSON. |
-| 5. Gestão financeira | `Expense` e `Budget` em tabelas próprias, várias moedas e partilha de custos. |
+| 5. Gestão financeira | **Em curso**: despesas e orçamento em tabelas próprias, várias moedas e quem pagou, já feitos. Falta dividir as despesas e saber quem deve a quem. |
 | 6–8 | Descoberta, comunidade e lançamento. |

@@ -51,7 +51,7 @@
     </div>
     @if (Trip is not null && _currency != Trip.Currency)
     {
-        <p class="muted small" role="status">Os valores que já escreveste não são convertidos: passam a ser lidos em @_currency.</p>
+        <p class="muted small" role="status">O orçamento e os custos das reservas não são convertidos: passam a ser lidos em @_currency. As despesas ficam na moeda em que as pagaste, e as que não são em @_currency precisam de uma taxa nova.</p>
     }
 
     <label class="field">

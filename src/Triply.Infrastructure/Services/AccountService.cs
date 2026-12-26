@@ -215,7 +215,10 @@ internal sealed class AccountService(
             .OrderBy(e => e.StartDate).ToListAsync(ct);
         var trips = await db.Trips.IgnoreQueryFilters().AsNoTracking().Where(t => t.UserId == userId)
             .OrderBy(t => t.StartDate).ToListAsync(ct);
-        var plans = await TripPlans.LoadAsync(db, trips.Select(t => t.Id).ToList(), ct);
+        var tripIds = trips.Select(t => t.Id).ToList();
+        var plans = await TripPlans.LoadAsync(db, tripIds, ct);
+        var budgets = (await db.TripBudgets.AsNoTracking().Where(b => tripIds.Contains(b.TripId)).ToListAsync(ct)).ToLookup(b => b.TripId);
+        var expenses = (await db.TripExpenses.AsNoTracking().Where(e => tripIds.Contains(e.TripId)).OrderBy(e => e.CreatedAtUtc).ToListAsync(ct)).ToLookup(e => e.TripId);
 
         var covers = new Dictionary<Guid, string>();
         foreach (var trip in trips.Where(t => t.CoverKey is not null))
@@ -261,7 +264,15 @@ internal sealed class AccountService(
                 t.IsPublic,
                 t.PublishedAtUtc,
                 Plan = plans.GetValueOrDefault(t.Id),
+                Budget = budgets[t.Id].Select(b => new { b.Category, b.Amount, b.Notes }),
+                Expenses = expenses[t.Id].Select(e => new { e.Category, e.Description, e.Amount, e.Currency, e.Rate, e.Date, PaidByMe = e.PaidById == userId, e.CreatedAtUtc }),
             }),
+            // As que paguei ou registei nas viagens dos outros
+            expensesInOtherTrips = await db.TripExpenses.AsNoTracking()
+                .Where(e => (e.PaidById == userId || e.CreatedById == userId) && !tripIds.Contains(e.TripId))
+                .OrderBy(e => e.CreatedAtUtc)
+                .Select(e => new { e.TripId, e.Category, e.Description, e.Amount, e.Currency, e.Date, PaidByMe = e.PaidById == userId, e.CreatedAtUtc })
+                .ToListAsync(ct),
             visitedPlaces = await db.VisitedPlaces.IgnoreQueryFilters().AsNoTracking().Where(p => p.UserId == userId)
                 .OrderByDescending(p => p.Year)
                 .Select(p => new { p.Name, p.Country, p.Year, p.Latitude, p.Longitude })

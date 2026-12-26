@@ -28,6 +28,13 @@ public interface ICalendarApi
     Task<VacationPlanDto> GetPlanAsync(Guid tripId, CancellationToken ct = default);
     Task<VacationPlanDto> SavePlanAsync(Guid tripId, VacationPlanDto plan, CancellationToken ct = default);
 
+    // As despesas e o orçamento: cada alteração grava-se logo e devolve tudo atualizado
+    Task<TripExpensesDto> GetExpensesAsync(Guid tripId, CancellationToken ct = default);
+    Task<TripExpensesDto> AddExpenseAsync(Guid tripId, SaveExpenseRequest request, CancellationToken ct = default);
+    Task<TripExpensesDto> UpdateExpenseAsync(Guid tripId, Guid expenseId, SaveExpenseRequest request, CancellationToken ct = default);
+    Task<TripExpensesDto> DeleteExpenseAsync(Guid tripId, Guid expenseId, CancellationToken ct = default);
+    Task<TripExpensesDto> SetBudgetAsync(Guid tripId, ExpenseCategory category, SaveBudgetRequest request, CancellationToken ct = default);
+
     Task<UserSettingsDto> GetSettingsAsync(CancellationToken ct = default);
     Task<UserSettingsDto> SaveSettingsAsync(UserSettingsDto settings, CancellationToken ct = default);
 

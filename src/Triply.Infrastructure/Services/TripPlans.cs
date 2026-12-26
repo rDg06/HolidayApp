@@ -8,8 +8,8 @@ namespace Triply.Infrastructure.Services;
 
 /// <summary>
 /// Lê e guarda os planos das viagens. Os dias, as atividades e o alojamento estão em
-/// tabelas (TripDays, TripActivities e TripAccommodations). As outras reservas, as tarefas e as
-/// despesas ainda estão no JSON de <see cref="VacationPlan"/>. O resto da aplicação só vê o <see cref="VacationPlanDto"/> completo.
+/// tabelas (TripDays, TripActivities e TripAccommodations). As outras reservas e as tarefas
+/// ainda estão no JSON de <see cref="VacationPlan"/>. As despesas são à parte (<see cref="TripExpenseService"/>). O resto da aplicação só vê o <see cref="VacationPlanDto"/> completo.
 /// Aqui não se verifica quem pode ver a viagem: quem chama já passou pelo <see cref="TripAccess"/>.
 /// </summary>
 internal static class TripPlans
@@ -56,7 +56,6 @@ internal static class TripPlans
             RouteMode = plan.RouteMode,
             Bookings = plan.Bookings,
             Tasks = plan.Tasks,
-            Expenses = plan.Expenses,
         });
 
         var days = await db.TripDays.Where(d => d.TripId == trip.Id).ToDictionaryAsync(d => d.Date, ct);

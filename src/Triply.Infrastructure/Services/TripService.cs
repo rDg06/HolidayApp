@@ -49,7 +49,13 @@ internal sealed class TripService(TriplyDbContext db, TripAccess access, IFileSt
         if (role != TripRole.Owner && (datesChanged || trip.Title != request.Title.Trim()))
             return ServiceResult<TripDto>.Forbidden("Só quem criou a viagem pode mudar o título e as datas.");
 
+        var currency = trip.Currency;
         Apply(trip, request);
+
+        // As despesas ficam na moeda em que foram pagas. As taxas eram para a moeda antiga da viagem.
+        if (trip.Currency != currency)
+            await db.TripExpenses.Where(e => e.TripId == id).ExecuteUpdateAsync(s => s.SetProperty(e => e.Rate, (decimal?)null), ct);
+
         trip.UpdatedAtUtc = DateTime.UtcNow;
         if (datesChanged)
             await TripPlans.FitToDatesAsync(db, trip, ct);

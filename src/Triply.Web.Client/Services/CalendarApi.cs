@@ -244,7 +244,25 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
         await EnsureSuccessAsync(response, ct);
     }
 
-    // ---------- Helpers ----------
+    public Task<TripExpensesDto> GetExpensesAsync(Guid tripId, CancellationToken ct = default) =>
+        GetAsync<TripExpensesDto>($"api/trips/{tripId}/expenses", ct);
+
+    public Task<TripExpensesDto> AddExpenseAsync(Guid tripId, SaveExpenseRequest request, CancellationToken ct = default) =>
+        SendAsync<SaveExpenseRequest, TripExpensesDto>(HttpMethod.Post, $"api/trips/{tripId}/expenses", request, ct);
+
+    public Task<TripExpensesDto> UpdateExpenseAsync(Guid tripId, Guid expenseId, SaveExpenseRequest request, CancellationToken ct = default) =>
+        SendAsync<SaveExpenseRequest, TripExpensesDto>(HttpMethod.Put, $"api/trips/{tripId}/expenses/{expenseId}", request, ct);
+
+    public async Task<TripExpensesDto> DeleteExpenseAsync(Guid tripId, Guid expenseId, CancellationToken ct = default)
+    {
+        using var response = await http.DeleteAsync($"api/trips/{tripId}/expenses/{expenseId}", ct);
+        return await ReadAsync<TripExpensesDto>(response, ct);
+    }
+
+    public Task<TripExpensesDto> SetBudgetAsync(Guid tripId, ExpenseCategory category, SaveBudgetRequest request, CancellationToken ct = default) =>
+        SendAsync<SaveBudgetRequest, TripExpensesDto>(HttpMethod.Put, $"api/trips/{tripId}/budget/{category}", request, ct);
+
+    // ---------- Auxiliares ----------
 
     private async Task<T> GetAsync<T>(string url, CancellationToken ct)
     {

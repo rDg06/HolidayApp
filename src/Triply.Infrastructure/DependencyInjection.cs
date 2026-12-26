@@ -93,6 +93,7 @@ public static class DependencyInjection
         services.AddSingleton<IHolidayProvider, PortugueseHolidayProvider>();
         services.AddScoped<ICalendarService, CalendarService>();
         services.AddScoped<ITripService, TripService>();
+        services.AddScoped<ITripExpenseService, TripExpenseService>();
         services.AddScoped<IVacationPlanService, VacationPlanService>();
         services.AddScoped<IVisitedPlaceService, VisitedPlaceService>();
         services.AddScoped<IAccountService, AccountService>();

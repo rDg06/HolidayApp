@@ -226,9 +226,12 @@ public sealed class PlanApiTests : IAsyncLifetime
         {
             Bookings = [new PlanBookingDto { Type = BookingType.Flight, Name = "Flight", Cost = 100 }],
             Places = [new PlanPlaceDto { Kind = PlaceKind.Lodging, Name = "Hotel", Cost = 400 }],
-            Expenses = [new PlanExpenseDto { Category = ExpenseCategory.Food, Planned = 200, Actual = 250 }],
             Tasks = [new PlanTaskDto { Text = "Suitcases", Done = true }, new PlanTaskDto { Text = "Tickets" }],
         });
+
+        (await _client.PutAsJsonAsync($"api/trips/{ev.Id}/budget/Food", new SaveBudgetRequest(200))).EnsureSuccessStatusCode();
+        (await _client.PutAsJsonAsync($"api/trips/{ev.Id}/budget/Lodging", new SaveBudgetRequest(500))).EnsureSuccessStatusCode();
+        (await _client.PostAsJsonAsync($"api/trips/{ev.Id}/expenses", new SaveExpenseRequest(ExpenseCategory.Food, null, 250, "EUR"))).EnsureSuccessStatusCode();
 
         var summary = Assert.Single((await _client.GetFromJsonAsync<List<VacationSummaryDto>>("api/trips"))!);
 

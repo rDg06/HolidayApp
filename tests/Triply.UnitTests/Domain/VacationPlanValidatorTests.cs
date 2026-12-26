@@ -38,14 +38,6 @@ public class VacationPlanValidatorTests
     }
 
     [Fact]
-    public void Rejects_negative_amounts_in_the_budget()
-    {
-        var plan = new VacationPlanDto { Expenses = [new PlanExpenseDto { Planned = -5 }] };
-
-        Assert.Contains(nameof(VacationPlanDto.Expenses), VacationPlanValidator.Validate(plan).Keys);
-    }
-
-    [Fact]
     public void Rejects_a_negative_booking_cost()
     {
         var plan = new VacationPlanDto { Bookings = [new PlanBookingDto { Name = "Hotel", Cost = -1 }] };
@@ -105,7 +97,7 @@ public class VacationPlanValidatorTests
     }
 
     [Theory]
-    [InlineData(BookingType.Flight, ExpenseCategory.Transport)]
+    [InlineData(BookingType.Flight, ExpenseCategory.Flights)]
     [InlineData(BookingType.Activity, ExpenseCategory.Activities)]
     [InlineData(BookingType.Other, ExpenseCategory.Other)]
     public void Booking_goes_into_the_right_budget_category(BookingType type, ExpenseCategory expected)

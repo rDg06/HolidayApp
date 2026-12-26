@@ -1,0 +1,18 @@
+namespace Triply.Application.Services;
+
+/// <summary>
+/// As despesas e o orçamento de uma viagem. Gravam-se um a um, ao contrário do resto do plano. Cada
+/// alteração devolve tudo atualizado, já com o que as outras pessoas mudaram.
+/// </summary>
+public interface ITripExpenseService
+{
+    /// <summary>Null se a viagem não existir ou não a puder ver.</summary>
+    Task<TripExpensesDto?> GetAsync(Guid tripId, CancellationToken ct = default);
+
+    Task<ServiceResult<TripExpensesDto>> AddAsync(Guid tripId, SaveExpenseRequest request, CancellationToken ct = default);
+    Task<ServiceResult<TripExpensesDto>> UpdateAsync(Guid tripId, Guid expenseId, SaveExpenseRequest request, CancellationToken ct = default);
+    Task<ServiceResult<TripExpensesDto>> DeleteAsync(Guid tripId, Guid expenseId, CancellationToken ct = default);
+
+    /// <summary>O orçamento de uma categoria. Sem valor nem notas, deixa de existir.</summary>
+    Task<ServiceResult<TripExpensesDto>> SetBudgetAsync(Guid tripId, ExpenseCategory category, SaveBudgetRequest request, CancellationToken ct = default);
+}
