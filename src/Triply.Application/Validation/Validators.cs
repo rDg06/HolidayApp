@@ -82,6 +82,8 @@ public static class VacationPlanValidator
     public const int UrlMaxLength = 500;
     public const int NotesMaxLength = 500;
     public const int DayNotesMaxLength = 2000;
+    public const int LodgingNotesMaxLength = 2000;
+    public const int AddressMaxLength = 300;
     public const int TaskMaxLength = 200;
     public const int MaxBookings = 50;
     public const int MaxTasks = 200;
@@ -221,8 +223,14 @@ public static class VacationPlanValidator
                 Add(nameof(plan.Places), "Todos os locais precisam de um nome.");
             else if (place.Name.Trim().Length > ShortTextMaxLength)
                 Add(nameof(plan.Places), $"O nome do local não pode ter mais de {ShortTextMaxLength} caracteres.");
-            if (place.Notes is { Length: > NotesMaxLength })
-                Add(nameof(plan.Places), $"As notas do local não podem ter mais de {NotesMaxLength} caracteres.");
+            if (place.Notes is { } notes && notes.Length > NotesMaxLengthOf(place))
+                Add(nameof(plan.Places), $"As notas {(place.IsLodging ? "do alojamento" : "do local")} não podem ter mais de {NotesMaxLengthOf(place)} caracteres.");
+            if (place.Address is { Length: > AddressMaxLength })
+                Add(nameof(plan.Places), $"A morada do alojamento não pode ter mais de {AddressMaxLength} caracteres.");
+            if (place.Reference is { Length: > ReferenceMaxLength })
+                Add(nameof(plan.Places), $"A referência do alojamento não pode ter mais de {ReferenceMaxLength} caracteres.");
+            if (place.Cost is < 0 or > MaxAmount)
+                Add(nameof(plan.Places), $"O preço do alojamento tem de estar entre 0 e {MaxAmount:0}.");
             if (!string.IsNullOrWhiteSpace(place.Url) && !IsSafeUrl(place.Url))
                 Add(nameof(plan.Places), "O link do local tem de começar por http:// ou https://.");
             if (!ValidLocation(place))
@@ -233,6 +241,9 @@ public static class VacationPlanValidator
 
         return errors.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray());
     }
+
+    /// <summary>As notas do alojamento podem ser maiores: juntam as da reserva e as do mapa.</summary>
+    public static int NotesMaxLengthOf(PlanPlaceDto place) => place.IsLodging ? LodgingNotesMaxLength : NotesMaxLength;
 
     /// <summary>As duas coordenadas certas, ou nenhuma (não está no mapa).</summary>
     private static bool ValidLocation(PlanPlaceDto place) =>

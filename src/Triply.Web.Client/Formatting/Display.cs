@@ -76,7 +76,6 @@ public static class Display
     public static string Label(BookingType type) => type switch
     {
         BookingType.Flight => "Voo",
-        BookingType.Lodging => "Alojamento",
         BookingType.Transport => "Transporte",
         BookingType.Activity => "Atividade",
         _ => "Outro",

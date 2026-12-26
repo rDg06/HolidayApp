@@ -25,12 +25,11 @@ public enum HolidayKind
     Municipal = 2,
 }
 
-/// <summary>Kind of booking in a vacation plan.</summary>
+/// <summary>Tipo de reserva. O alojamento não está aqui: é um local do plano (<see cref="PlaceKind.Lodging"/>).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<BookingType>))]
 public enum BookingType
 {
     Flight = 0,
-    Lodging = 1,
     Transport = 2,
     Activity = 3,
     Other = 4,

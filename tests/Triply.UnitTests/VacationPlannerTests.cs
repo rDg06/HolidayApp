@@ -48,7 +48,7 @@ public sealed class VacationPlannerTests : BunitContext
         var tabs = cut.FindAll("[role=tab]").Select(t => t.TextContent.Trim()).ToList();
         Assert.Equal(5, tabs.Count);
         Assert.Contains(tabs, t => t.StartsWith("Atividades") && t.EndsWith('1'));      // 1 visit (hotel and metro do not count)
-        Assert.Contains(tabs, t => t.StartsWith("Reservas") && t.EndsWith('2'));
+        Assert.Contains(tabs, t => t.StartsWith("Reservas") && t.EndsWith('3'));       // 1 voo e 2 alojamentos
         Assert.Contains(tabs, t => t.StartsWith("Tarefas") && t.EndsWith("1/2"));
     }
 

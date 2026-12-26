@@ -43,6 +43,8 @@ public sealed class VacationShareTests : BunitContext
         var cut = RenderShare();
         var text = cut.Find(".share-doc").TextContent;
         Assert.DoesNotContain("TP832", text);
+        Assert.DoesNotContain("TREVI9", text);
+        Assert.DoesNotContain("77,00", text);
         Assert.DoesNotContain("189.90", text);
         Assert.Empty(cut.FindAll("h2:contains('Despesas')"));
 

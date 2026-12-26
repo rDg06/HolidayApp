@@ -1,4 +1,4 @@
-@* Orçamento: despesas previstas e reais, mais os custos das reservas. *@
+@* Orçamento: despesas previstas e reais, mais os custos das reservas e do alojamento. *@
 
 <PlanSection Id="budget" Title="Orçamento">
     <Info>
@@ -12,21 +12,21 @@
     </Actions>
     <ChildContent>
 
-    @if (Expenses.Count == 0 && PricedBookings.Count == 0)
+    @if (Expenses.Count == 0 && Priced.Count == 0)
     {
         <p class="muted small">Junta as despesas previstas e, mais tarde, o que gastaste de facto. Os custos das reservas aparecem aqui sozinhos.</p>
     }
     else
     {
         <div class="expense-list">
-            @* Reservas com custo: contam como previsto e gasto; mudam-se nas Reservas *@
-            @foreach (var booking in PricedBookings)
+            @* Reservas e alojamentos com custo: contam como previsto e gasto; mudam-se nas Reservas *@
+            @foreach (var booking in Priced)
             {
                 <div class="expense-row booking-expense" title="Custo da reserva: muda-o nas Reservas">
-                    <span class="tag">Reserva · @Display.Label(PlanBookingDto.BudgetCategory(booking.Type))</span>
+                    <span class="tag">Reserva · @Display.Label(booking.Category)</span>
                     <span class="booking-expense-name">@booking.Name</span>
-                    <span class="amount">@Display.Money(booking.Cost!.Value, Currency)</span>
-                    <span class="amount">@Display.Money(booking.Cost!.Value, Currency)</span>
+                    <span class="amount">@Display.Money(booking.Cost, Currency)</span>
+                    <span class="amount">@Display.Money(booking.Cost, Currency)</span>
                     <span></span>
                 </div>
             }
@@ -73,14 +73,21 @@
     /// <summary>As reservas com custo contam no orçamento (aqui só de leitura).</summary>
     [Parameter, EditorRequired] public List<PlanBookingDto> Bookings { get; set; } = [];
 
+    /// <summary>Os locais do plano: os alojamentos com preço também contam.</summary>
+    [Parameter, EditorRequired] public List<PlanPlaceDto> Places { get; set; } = [];
+
     /// <summary>Moeda da viagem (código ISO 4217).</summary>
     [Parameter] public string Currency { get; set; } = Currencies.Default;
 
     [Parameter] public EventCallback OnChanged { get; set; }
 
-    private List<PlanBookingDto> PricedBookings => Bookings.Where(b => b.Cost > 0).ToList();
+    private List<(ExpenseCategory Category, string Name, decimal Cost)> Priced =>
+        Places.Where(p => p.IsLodging).Select(p => (ExpenseCategory.Lodging, p.Name, p.Cost ?? 0))
+            .Concat(Bookings.Select(b => (PlanBookingDto.BudgetCategory(b.Type), b.Name, b.Cost ?? 0)))
+            .Where(x => x.Item3 > 0)
+            .ToList();
 
-    private decimal BookingsTotal => PricedBookings.Sum(b => b.Cost ?? 0);
+    private decimal BookingsTotal => Priced.Sum(b => b.Cost);
 
     // As reservas já estão pagas ou comprometidas: contam como previsto e gasto
     private decimal TotalPlanned => Expenses.Sum(e => e.Planned ?? 0) + BookingsTotal;

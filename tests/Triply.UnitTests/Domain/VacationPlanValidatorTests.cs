@@ -106,7 +106,6 @@ public class VacationPlanValidatorTests
 
     [Theory]
     [InlineData(BookingType.Flight, ExpenseCategory.Transport)]
-    [InlineData(BookingType.Lodging, ExpenseCategory.Lodging)]
     [InlineData(BookingType.Activity, ExpenseCategory.Activities)]
     [InlineData(BookingType.Other, ExpenseCategory.Other)]
     public void Booking_goes_into_the_right_budget_category(BookingType type, ExpenseCategory expected)

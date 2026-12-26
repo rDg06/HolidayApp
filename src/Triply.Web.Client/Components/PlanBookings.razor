@@ -1,6 +1,6 @@
-@* As reservas da viagem: tipo, nome, dia, referência, custo, link e notas. *@
+@* As reservas da viagem, sem o alojamento (ver PlanLodgings): tipo, nome, dia, referência, custo, link e notas. *@
 
-<PlanSection Id="bookings" Title="Reservas" Wide="true">
+<PlanSection Id="bookings" Title="Outras reservas" Wide="true">
     <Info>
         @if (Bookings.Count > 0)
         {
@@ -14,7 +14,7 @@
 
     @if (Bookings.Count == 0)
     {
-        <p class="muted small">Voos, alojamento, aluguer de carro, bilhetes… Guarda aqui as referências e os links.</p>
+        <p class="muted small">Voos, aluguer de carro, bilhetes… Guarda aqui as referências e os links.</p>
     }
     else
     {
@@ -29,7 +29,7 @@
                             <option value="@type">@Display.Label(type)</option>
                         }
                     </select>
-                    <input class="input" placeholder="Nome (ex.: Hotel Mar Azul)" aria-label="Nome"
+                    <input class="input" placeholder="Nome (ex.: Lisboa–Roma)" aria-label="Nome"
                            maxlength="@VacationPlanValidator.ShortTextMaxLength" @bind="b.Name" @bind:after="ChangedAsync" />
                     @* Só se podem escolher dias da viagem *@
                     <input class="@(IsOutsideTrip(b.Date) ? "input out-of-range" : "input")" type="date" aria-label="Dia"
@@ -53,11 +53,6 @@
                     <div class="notes-field">
                         <input class="input booking-notes" placeholder="Notas" aria-label="Notas"
                                maxlength="@VacationPlanValidator.NotesMaxLength" @bind="b.Notes" @bind:after="ChangedAsync" />
-                        @if (CanPutOnMap(b))
-                        {
-                            <button type="button" class="btn small put-on-map" title="Procura o alojamento e marca-o no mapa"
-                                    @onclick="() => OnPutOnMap.InvokeAsync(b)"><PlaceIcon /> Pôr no mapa</button>
-                        }
                     </div>
                     <button type="button" class="btn icon ghost" aria-label="Apagar reserva" @onclick="() => RemoveAsync(b)">✕</button>
                 </div>
@@ -72,24 +67,11 @@
     [Parameter] public DateOnly TripStart { get; set; }
     [Parameter] public DateOnly TripEnd { get; set; }
 
-    /// <summary>Avisa a página de que algo mudou (aviso "por guardar", orçamento e plano).</summary>
     /// <summary>Moeda da viagem (código ISO 4217).</summary>
     [Parameter] public string Currency { get; set; } = Currencies.Default;
 
+    /// <summary>Avisa a página de que algo mudou (aviso "por guardar", orçamento e plano).</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
-
-    /// <summary>Os locais do mapa: para saber se o alojamento da reserva já lá está.</summary>
-    [Parameter] public List<PlanPlaceDto> Places { get; set; } = [];
-
-    /// <summary>"Pôr no mapa" numa reserva de alojamento.</summary>
-    [Parameter] public EventCallback<PlanBookingDto> OnPutOnMap { get; set; }
-
-    /// <summary>Reserva de alojamento com um nome que ainda não está no mapa como alojamento.</summary>
-    private bool CanPutOnMap(PlanBookingDto b) =>
-        OnPutOnMap.HasDelegate
-        && b.Type == BookingType.Lodging
-        && !string.IsNullOrWhiteSpace(b.Name)
-        && !Places.Any(p => p.IsLodging && string.Equals(p.Name.Trim(), b.Name.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private bool IsOutsideTrip(DateOnly? date) => date is { } d && (d < TripStart || d > TripEnd);
 

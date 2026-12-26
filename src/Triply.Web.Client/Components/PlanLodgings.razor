@@ -1,0 +1,118 @@
+@* Os alojamentos da viagem, com os dados da reserva. São os mesmos registos que aparecem no mapa. *@
+
+<PlanSection Id="lodgings" Title="Alojamento" Wide="true">
+    <Info>
+        @if (Lodgings.Count > 0)
+        {
+            <span class="muted small">@(Lodgings.Count == 1 ? "1 alojamento" : $"{Lodgings.Count} alojamentos")</span>
+        }
+    </Info>
+    <Actions>
+        <button type="button" class="btn small" @onclick="AddAsync">+ Alojamento</button>
+    </Actions>
+    <ChildContent>
+
+    @if (Lodgings.Count == 0)
+    {
+        <p class="muted small">Hotéis, casas… Guarda aqui as datas, a morada, a referência e o preço, e põe-nos no mapa.</p>
+    }
+    else
+    {
+        <div class="lodging-list">
+            @foreach (var lodging in Lodgings)
+            {
+                var l = lodging;
+                <div class="lodging-row" @key="l">
+                    <input class="input wide" placeholder="Nome (ex.: Hotel Mar Azul)" aria-label="Nome do alojamento"
+                           maxlength="@VacationPlanValidator.ShortTextMaxLength" @bind="l.Name" @bind:after="ChangedAsync" />
+                    @* Só se podem escolher dias da viagem *@
+                    <label class="stay-field small">Check-in
+                        <select class="input" aria-label="Check-in" @bind="l.Date" @bind:format="yyyy-MM-dd" @bind:after="() => CheckInChangedAsync(l)">
+                            <option value="">Sem datas</option>
+                            @for (var day = TripStart; day <= TripEnd; day = day.AddDays(1))
+                            {
+                                <option value="@day.ToString("yyyy-MM-dd")">@Display.Long(day)</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="stay-field small">Check-out
+                        <select class="input" aria-label="Check-out" disabled="@(l.Date is null)" @bind="l.EndDate" @bind:format="yyyy-MM-dd" @bind:after="ChangedAsync">
+                            @if (l.Date is null)
+                            {
+                                <option value="">—</option>
+                            }
+                            @for (var day = l.Date ?? TripEnd.AddDays(1); day <= TripEnd; day = day.AddDays(1))
+                            {
+                                <option value="@day.ToString("yyyy-MM-dd")">@Display.Long(day)</option>
+                            }
+                        </select>
+                    </label>
+                    <input class="input wide" placeholder="Morada" aria-label="Morada do alojamento"
+                           maxlength="@VacationPlanValidator.AddressMaxLength" @bind="l.Address" @bind:after="ChangedAsync" />
+                    <input class="input" placeholder="Referência" aria-label="Referência do alojamento"
+                           maxlength="@VacationPlanValidator.ReferenceMaxLength" @bind="l.Reference" @bind:after="ChangedAsync" />
+                    <input class="input amount" type="number" min="0" step="0.01" placeholder="Preço" aria-label="@($"Preço do alojamento ({Currencies.SymbolOf(Currency)})")"
+                           title="@($"Preço total ({Currencies.SymbolOf(Currency)}): conta no orçamento")" @bind="l.Cost" @bind:after="ChangedAsync" />
+                    <div class="link-field wide">
+                        <input class="input" type="url" placeholder="https://…" aria-label="Link do alojamento"
+                               maxlength="@VacationPlanValidator.UrlMaxLength" @bind="l.Url" @bind:after="ChangedAsync" />
+                        @if (VacationPlanValidator.IsSafeUrl(l.Url))
+                        {
+                            <a class="btn small" href="@l.Url!.Trim()" target="_blank" rel="noopener noreferrer">Abrir</a>
+                        }
+                    </div>
+                    <div class="row-actions wide">
+                        @if (!l.HasLocation && OnPutOnMap.HasDelegate && !string.IsNullOrWhiteSpace(l.Name))
+                        {
+                            <button type="button" class="btn small put-on-map" title="Procura o alojamento e marca-o no mapa"
+                                    @onclick="() => OnPutOnMap.InvokeAsync(l)"><PlaceIcon /> Pôr no mapa</button>
+                        }
+                        <button type="button" class="btn icon ghost" aria-label="Apagar alojamento" @onclick="() => RemoveAsync(l)">✕</button>
+                    </div>
+                    <textarea class="input notes" rows="2" placeholder="Notas" aria-label="Notas do alojamento"
+                              maxlength="@VacationPlanValidator.LodgingNotesMaxLength" @bind="l.Notes" @bind:after="ChangedAsync"></textarea>
+                </div>
+            }
+        </div>
+    }
+    </ChildContent>
+</PlanSection>
+
+@code {
+    /// <summary>Os locais do plano: os alojamentos estão nesta lista.</summary>
+    [Parameter, EditorRequired] public List<PlanPlaceDto> Places { get; set; } = [];
+    [Parameter] public DateOnly TripStart { get; set; }
+    [Parameter] public DateOnly TripEnd { get; set; }
+
+    /// <summary>Moeda da viagem (código ISO 4217).</summary>
+    [Parameter] public string Currency { get; set; } = Currencies.Default;
+
+    /// <summary>Avisa a página de que algo mudou (aviso "por guardar", orçamento e plano).</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    /// <summary>"Pôr no mapa" num alojamento que ainda não está lá.</summary>
+    [Parameter] public EventCallback<PlanPlaceDto> OnPutOnMap { get; set; }
+
+    private List<PlanPlaceDto> Lodgings => Places.Where(p => p.IsLodging).ToList();
+
+    /// <summary>Um alojamento novo começa quando acaba o último e vai até ao fim da viagem.</summary>
+    private Task AddAsync()
+    {
+        Places.Add(new PlanPlaceDto { Kind = PlaceKind.Lodging, Date = Lodgings.Max(l => l.EndDate) ?? TripStart, EndDate = TripEnd });
+        return ChangedAsync();
+    }
+
+    private Task RemoveAsync(PlanPlaceDto lodging)
+    {
+        Places.Remove(lodging);
+        return ChangedAsync();
+    }
+
+    private Task CheckInChangedAsync(PlanPlaceDto lodging)
+    {
+        lodging.FixStay();
+        return ChangedAsync();
+    }
+
+    private Task ChangedAsync() => OnChanged.InvokeAsync();
+}

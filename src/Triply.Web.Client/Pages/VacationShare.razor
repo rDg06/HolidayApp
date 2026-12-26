@@ -135,7 +135,7 @@
                                 <ul class="plain-list share-items">
                                     @foreach (var b in bookings)
                                     {
-                                        <li><span class="tag">@Display.Label(b.Type)</span> @b.Name @BookingExtras(b)</li>
+                                        <li><span class="tag">@Display.Label(b.Type)</span> <span>@b.Name @BookingExtras(b.Reference, b.Cost, b.Url)</span></li>
                                     }
                                 </ul>
                             }
@@ -164,7 +164,8 @@
                                                 {
                                                     <span class="muted small"> · @Display.Km(km)</span>
                                                 }
-                                                @if (_showNotes && !string.IsNullOrWhiteSpace(item.Notes))
+                                                @* As notas do alojamento só aparecem nas reservas, e não em cada dia *@
+                                                @if (_showNotes && !item.IsLodging && !string.IsNullOrWhiteSpace(item.Notes))
                                                 {
                                                     <span class="share-note">@item.Notes</span>
                                                 }
@@ -188,7 +189,7 @@
                 </ol>
             </section>
 
-            @{ var noDay = _plan.Places.Where(p => p.Date is null).ToList(); }
+            @{ var noDay = _plan.Places.Where(p => p.Date is null && !p.IsLodging).ToList(); }
             @if (noDay.Count > 0)
             {
                 <section class="share-section">
@@ -212,25 +213,49 @@
                 </section>
             }
 
-            @if (_plan.Bookings.Any(b => !string.IsNullOrWhiteSpace(b.Name)))
+            @if (_plan.Lodgings.Any() || _plan.Bookings.Any(b => !string.IsNullOrWhiteSpace(b.Name)))
             {
                 <section class="share-section">
                     <h2>Reservas</h2>
                     <ul class="plain-list share-items">
+                        @foreach (var l in _plan.Lodgings.OrderBy(l => l.Date ?? DateOnly.MaxValue))
+                        {
+                            <li>
+                                <span class="tag">@Display.Label(l.Kind)</span>
+                                <span>
+                                    @l.Name
+                                    @if (l.Date is { } checkIn)
+                                    {
+                                        <span class="muted small"> · @Display.Range(checkIn, l.EndDate ?? checkIn)</span>
+                                    }
+                                    @BookingExtras(l.Reference, l.Cost, l.Url)
+                                    @if (!string.IsNullOrWhiteSpace(l.Address))
+                                    {
+                                        <span class="share-note">@l.Address</span>
+                                    }
+                                    @if (_showNotes && !string.IsNullOrWhiteSpace(l.Notes))
+                                    {
+                                        <span class="share-note">@l.Notes</span>
+                                    }
+                                </span>
+                            </li>
+                        }
                         @foreach (var b in _plan.Bookings.Where(b => !string.IsNullOrWhiteSpace(b.Name)).OrderBy(b => b.Date ?? DateOnly.MaxValue))
                         {
                             <li>
                                 <span class="tag">@Display.Label(b.Type)</span>
-                                @b.Name
-                                @if (b.Date is { } date)
-                                {
-                                    <span class="muted small"> · @Display.Long(date)</span>
-                                }
-                                @BookingExtras(b)
-                                @if (_showNotes && !string.IsNullOrWhiteSpace(b.Notes))
-                                {
-                                    <span class="share-note">@b.Notes</span>
-                                }
+                                <span>
+                                    @b.Name
+                                    @if (b.Date is { } date)
+                                    {
+                                        <span class="muted small"> · @Display.Long(date)</span>
+                                    }
+                                    @BookingExtras(b.Reference, b.Cost, b.Url)
+                                    @if (_showNotes && !string.IsNullOrWhiteSpace(b.Notes))
+                                    {
+                                        <span class="share-note">@b.Notes</span>
+                                    }
+                                </span>
                             </li>
                         }
                     </ul>
@@ -373,20 +398,20 @@
 
     private int? NumberOf(PlanPlaceDto place) => PlanPlaceDto.Numbers(_plan!.Places)[_plan.Places.IndexOf(place)];
 
-    /// <summary>A booking's reference, link and cost, only if chosen.</summary>
-    private RenderFragment BookingExtras(PlanBookingDto b) => __builder =>
+    /// <summary>A referência, o link e o custo de uma reserva ou de um alojamento, só se forem escolhidos.</summary>
+    private RenderFragment BookingExtras(string? reference, decimal? cost, string? url) => __builder =>
     {
-        if (_showCodes && !string.IsNullOrWhiteSpace(b.Reference))
+        if (_showCodes && !string.IsNullOrWhiteSpace(reference))
         {
-            <span class="muted small"> · ref. @b.Reference</span>
+            <span class="muted small"> · ref. @reference</span>
         }
-        if (_showMoney && b.Cost is > 0)
+        if (_showMoney && cost is > 0)
         {
-            <span class="muted small"> · @Display.Money(b.Cost.Value, _trip!.Currency)</span>
+            <span class="muted small"> · @Display.Money(cost.Value, _trip!.Currency)</span>
         }
-        if (_showCodes && VacationPlanValidator.IsSafeUrl(b.Url))
+        if (_showCodes && VacationPlanValidator.IsSafeUrl(url))
         {
-            <span class="share-note"><a href="@b.Url!.Trim()" target="_blank" rel="noopener noreferrer">@b.Url!.Trim()</a></span>
+            <span class="share-note"><a href="@url!.Trim()" target="_blank" rel="noopener noreferrer">@url!.Trim()</a></span>
         }
     };
 

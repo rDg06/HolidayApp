@@ -52,11 +52,11 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
             Bookings =
             [
                 new PlanBookingDto { Type = BookingType.Flight, Name = "Lisbon-Rome", Date = Nov(2), Reference = "TP832", Cost = 189.90m },
-                new PlanBookingDto { Type = BookingType.Lodging, Name = "Hotel Trevi", Date = Nov(3) },
             ],
             Tasks = [new PlanTaskDto { Text = "Suitcases", Done = true }, new PlanTaskDto { Text = "Tickets" }],
             Places =
             [
+                new PlanPlaceDto { Name = "Hotel Trevi", Kind = PlaceKind.Lodging, Date = Nov(3), EndDate = Nov(3), Reference = "TREVI9", Cost = 77m },
                 new PlanPlaceDto { Name = "Hotel Roma", Kind = PlaceKind.Lodging, Date = Nov(2), EndDate = Nov(3), Latitude = 41.9, Longitude = 12.49 },
                 new PlanPlaceDto { Name = "Colosseum", Date = Nov(3), Latitude = 41.89, Longitude = 12.49 },
                 new PlanPlaceDto { Name = "Metro Colosseo", Kind = PlaceKind.Metro, Latitude = 41.891, Longitude = 12.4923 },
