@@ -1,14 +1,14 @@
 .summary { display: grid; gap: 8px; }
-.summary .label { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.summary .label { color: var(--muted); }
 .summary-figure { display: flex; align-items: baseline; gap: 8px; }
-.summary .big { font-size: 2.6rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; color: var(--c-vacation); }
+.summary .big { font-size: 3.4rem; font-weight: 800; line-height: 1; color: var(--c-vacation); }
 .summary .big.negative { color: var(--c-danger); }
 .summary p { margin: 0; }
 
 .progress {
     height: 8px;
     overflow: hidden;
-    border-radius: 999px;
+    border-radius: var(--radius);
     background: var(--surface-2);
 }
 
@@ -19,7 +19,7 @@
     transition: width 0.3s ease;
 }
 
-.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 0.8rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 0.9rem; }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; }
 
 .swatch.holiday { background: var(--c-holiday); }

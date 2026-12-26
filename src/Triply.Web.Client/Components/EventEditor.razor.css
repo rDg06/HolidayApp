@@ -6,7 +6,7 @@
     display: grid;
     place-items: center;
     padding: 16px;
-    background: rgb(0 0 0 / 0.35);
+    background: rgb(15 36 71 / 0.6);
     animation: fade-in 0.12s ease;
 }
 
@@ -14,10 +14,8 @@
     width: min(460px, 100%);
     max-height: calc(100vh - 32px);
     overflow: auto;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    box-shadow: 0 24px 64px rgb(0 0 0 / 0.25);
+    background: var(--bg);
+    border-top: 8px solid var(--c-sun);
     animation: pop-in 0.15s ease;
 }
 
@@ -28,8 +26,7 @@
     padding: 16px 20px;
 }
 
-.modal-header { justify-content: space-between; border-bottom: 1px solid var(--border); }
-.modal-header h2 { font-size: 1.05rem; }
+.modal-header { justify-content: space-between; padding-bottom: 0; }
 .modal-body { display: grid; gap: 14px; padding: 18px 20px; }
 .modal-footer { flex-wrap: wrap; border-top: 1px solid var(--border); }
 
@@ -42,7 +39,7 @@
     padding: 10px 12px;
     width: 100%;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -68,7 +65,7 @@
     height: 34px;
     padding: 0 14px;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
     font: inherit;
@@ -89,10 +86,10 @@
 .workdays {
     margin: 0;
     padding: 10px 12px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: color-mix(in srgb, var(--c-vacation) 10%, var(--surface));
     font-size: 0.9rem;
 }
 
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(6px); } }

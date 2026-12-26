@@ -10,8 +10,6 @@
 
 .map-canvas {
     height: 440px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
     overflow: hidden;
     isolation: isolate; /* Leaflet's panes do not go over the header */
     background: var(--surface-2);
@@ -21,7 +19,7 @@
     position: absolute;
     inset: 12px 12px auto;
     padding: 10px 14px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: color-mix(in srgb, var(--c-danger) 12%, var(--surface));
     color: var(--c-danger);
     font-size: 0.9rem;
@@ -31,7 +29,7 @@
 .place-search { display: flex; gap: 8px; }
 .map-search-error { margin: 0; color: var(--c-danger); }
 
-.search-results { gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; }
+.search-results { gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); }
 
 .search-result {
     display: grid;
@@ -39,7 +37,7 @@
     width: 100%;
     padding: 6px 8px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -68,7 +66,7 @@
     height: 30px;
     padding: 0 12px;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
     font: inherit;

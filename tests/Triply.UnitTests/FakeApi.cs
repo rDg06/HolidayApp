@@ -28,6 +28,9 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
     public Task<TripDto> RemoveTripCoverAsync(Guid id, CancellationToken ct = default) =>
         Task.FromResult(Trip = Trip with { Cover = null });
 
+    public Task<TripDto> SetTripLandscapeAsync(Guid id, Landscape? landscape, CancellationToken ct = default) =>
+        Task.FromResult(Trip = Trip with { Landscape = landscape });
+
     public Task<TripDto> GetTripAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Trip);
 
     public Task<TripDto> CreateTripAsync(SaveTripRequest request, CancellationToken ct = default) => UpdateTripAsync(tripId, request, ct);
@@ -36,7 +39,7 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
     {
         LastTrip = request;
         Trip = new(id, request.Title, request.StartDate, request.EndDate, request.Destination, request.CountryCode, request.Currency,
-            request.Description, request.Notes, Trip.Role, Trip.Version + 1, Trip.Cover);
+            request.Description, request.Notes, Trip.Role, Trip.Version + 1, Trip.Cover, Trip.Landscape);
         return Task.FromResult(Trip);
     }
 

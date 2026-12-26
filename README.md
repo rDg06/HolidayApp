@@ -268,7 +268,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
   - dias úteis de férias;
   - sugestões de pontes.
 - **Navegação**: barra lateral no computador e barra inferior no telemóvel, com modo claro e
-  escuro automático.
+  claro por omissão e fundo escuro nas Definições.
 
 ### Rotas
 
@@ -330,6 +330,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | GET / POST | `/api/trips` | As minhas viagens, com o resumo do plano / criar uma |
 | GET / PUT / DELETE | `/api/trips/{id}` | Os dados de uma viagem / mudá-los (dono e quem pode editar) / apagá-la (dono) |
 | PUT / DELETE | `/api/trips/{id}/cover` | Mudar a fotografia de capa (o ficheiro vai no corpo do pedido, até 10 MB) / tirá-la (dono e quem pode editar) |
+| PUT | `/api/trips/{id}/landscape` | Paisagem do cartaz, quando não há capa (`null`: automática) |
 | GET | `/api/files/trips/{nome}` | A capa de uma viagem (só quem pode ver a viagem) |
 | GET | `/api/calendar/{year}/holidays` | Feriados do ano |
 | GET | `/api/calendar/{year}/summary` | Saldo de férias e pontes |

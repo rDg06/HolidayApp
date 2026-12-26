@@ -523,30 +523,28 @@ Preparar:
 
 ### Identidade visual
 
-O Triply deve ter uma identidade moderna, minimalista, elegante e visual. Inspira-se na
-facilidade de utilização do Instagram, sem copiar a sua identidade visual.
+A identidade é a dos cartazes de viagem dos anos 50 (decisão do utilizador, dezembro de 2026, que
+substitui a proposta inicial em verde e laranja, com cartões arredondados). Inspira-se na facilidade
+de utilização do Instagram, sem copiar a sua identidade visual.
 
 Características:
 
-- fundo branco ou cinzento muito claro;
-- tipografia moderna;
-- fotografias grandes;
-- espaçamento generoso;
-- cartões com cantos arredondados;
-- animações subtis;
-- ícones minimalistas;
-- design mobile-first;
-- navegação intuitiva.
+- cada viagem é um cartaz: a fotografia de capa ou, sem ela, uma paisagem desenhada com o nome do destino;
+- oito paisagens (ilha, montanha, cidade, deserto, praia, neve, floresta e campo), escolhidas pelo
+  destino e pelo país, que quem edita a viagem pode mudar;
+- letra Jost, com títulos grandes e grossos;
+- as partes de uma página separam-se por um traço, não por caixas com sombra e cantos arredondados;
+- fotografias a toda a largura;
+- fundo claro por omissão; o escuro liga-se nas Definições;
+- design mobile-first e navegação intuitiva.
 
-Paleta sugerida (pode ser ajustada durante o desenvolvimento):
-
-| Cor | Valor |
-| --- | --- |
-| Verde escuro | `#273D32` |
-| Laranja suave | `#E8794A` |
-| Branco | `#FFFFFF` |
-| Fundo | `#FAFAF7` |
-| Cinzento | `#ECEEE8` |
+| Cor | Valor | Onde |
+| --- | --- | --- |
+| Azul-escuro | `#14305c` | texto, o que está escolhido e os marcadores |
+| Vermelho | `#c8371f` | botões principais e a marca |
+| Amarelo | `#f6b419` | onde estou, hoje |
+| Céu | `#eaf2f6` | fundo |
+| Branco | `#ffffff` | campos dos formulários |
 
 ### Layout
 

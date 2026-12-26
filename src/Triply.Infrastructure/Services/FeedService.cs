@@ -174,7 +174,9 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
                 commentCounts.GetValueOrDefault(e.Id),
                 latest.GetValueOrDefault(e.Id)?.Select(c => ToDto(c, e.UserId, people)).ToList() ?? [],
                 saved.Contains(e.Id),
-                covers[e.Id]);
+                covers[e.Id],
+                Landscapes.For(e.Landscape, e.Destination ?? e.Title, e.CountryCode),
+                e.CountryCode);
         }).ToDictionary(t => t.Id);
     }
 

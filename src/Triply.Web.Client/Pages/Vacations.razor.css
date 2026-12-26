@@ -1,58 +1,35 @@
-.vacations-page { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
-.vacations-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.vacations-header h1 { font-size: 1.8rem; letter-spacing: -0.02em; }
+.vacations-page { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.vacations-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .vacations-header p { margin: 4px 0 0; }
-.vacations-section { display: grid; gap: 12px; }
-.vacations-section h2 { font-size: 1.05rem; color: var(--muted); }
+.vacations-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; }
+.vacations-section h2 { margin-bottom: -18px; font-size: 1.6rem; font-weight: 800; }
 
-.vacation-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 14px;
+.vacation-card { min-width: 0; color: inherit; text-decoration: none; }
+.vacation-card:hover .vacation-title { text-decoration: underline; text-decoration-thickness: 2px; }
+.vacation-title { font-weight: 700; overflow-wrap: anywhere; }
+
+/* A próxima viagem */
+.vacation-card.next { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); gap: 32px; align-items: end; }
+.next-text { display: grid; gap: 4px; font-size: 1.1rem; }
+.next-text .vacation-title { font-size: 1.7rem; font-weight: 800; line-height: 1.15; }
+.countdown { display: grid; margin-bottom: 14px; color: var(--c-accent); font-size: 1.25rem; font-weight: 600; }
+:root[data-theme="dark"] .countdown { color: var(--c-sun); }
+.countdown strong { font-size: clamp(4rem, 11vw, 7.5rem); font-weight: 800; line-height: 0.85; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vacation-facts { display: grid; gap: 2px; margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--text); }
+
+/* As outras: uma parede de cartazes */
+.vacation-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 32px 20px; }
+.vacation-text { display: grid; gap: 1px; padding-top: 10px; }
+.vacation-text .vacation-title { font-size: 1.2rem; line-height: 1.2; }
+
+.vacation-sharing { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.over { color: var(--c-danger); }
+
+@media (max-width: 640px) {
+    .vacation-card.next { gap: 16px; align-items: start; }
+    .next-text { font-size: 1rem; }
+    .next-text .vacation-title { font-size: 1.3rem; }
+    .countdown { margin-bottom: 8px; font-size: 1rem; }
+    .vacation-facts { margin-top: 6px; padding-top: 8px; }
+    .vacation-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }
 }
-
-.vacation-card {
-    display: grid;
-    gap: 12px;
-    align-content: start;
-    text-decoration: none;
-    transition: border-color 0.15s, transform 0.1s;
-}
-
-.vacation-card:hover { border-color: color-mix(in srgb, var(--c-primary) 50%, var(--border)); }
-.vacation-card:active { transform: translateY(1px); }
-.vacation-card.current { border-color: color-mix(in srgb, var(--c-vacation) 60%, var(--border)); }
-
-.vacation-cover { display: block; width: 100%; height: 150px; object-fit: cover; border-radius: 10px; }
-
-.vacation-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.vacation-title { display: grid; gap: 2px; min-width: 0; }
-.vacation-title strong { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vacation-top .tag { flex: none; white-space: nowrap; }
-.tag.muted-tag { background: var(--surface-2); color: var(--muted); }
-
-.vacation-destination { margin: 0; font-weight: 600; color: var(--c-vacation); }
-
-.vacation-stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    margin: 0;
-    padding: 10px 0 0;
-    border-top: 1px solid var(--border);
-}
-
-/* Rótulo e número em linhas partilhadas (subgrid): um rótulo com duas linhas não desalinha os números */
-.vacation-stats > div { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
-.vacation-stats dt { align-self: end; font-size: 0.75rem; line-height: 1.25; color: var(--muted); }
-.vacation-stats dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
-.vacation-stats .wide { grid-column: 1 / -1; }
-.stat-sub { display: block; font-size: 0.72rem; font-weight: 500; color: var(--muted); }
-.vacation-stats .over { color: var(--c-danger); }
-
-.vacation-open { justify-self: end; color: var(--c-primary); font-weight: 600; font-size: 0.9rem; }
-
-
-/* Privada ou pública, as pessoas adicionadas, ou de quem é a viagem */
-.vacation-sharing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: -4px; }
-.tag.shared-tag { background: color-mix(in srgb, var(--c-personal) 16%, transparent); color: var(--c-personal); }

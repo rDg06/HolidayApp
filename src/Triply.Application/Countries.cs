@@ -65,6 +65,7 @@ public static class Countries
         new("DK", "Dinamarca"),
         new("DM", "Domínica"),
         new("EG", "Egito"),
+        new("SV", "El Salvador"),
         new("AE", "Emirados Árabes Unidos"),
         new("EC", "Equador"),
         new("ER", "Eritreia"),

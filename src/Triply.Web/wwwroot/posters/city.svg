@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="380" viewBox="0 0 300 380">
+<path fill="#e2472f" d="M0 0h300v380h-300z"/>
+<circle cx="92" cy="204" r="46" fill="#f6b419"/>
+<path fill="#b93522" d="M0 254h26v-20h30v14h40v-24h22v18h54v-28h34v34h46v-16h48v78H0z"/>
+<path fill="#fff3cf" d="M118 306v-54h64v54z"/><path fill="#2c8c99" d="M114 252a36 38 0 0 1 72 0z"/><path fill="#fff3cf" d="M142 216v-14h16v14z"/><path fill="#2c8c99" d="M140 202l10-14 10 14z"/>
+<path fill="#ffe2b8" d="M218 306V200h30v106z"/><path fill="#14305c" d="M213 200l20-34 20 34z"/><circle cx="233" cy="216" r="8" fill="#14305c"/><circle cx="233" cy="216" r="5" fill="#fff3cf"/>
+<path fill="#f6b419" d="M14 306v-46h50v46z"/><path fill="#8b2a22" d="M8 260l31-22 31 22z"/><path fill="#ffe2b8" d="M70 306v-62h42v62z"/><path fill="#14305c" d="M66 244l25-18 25 18zM182 306v-38h36v38z"/><path fill="#f6b419" d="M250 306v-50h44v50z"/><path fill="#8b2a22" d="M244 256l28-20 28 20z"/>
+<path fill="#8b2a22" d="M24 268h7v11h-7z"/><path fill="#8b2a22" d="M40 268h7v11h-7z"/><path fill="#8b2a22" d="M24 286h7v11h-7z"/><path fill="#8b2a22" d="M40 286h7v11h-7z"/><path fill="#8b2a22" d="M78 254h7v11h-7z"/><path fill="#8b2a22" d="M94 254h7v11h-7z"/><path fill="#8b2a22" d="M78 274h7v11h-7z"/><path fill="#8b2a22" d="M94 274h7v11h-7z"/><path fill="#8b2a22" d="M260 264h7v11h-7z"/><path fill="#8b2a22" d="M277 264h7v11h-7z"/><path fill="#8b2a22" d="M260 284h7v11h-7z"/><path fill="#8b2a22" d="M277 284h7v11h-7z"/><path fill="#8b2a22" d="M229 236h7v11h-7z"/><path fill="#8b2a22" d="M229 258h7v11h-7z"/>
+<path fill="#2c8c99" d="M125 306v-30a7 7 0 0 1 14 0v30z"/><path fill="#2c8c99" d="M143 306v-30a7 7 0 0 1 14 0v30z"/><path fill="#2c8c99" d="M161 306v-30a7 7 0 0 1 14 0v30z"/>
+<path fill="#f6b419" d="M189 276h7v11h-7z"/><path fill="#f6b419" d="M203 276h7v11h-7z"/>
+<path fill="#14305c" d="M0 306h300v74h-300z"/>
+<path fill="#ffe2b8" d="M0 312h300v44h-10a28 26 0 0 0-56 0h-20a28 26 0 0 0-56 0h-20a28 26 0 0 0-56 0H62a28 26 0 0 0-56 0H0z"/>
+<path fill="#c9703f" d="M0 308h300v7H0z"/>
+<path d="M20 366h40M96 372h50M176 366h44M236 373h40" stroke="#8fd0d6" stroke-width="3"/>
+</svg>

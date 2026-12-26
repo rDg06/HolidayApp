@@ -1,5 +1,4 @@
 .trip-sharing { display: grid; gap: 12px; }
-.trip-sharing h2 { font-size: 1.05rem; }
 
 .sharing-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .sharing-hint { margin: 0; }
@@ -10,13 +9,13 @@
     padding: 3px;
     gap: 2px;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--radius);
     background: var(--surface-2);
 }
 
 .visibility button {
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius);
     padding: 5px 14px;
     background: transparent;
     color: var(--muted);
@@ -40,4 +39,4 @@
 .add-person { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
 .add-person .field { flex: 1; min-width: 200px; }
 .add-person + p { margin: 0; }
-.private-tag { background: var(--surface-2); color: var(--muted); }
+.private-tag { color: var(--muted); }

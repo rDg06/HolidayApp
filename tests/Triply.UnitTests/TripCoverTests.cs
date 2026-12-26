@@ -39,12 +39,12 @@ public sealed class TripCoverTests : BunitContext
 
         Choose(cut, [1, 2, 3]);
 
-        cut.WaitForAssertion(() => Assert.Equal("/capa.webp", cut.Find(".trip-cover img").GetAttribute("src")));
+        cut.WaitForAssertion(() => Assert.Equal("/capa.webp", cut.Find(".trip-cover-image").GetAttribute("src")));
         Assert.Equal([1, 2, 3], _api.UploadedCover);
         Assert.Equal("Florença", cut.Find("[aria-label=Destino]").GetAttribute("value"));
 
         cut.FindAll("button").First(b => b.TextContent == "Tirar fotografia").Click();
-        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".trip-cover img")));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".trip-cover-image")));
 
         cut.Find(".trip-form").Submit();
         Assert.Equal("Florença", _api.LastTrip!.Destination);
@@ -77,19 +77,47 @@ public sealed class TripCoverTests : BunitContext
 
         _api.MoreVacations.Add(new VacationSummaryDto(Guid.NewGuid(), "Porto", new(2026, 12, 1), new(2026, 12, 3), 3, null, 0, 0, 0, 0, 0, 0, 0, Cover: Cover));
         var list = Render<Vacations>();
-        Assert.Equal(Cover.ThumbnailUrl, list.WaitForElement(".vacation-cover").GetAttribute("src")); // só esta tem capa
+        Assert.Equal(Cover.ThumbnailUrl, list.WaitForElement(".vacation-cover.photo img").GetAttribute("src")); // só esta tem capa
     }
 
     [Fact]
-    public void On_the_feed_the_cover_takes_the_place_of_the_map()
+    public void On_the_feed_the_cover_takes_the_place_of_the_poster()
     {
         var trip = new FeedTripDto(Guid.NewGuid(), "Açores", new(2026, 6, 1), new(2026, 6, 8), null, new PersonDto("rui", "Rui"), false, DateTime.UtcNow,
             [new PlanPlaceDto { Name = "Sete Cidades", Latitude = 37.86, Longitude = -25.79 }], 0, false, 0, []);
 
-        Assert.NotEmpty(Render<FeedPost>(p => p.Add(x => x.Trip, trip)).FindAll(".post-map"));
+        Assert.NotEmpty(Render<FeedPost>(p => p.Add(x => x.Trip, trip)).FindAll(".poster.drawn"));
 
         var cut = Render<FeedPost>(p => p.Add(x => x.Trip, trip with { Cover = Cover }));
-        Assert.Equal(Cover.Url, cut.Find(".post-cover").GetAttribute("src"));
-        Assert.Empty(cut.FindAll(".post-map"));
+        Assert.Equal(Cover.Url, cut.Find(".post-cover img").GetAttribute("src"));
+        Assert.Empty(cut.FindAll(".poster.drawn"));
+    }
+
+    [Fact]
+    public void Choosing_a_landscape_changes_the_poster_and_keeps_the_unsaved_details()
+    {
+        var cut = OpenDetails();
+        cut.Find("[aria-label=Destino]").Input("Florença");
+
+        cut.FindAll(".landscape").Single(l => l.TextContent.Trim() == "Neve").QuerySelector("input")!.Change(true);
+
+        cut.WaitForAssertion(() => Assert.Equal("posters/snow.svg", cut.Find(".plan-poster img").GetAttribute("src")));
+        Assert.Equal(Landscape.Snow, _api.Trip.Landscape);
+        Assert.Equal("Florença", cut.Find("[aria-label=Destino]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void The_dark_background_is_only_on_when_chosen()
+    {
+        var module = JSInterop.SetupModule("./js/theme.js");
+        module.Setup<bool>("isDark").SetResult(false);
+        module.SetupVoid("setDark", true).SetVoidResult();
+
+        var cut = Render<ThemeEditor>();
+        cut.WaitForAssertion(() => Assert.False(cut.Find("input").HasAttribute("disabled")));
+        Assert.False(cut.Find("input").HasAttribute("checked"));
+
+        cut.Find("input").Change(true);
+        module.VerifyInvoke("setDark");
     }
 }

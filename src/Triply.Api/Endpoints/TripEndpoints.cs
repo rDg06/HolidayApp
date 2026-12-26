@@ -48,6 +48,12 @@ public static class TripEndpoints
         trips.MapDelete("/{id:guid}/cover", async (Guid id, ITripService service, CancellationToken ct) =>
             (await service.RemoveCoverAsync(id, ct)).ToHttp("Cover"));
 
+        // PUT /api/trips/{id}/landscape — a paisagem do cartaz (null: automática); o dono e quem pode editar
+        trips.MapPut("/{id:guid}/landscape", async (Guid id, SetLandscapeRequest request, ITripService service, CancellationToken ct) =>
+            request.Landscape is { } landscape && !Enum.IsDefined(landscape)
+                ? Results.ValidationProblem(new Dictionary<string, string[]> { ["Landscape"] = ["Escolhe uma paisagem da lista."] })
+                : (await service.SetLandscapeAsync(id, request.Landscape, ct)).ToHttp("Landscape"));
+
         // DELETE /api/trips/{id} — só o dono
         trips.MapDelete("/{id:guid}", async (Guid id, ITripService service, CancellationToken ct) =>
             await service.DeleteAsync(id, ct) ? Results.NoContent() : Results.NotFound());

@@ -1,0 +1,52 @@
+@* Claro (por omissão) ou escuro. É uma preferência deste browser: fica num cookie, e não na conta. *@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<section class="card theme" aria-labelledby="theme-title">
+    <h2 id="theme-title">Aspeto</h2>
+    <label class="check">
+        <input type="checkbox" checked="@_dark" disabled="@(_module is null)" @onchange="ToggleAsync" />
+        <span>Fundo escuro <small class="muted">(só neste browser)</small></span>
+    </label>
+</section>
+
+@code {
+    private IJSObjectReference? _module;
+    private bool _dark;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/theme.js");
+            _dark = await _module.InvokeAsync<bool>("isDark");
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
+        {
+            // Sem o módulo, a opção fica desligada e o resto da página funciona
+        }
+    }
+
+    private async Task ToggleAsync(ChangeEventArgs e)
+    {
+        _dark = e.Value is true;
+        await _module!.InvokeVoidAsync("setDark", _dark);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+                await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // A página foi fechada: não há nada para limpar
+        }
+    }
+}

@@ -49,6 +49,9 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
         return await ReadAsync<TripDto>(response, ct);
     }
 
+    public Task<TripDto> SetTripLandscapeAsync(Guid id, Landscape? landscape, CancellationToken ct = default) =>
+        SendAsync<SetLandscapeRequest, TripDto>(HttpMethod.Put, $"api/trips/{id}/landscape", new(landscape), ct);
+
     public async Task DeleteTripAsync(Guid id, CancellationToken ct = default)
     {
         using var response = await http.DeleteAsync($"api/trips/{id}", ct);

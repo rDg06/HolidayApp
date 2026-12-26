@@ -58,8 +58,15 @@ por quem se escolher, reservas e alojamento incluídos, e registo de pagamentos.
 taxas vêm do Frankfurter (decisão do utilizador), só através de `IExchangeRates`: pede-as o servidor, com moedas e datas e mais
 nada, e se falhar a taxa escreve-se à mão. Uma taxa gravada nunca muda sozinha.
 
+**Aspeto (dezembro de 2026):** cartazes de viagem (decisão do utilizador, secção 7 da especificação). As cores e a letra
+estão nas variáveis do `app.css`. Uma parte da página é um `.card`: um traço em cima, sem caixa, sombra nem cantos
+redondos. Não voltar a cartões, etiquetas em cápsula nem grelhas de números. Abre sempre claro; o fundo escuro liga-se
+nas Definições e fica no cookie `triply.theme`, que o `App.razor` lê.
+
 Já existe e não deve ser duplicado:
 
+- O cartaz de uma viagem é sempre o componente `TripPoster`: a capa ou, sem ela, uma das oito paisagens
+  (`wwwroot/posters`). `Trip.Landscape` a null é automática: quem decide é o `Landscapes.For` (`Triply.Application`).
 - `Trip` tem os dados da viagem. O plano lê-se e guarda-se só pelo `TripPlans`, que junta as tabelas
   num `VacationPlanDto`. `VacationPlan` só tem a forma de deslocação e a data de que sai a versão.
 - Só quem está na viagem pode ficar com uma tarefa (`TripTask.AssignedToId`). Quem sai ou apaga a conta deixa-as sem

@@ -10,7 +10,7 @@
             var d = day;
             <li class="@DayCss(d.Date)" aria-current="@(d.Date == Today ? "date" : null)">
                 <div class="day-date">
-                    <strong>@(d.Date == Today ? $"Hoje · {Display.Long(d.Date)}" : Display.Long(d.Date))</strong>
+                    <strong>@(d.Date == Today ? $"Hoje, {Display.Long(d.Date)}" : Display.Long(d.Date))</strong>
                     <span class="muted small">Dia @(d.Date.DayNumber - TripStart.DayNumber + 1)</span>
                 </div>
 

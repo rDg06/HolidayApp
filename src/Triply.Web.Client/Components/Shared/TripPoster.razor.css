@@ -1,0 +1,20 @@
+/* O tamanho e a forma são de quem usa o cartaz (pela classe): por omissão tem a proporção do desenho */
+.poster { position: relative; display: block; aspect-ratio: 300 / 380; overflow: hidden; container-type: inline-size; background: var(--surface-2); }
+.poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.poster.drawn img { object-position: bottom; }
+
+.poster-name {
+    position: absolute;
+    inset: 5.5cqw 5cqw auto;
+    max-height: 4.2em;
+    padding-bottom: 0.2em; /* a cedilha não fica cortada */
+    overflow: hidden;
+    color: #fff3cf;
+    font-weight: 800;
+    line-height: 1.02;
+    text-align: center;
+    text-transform: uppercase;
+    text-wrap: balance;
+}
+
+.poster.dark-text .poster-name { color: #14305c; }

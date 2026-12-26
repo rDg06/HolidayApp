@@ -1,8 +1,8 @@
-@* Escolher, trocar ou tirar a fotografia de capa, nos detalhes da viagem. Fica logo guardada. *@
+@* A capa da viagem, nos detalhes: uma fotografia ou, sem ela, a paisagem do cartaz. Fica logo guardada. *@
 @inject ICalendarApi Api
 
 <section class="card trip-cover" aria-labelledby="trip-cover-title">
-    <h2 id="trip-cover-title">Fotografia de capa</h2>
+    <h2 id="trip-cover-title">Capa</h2>
     @if (Trip.Cover is { } cover)
     {
         <img class="trip-cover-image" src="@cover.Url" alt="Capa de @Trip.Title" />
@@ -19,6 +19,22 @@
         }
     </div>
     <p class="muted small">JPEG, PNG ou WebP, até 10 MB. É vista por quem pode ver a viagem e fica guardada assim que a escolhes.</p>
+    @if (Trip.Cover is null)
+    {
+        <fieldset class="landscapes" disabled="@_busy">
+            <legend>Sem fotografia, aparece um cartaz com esta paisagem:</legend>
+            @foreach (var option in Options)
+            {
+                var landscape = option;
+                <label class="landscape @(landscape == Trip.Landscape ? "chosen" : null)">
+                    <input type="radio" class="visually-hidden" name="landscape" checked="@(landscape == Trip.Landscape)"
+                           @onchange="() => RunAsync(() => Api.SetTripLandscapeAsync(Trip.Id, landscape))" />
+                    <img src="posters/@Landscapes.InfoOf(landscape ?? Automatic).File" alt="" loading="lazy" />
+                    <span>@(landscape is { } chosen ? Landscapes.InfoOf(chosen).Name : "Automática")</span>
+                </label>
+            }
+        </fieldset>
+    }
     @if (_error is not null)
     {
         <p class="form-errors" role="alert">@_error</p>
@@ -32,10 +48,16 @@
     [Parameter, EditorRequired] public TripDto Trip { get; set; } = default!;
 
     /// <summary>
-    /// A capa nova, ou null se foi tirada. Só a capa, e não a viagem inteira: os outros detalhes
-    /// podem ter alterações por guardar.
+    /// A viagem com a capa ou a paisagem nova. Quem recebe só deve aproveitar essas duas: os outros
+    /// detalhes podem ter alterações por guardar.
     /// </summary>
-    [Parameter] public EventCallback<CoverDto?> OnChanged { get; set; }
+    [Parameter] public EventCallback<TripDto> OnChanged { get; set; }
+
+    /// <summary>A automática (null) e as oito paisagens.</summary>
+    private static readonly IReadOnlyList<Landscape?> Options = [null, .. Landscapes.All.Select(l => (Landscape?)l.Landscape)];
+
+    /// <summary>A que a aplicação escolhe para este destino.</summary>
+    private Landscape Automatic => Landscapes.For(null, Trip.Destination ?? Trip.Title, Trip.CountryCode);
 
     private bool _busy;
     private string? _error;
@@ -59,11 +81,11 @@
         _error = null;
         try
         {
-            await OnChanged.InvokeAsync((await action()).Cover);
+            await OnChanged.InvokeAsync(await action());
         }
         catch (Exception ex)
         {
-            _error = ex is ApiException ? ex.Message : "Não foi possível guardar a fotografia. Tenta outra vez.";
+            _error = ex is ApiException ? ex.Message : "Não foi possível guardar a capa. Tenta outra vez.";
         }
         finally
         {

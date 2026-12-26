@@ -260,6 +260,7 @@ internal sealed class AccountService(
                 t.Currency,
                 t.Description,
                 CoverUrl = covers.GetValueOrDefault(t.Id),
+                t.Landscape,
                 t.Notes,
                 t.IsPublic,
                 t.PublishedAtUtc,

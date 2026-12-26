@@ -22,6 +22,7 @@ public interface ICalendarApi
     /// <summary>Envia a fotografia de capa. Devolve a viagem com o endereço dela.</summary>
     Task<TripDto> SetTripCoverAsync(Guid id, Stream image, CancellationToken ct = default);
     Task<TripDto> RemoveTripCoverAsync(Guid id, CancellationToken ct = default);
+    Task<TripDto> SetTripLandscapeAsync(Guid id, Landscape? landscape, CancellationToken ct = default);
 
     /// <summary>As minhas viagens e aquelas a que me adicionaram.</summary>
     Task<IReadOnlyList<VacationSummaryDto>> GetVacationsAsync(CancellationToken ct = default);

@@ -138,6 +138,21 @@ internal sealed class TripService(TriplyDbContext db, TripAccess access, IFileSt
         return ServiceResult<TripDto>.Ok(await ToDtoAsync(trip, role, ct));
     }
 
+    public async Task<ServiceResult<TripDto>> SetLandscapeAsync(Guid id, Landscape? landscape, CancellationToken ct = default)
+    {
+        var (trip, role) = await access.FindAsync(id, ct);
+        if (trip is null)
+            return ServiceResult<TripDto>.NotFound;
+        if (role is not (TripRole.Owner or TripRole.Editor))
+            return ServiceResult<TripDto>.Forbidden(CannotEdit);
+
+        // Tal como a capa, não muda a versão: os detalhes que alguém tenha abertos continuam certos
+        await db.Trips.IgnoreQueryFilters().Where(t => t.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Landscape, landscape), ct);
+        trip.Landscape = landscape;
+        return ServiceResult<TripDto>.Ok(await ToDtoAsync(trip, role, ct));
+    }
+
     public Task<bool> CanReadCoverAsync(string key, CancellationToken ct = default) =>
         access.VisibleTrips().AnyAsync(t => t.CoverKey == key || t.CoverThumbnailKey == key, ct);
 
@@ -179,5 +194,5 @@ internal sealed class TripService(TriplyDbContext db, TripAccess access, IFileSt
     private async Task<TripDto> ToDtoAsync(Trip t, TripRole role, CancellationToken ct) => new(
         t.Id, t.Title, t.StartDate, t.EndDate, t.Destination, t.CountryCode, t.Currency, t.Description,
         role == TripRole.PublicViewer ? null : t.Notes, // as notas são de quem participa
-        role, VacationPlanService.VersionOf(t.UpdatedAtUtc), await access.CoverAsync(t, ct));
+        role, VacationPlanService.VersionOf(t.UpdatedAtUtc), await access.CoverAsync(t, ct), t.Landscape);
 }

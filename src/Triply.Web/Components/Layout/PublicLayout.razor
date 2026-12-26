@@ -3,10 +3,7 @@
 @* Layout das páginas públicas (início, login, registo, termos…): estático, sem interatividade *@
 <div class="public-shell">
     <header class="public-header">
-        <a class="brand" href="/">
-            <img src="favicon.svg" alt="" width="30" height="30" />
-            <span>Triply</span>
-        </a>
+        <a class="brand" href="/">Triply</a>
         <nav class="public-nav" aria-label="Conta">
             @if (HttpContext.User.Identity?.IsAuthenticated == true)
             {
@@ -15,7 +12,7 @@
             else
             {
                 <a class="btn ghost" href="login">Entrar</a>
-                <a class="btn primary" href="register">Criar conta</a>
+                <a class="btn" href="register">Criar conta</a>
             }
         </nav>
     </header>
