@@ -5,6 +5,8 @@
 .post-body { display: grid; gap: 10px; color: inherit; text-decoration: none; }
 .post-body:hover .post-title { text-decoration: underline; }
 
+.post-cover { display: block; width: 100%; height: 320px; object-fit: cover; border-radius: 12px; }
+
 .post-map {
     height: 280px;
     border: 1px solid var(--border);

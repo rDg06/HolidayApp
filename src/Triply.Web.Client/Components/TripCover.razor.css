@@ -1,0 +1,10 @@
+.trip-cover { display: grid; gap: 10px; }
+.trip-cover h2 { font-size: 1.05rem; }
+.trip-cover p { margin: 0; }
+.trip-cover-image { display: block; width: 100%; height: clamp(160px, 30vw, 260px); object-fit: cover; border-radius: 12px; }
+.trip-cover-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* O campo do ficheiro está escondido dentro do botão: o foco do teclado mostra-se no botão */
+label.btn { position: relative; cursor: pointer; }
+label.btn:focus-within { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+label.btn.busy { opacity: 0.6; cursor: default; }

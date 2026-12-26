@@ -54,6 +54,10 @@ internal sealed class VacationPlanService(
             .Select(h => h.Date)
             .ToHashSet();
 
+        var covers = new Dictionary<Guid, CoverDto?>();
+        foreach (var trip in vacations)
+            covers[trip.Id] = await access.CoverAsync(trip, ct);
+
         return vacations.Select(e =>
         {
             var plan = plans.GetValueOrDefault(e.Id) ?? new VacationPlanDto();
@@ -78,7 +82,8 @@ internal sealed class VacationPlanService(
                 e.UserId == me ? null : owners.GetValueOrDefault(e.UserId) ?? TripAccess.Unknown,
                 peopleCount.GetValueOrDefault(e.Id),
                 e.IsPublic,
-                e.Currency);
+                e.Currency,
+                covers[e.Id]);
         }).ToList();
     }
 

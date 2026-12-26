@@ -29,6 +29,12 @@ public sealed class Trip
     /// <summary>Apresentação da viagem: vê-a quem pode ver a viagem.</summary>
     public string? Description { get; set; }
 
+    /// <summary>Fotografia de capa: a chave do ficheiro grande no armazenamento. Vê-a quem pode ver a viagem.</summary>
+    public string? CoverKey { get; set; }
+
+    /// <summary>A chave da versão pequena da capa. Existe sempre que <see cref="CoverKey"/> existe.</summary>
+    public string? CoverThumbnailKey { get; set; }
+
     /// <summary>Notas de quem participa: não aparecem a quem só vê a viagem por ser pública.</summary>
     public string? Notes { get; set; }
 

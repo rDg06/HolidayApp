@@ -24,6 +24,13 @@ public static class FileEndpoints
                 : Results.NotFound())
         .WithTags("Ficheiros");
 
+        // GET /api/files/trips/{name} — as capas: só quem pode ver a viagem
+        api.MapGet("/files/trips/{name}", async (string name, LocalFileStorage storage, ITripService trips, HttpContext context, CancellationToken ct) =>
+            await trips.CanReadCoverAsync($"trips/{name}", ct)
+                ? Send(storage, $"trips/{name}", context, "private, max-age=86400") // o acesso pode mudar: só um dia
+                : Results.NotFound())
+        .WithTags("Ficheiros");
+
         return api;
     }
 

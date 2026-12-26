@@ -73,7 +73,8 @@
 
         @if (_showDetails)
         {
-            <div id="trip-details">
+            <div id="trip-details" class="trip-details">
+                <TripCover Trip="_trip" OnChanged="cover => _trip = _trip with { Cover = cover }" />
                 <TripForm @ref="_form" Trip="_trip" BeforeSave="SavePlanFirstAsync" OnSaved="DetailsSavedAsync" OnDeleted="Left" OnCancel="ToggleDetailsAsync" />
             </div>
         }

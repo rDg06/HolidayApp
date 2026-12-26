@@ -12,7 +12,8 @@ namespace Triply.Infrastructure.Services;
 internal sealed class CalendarService(
     TriplyDbContext db,
     ICurrentUser currentUser,
-    IHolidayProvider holidayProvider) : ICalendarService
+    IHolidayProvider holidayProvider,
+    ITripService trips) : ICalendarService
 {
     // ---------- Entradas ----------
     //
@@ -102,7 +103,7 @@ internal sealed class CalendarService(
     /// </summary>
     private async Task<ServiceResult<CalendarEventDto>> ToEventAsync(Trip trip, SaveCalendarEventRequest request, CancellationToken ct)
     {
-        var inUse = trip.IsPublic || trip.Destination is not null || trip.Description is not null
+        var inUse = trip.IsPublic || trip.Destination is not null || trip.Description is not null || trip.CoverKey is not null
             || await db.VacationPlans.AnyAsync(p => p.TripId == trip.Id, ct)
             || await db.TripMembers.AnyAsync(m => m.TripId == trip.Id, ct);
         if (inUse)
@@ -119,13 +120,12 @@ internal sealed class CalendarService(
 
     public async Task<bool> DeleteEventAsync(Guid id, CancellationToken ct = default)
     {
-        if (await db.Trips.FirstOrDefaultAsync(t => t.Id == id, ct) is { } trip)
-            db.Trips.Remove(trip);
-        else if (await db.Events.FirstOrDefaultAsync(e => e.Id == id, ct) is { } entity)
-            db.Events.Remove(entity);
-        else
+        if (await trips.DeleteAsync(id, ct))
+            return true;
+        if (await db.Events.FirstOrDefaultAsync(e => e.Id == id, ct) is not { } entity)
             return false;
 
+        db.Events.Remove(entity);
         await db.SaveChangesAsync(ct);
         return true;
     }

@@ -152,22 +152,7 @@ internal sealed class AccountService(
         }
         finally
         {
-            await DeleteFileAsync(saved ? previous : key);
-        }
-    }
-
-    /// <summary>Se falhar, fica um ficheiro a mais no disco, mas a conta está certa: basta registar.</summary>
-    private async Task DeleteFileAsync(string? key)
-    {
-        if (key is null)
-            return;
-        try
-        {
-            await storage.DeleteAsync(key, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Não foi possível apagar o ficheiro {Key}.", key);
+            await StoredFiles.DeleteAsync(storage, logger, [saved ? previous : key]);
         }
     }
 
@@ -212,9 +197,11 @@ internal sealed class AccountService(
 
         // As foreign keys apagam as linhas, mas os ficheiros têm de ser apagados aqui
         var photos = await db.PostMedia.AsNoTracking().Where(m => m.UserId == userId).ToListAsync(ct);
+        var covers = await db.Trips.IgnoreQueryFilters().AsNoTracking().Where(t => t.UserId == userId && t.CoverKey != null)
+            .Select(t => new { t.CoverKey, t.CoverThumbnailKey }).ToListAsync(ct);
         if (!(await users.DeleteAsync(user)).Succeeded)
             return;
-        await DeleteFileAsync(user.AvatarUrl);
+        await StoredFiles.DeleteAsync(storage, logger, [user.AvatarUrl, .. covers.SelectMany(c => new[] { c.CoverKey, c.CoverThumbnailKey })]);
         await DraftPhotos.DeleteFilesAsync(storage, logger, photos);
     }
 
@@ -230,6 +217,10 @@ internal sealed class AccountService(
             .OrderBy(t => t.StartDate).ToListAsync(ct);
         var plans = await db.VacationPlans.IgnoreQueryFilters().AsNoTracking().Where(p => p.UserId == userId)
             .ToDictionaryAsync(p => p.TripId, p => p.Content, ct);
+
+        var covers = new Dictionary<Guid, string>();
+        foreach (var trip in trips.Where(t => t.CoverKey is not null))
+            covers[trip.Id] = await storage.GetReadUrlAsync(trip.CoverKey!, ct);
 
         return new
         {
@@ -266,6 +257,7 @@ internal sealed class AccountService(
                 t.CountryCode,
                 t.Currency,
                 t.Description,
+                CoverUrl = covers.GetValueOrDefault(t.Id),
                 t.Notes,
                 t.IsPublic,
                 t.PublishedAtUtc,

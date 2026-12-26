@@ -28,6 +28,7 @@
     color-scheme: light;
 }
 
+.share-cover { display: block; width: 100%; height: clamp(180px, 40vw, 320px); object-fit: cover; border-radius: 12px; }
 .share-header h1 { font-size: 1.9rem; letter-spacing: -0.02em; }
 .share-header p { margin: 6px 0 0; color: var(--muted); }
 

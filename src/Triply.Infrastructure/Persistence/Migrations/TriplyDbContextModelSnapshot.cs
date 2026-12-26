@@ -416,6 +416,14 @@ namespace Triply.Infrastructure.Persistence.Migrations
                         .HasColumnType("character(2)")
                         .IsFixedLength();
 
+                    b.Property<string>("CoverKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("CoverThumbnailKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -461,6 +469,12 @@ namespace Triply.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CoverKey")
+                        .IsUnique();
+
+                    b.HasIndex("CoverThumbnailKey")
+                        .IsUnique();
 
                     b.HasIndex("IsPublic", "PublishedAtUtc");
 

@@ -1,0 +1,74 @@
+@* Escolher, trocar ou tirar a fotografia de capa, nos detalhes da viagem. Fica logo guardada. *@
+@inject ICalendarApi Api
+
+<section class="card trip-cover" aria-labelledby="trip-cover-title">
+    <h2 id="trip-cover-title">Fotografia de capa</h2>
+    @if (Trip.Cover is { } cover)
+    {
+        <img class="trip-cover-image" src="@cover.Url" alt="Capa de @Trip.Title" />
+    }
+    <div class="trip-cover-buttons">
+        <label class="btn small @(_busy ? "busy" : null)">
+            @(_busy ? "A guardar…" : Trip.Cover is null ? "Escolher fotografia" : "Mudar fotografia")
+            <InputFile @key="_input" class="visually-hidden" accept="@AvatarRules.AcceptedTypes" disabled="@_busy"
+                       aria-label="Fotografia de capa" OnChange="UploadAsync" />
+        </label>
+        @if (Trip.Cover is not null)
+        {
+            <button type="button" class="btn ghost small" disabled="@_busy" @onclick="RemoveAsync">Tirar fotografia</button>
+        }
+    </div>
+    <p class="muted small">JPEG, PNG ou WebP, até 10 MB. É vista por quem pode ver a viagem e fica guardada assim que a escolhes.</p>
+    @if (_error is not null)
+    {
+        <p class="form-errors" role="alert">@_error</p>
+    }
+</section>
+
+@code {
+    /// <summary>Lado maior da imagem que sai do browser. A API ainda a reduz.</summary>
+    private const int UploadSide = 2048;
+
+    [Parameter, EditorRequired] public TripDto Trip { get; set; } = default!;
+
+    /// <summary>
+    /// A capa nova, ou null se foi tirada. Só a capa, e não a viagem inteira: os outros detalhes
+    /// podem ter alterações por guardar.
+    /// </summary>
+    [Parameter] public EventCallback<CoverDto?> OnChanged { get; set; }
+
+    private bool _busy;
+    private string? _error;
+    private int _input;
+
+    private Task UploadAsync(InputFileChangeEventArgs e) => RunAsync(async () =>
+    {
+        var file = await BrowserImage.ShrinkAsync(e.File, UploadSide);
+        if (file.Size > PostRules.MaxPhotoBytes)
+            throw new ApiException(PostRules.PhotoTooLarge);
+
+        await using var stream = file.OpenReadStream(PostRules.MaxPhotoBytes);
+        return await Api.SetTripCoverAsync(Trip.Id, stream);
+    });
+
+    private Task RemoveAsync() => RunAsync(() => Api.RemoveTripCoverAsync(Trip.Id));
+
+    private async Task RunAsync(Func<Task<TripDto>> action)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await OnChanged.InvokeAsync((await action()).Cover);
+        }
+        catch (Exception ex)
+        {
+            _error = ex is ApiException ? ex.Message : "Não foi possível guardar a fotografia. Tenta outra vez.";
+        }
+        finally
+        {
+            _busy = false;
+            _input++; // um campo novo: assim dá para voltar a escolher o mesmo ficheiro
+        }
+    }
+}
