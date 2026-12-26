@@ -57,8 +57,10 @@ Browser ──► Triply.Web (Blazor Web App, Interactive Auto) ──/api──
   - Migrations geradas pelo EF Core.
   - Foreign keys para `AspNetUsers`, com cascade: apagar a conta apaga os dados (RGPD).
   - Check constraints e índices nas pesquisas frequentes.
-  - Cada viagem é uma linha em `Trips`. O plano dela (reservas, dias, tarefas, despesas e locais) ainda
-    é guardado em `jsonb` e passa a tabelas próprias nas fases 4 e 5.
+  - Cada viagem é uma linha em `Trips`. O itinerário está em `TripDays` (as notas de cada
+    dia) e `TripActivities` (locais, transportes e outras atividades, com ordem, hora e sítio no mapa
+    opcionais). O alojamento, as reservas, as tarefas e as despesas ainda estão em `jsonb` (`VacationPlans`).
+  - Guardar o plano ou mudar as datas bloqueia a linha da viagem (`LockTripAsync`): uma alteração de cada vez.
   - As chaves que cifram os cookies (Data Protection) também ficam na base de dados.
 - **Fotografias fora da base de dados.** A base de dados só guarda a chave do ficheiro. Os bytes
   passam pelo `IFileStorageService`, hoje com uma pasta do servidor (`LocalFileStorage`).
@@ -245,7 +247,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
   - título, datas, destino, país, moeda, descrição e notas (`/trips/new` ou "Detalhes" no planeador);
   - fotografia de capa, que aparece nos cartões, no resumo e no feed (aí, no lugar do mapa);
   - o resumo (`/trips/{id}`);
-  - o planeador (`/trips/{id}/edit`), com locais no mapa, reservas, tarefas, orçamento e plano
+  - o planeador (`/trips/{id}/edit`), com atividades (com ou sem sítio no mapa, com hora), reservas, tarefas, orçamento e plano
     dia a dia;
   - partilha com amigos, que podem editar ou só ver;
   - a opção de a tornar pública;
@@ -343,6 +345,6 @@ As fases estão descritas na secção 16 da especificação.
 | 1. Fundação | **Concluída**: solução Triply, PostgreSQL, Identity, Blazor Web App (Interactive Auto), BFF, layout, Docker e CI. |
 | 2. Utilizadores | **Concluída**: confirmação de email, recuperação de password, mudança de email, perfis, avatar, privacidade e páginas legais. |
 | 3. Rede social | **Concluída**: publicações com fotografias, gostos, comentários, seguidores e guardados. |
-| 4. Viagens | **Em curso**: entidade `Trip` própria, com destino, país, moeda e fotografia de capa, já feita. Falta passar o itinerário (dias, atividades e alojamento) para tabelas. |
+| 4. Viagens | **Em curso**: entidade `Trip` própria, com destino, país, moeda e fotografia de capa, e dias e atividades em tabelas, já feitos. Falta passar o alojamento para uma tabela. |
 | 5. Gestão financeira | `Expense` e `Budget` em tabelas próprias, várias moedas e partilha de custos. |
 | 6–8 | Descoberta, comunidade e lançamento. |

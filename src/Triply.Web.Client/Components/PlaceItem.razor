@@ -1,4 +1,4 @@
-@* Um local na lista do mapa: tipo, nome, dia (ou estadia, no alojamento), visitado, notas e link.
+@* Uma atividade ou um local na lista: tipo, nome, dia (ou estadia, no alojamento), visitado, hora, notas e link.
    As visitas e os transportes têm uma pega para arrastar e mudar a ordem (o arrastar é feito no plan-map.js). *@
 
 <li class="@Css" data-index="@Index" data-visit="@(Place.IsLodging ? null : "true")">
@@ -14,10 +14,20 @@
     {
         <span class="drag-spacer" aria-hidden="true"></span>
     }
-    <button type="button" class="@NumberCss" title="@(Place.IsVisit ? "Mostrar no mapa" : $"{Display.Label(Place.Kind)} · mostrar no mapa")"
-            aria-label="Mostrar @Place.Name no mapa" @onclick="OnFocus">
-        @if (Place.IsVisit) { @Number } else { <PlaceIcon Kind="Place.Kind" /> }
-    </button>
+    @if (Place.HasLocation)
+    {
+        <button type="button" class="@NumberCss" title="@(Place.IsVisit ? "Mostrar no mapa" : $"{Display.Label(Place.Kind)} · mostrar no mapa")"
+                aria-label="Mostrar @Place.Name no mapa" @onclick="OnFocus">
+            @if (Place.IsVisit) { @Number } else { <PlaceIcon Kind="Place.Kind" /> }
+        </button>
+    }
+    else
+    {
+        <button type="button" class="@($"{NumberCss} no-location")" title="Ainda não está no mapa · clica para o marcar"
+                aria-label="Marcar @Place.Name no mapa" @onclick="OnPutOnMap">
+            @if (Place.IsVisit) { <text>•</text> } else { <PlaceIcon Kind="Place.Kind" /> }
+        </button>
+    }
 
     <div class="place-fields">
         <div class="place-row">
@@ -78,7 +88,7 @@
                 </button>
             </div>
             <button type="button" class="@(HasDetails ? "btn icon ghost small details-toggle has-details" : "btn icon ghost small details-toggle")"
-                    title="Notas e link" aria-label="Notas e link de @Place.Name" aria-expanded="@(_open ? "true" : "false")"
+                    title="@DetailsLabel" aria-label="@DetailsLabel de @Place.Name" aria-expanded="@(_open ? "true" : "false")"
                     @onclick="() => _open = !_open">✎</button>
         </div>
 
@@ -109,6 +119,14 @@
         @if (_open)
         {
             <div class="place-details">
+                @if (!Place.IsLodging)
+                {
+                    @* Sem @bind:format: o browser envia as horas com segundos (HH:mm:ss) *@
+                    <div class="place-row">
+                        <label class="time-field small">Das <input class="input" type="time" aria-label="Hora de início de @Place.Name" @bind="Place.StartTime" @bind:after="StartTimeChangedAsync" /></label>
+                        <label class="time-field small">às <input class="input" type="time" aria-label="Hora de fim de @Place.Name" disabled="@(Place.StartTime is null)" @bind="Place.EndTime" @bind:after="ChangedAsync" /></label>
+                    </div>
+                }
                 <textarea class="input" rows="2" placeholder="Horário, preço dos bilhetes, dicas…" aria-label="Notas de @Place.Name"
                           maxlength="@VacationPlanValidator.NotesMaxLength" @bind="Place.Notes" @bind:after="ChangedAsync"></textarea>
                 <div class="place-row">
@@ -121,9 +139,16 @@
                 </div>
             </div>
         }
-        else if (!string.IsNullOrWhiteSpace(Place.Notes))
+        else
         {
-            <p class="place-notes small muted">@Place.Notes</p>
+            @if (Display.Times(Place) is { } times)
+            {
+                <span class="place-time small">@times</span>
+            }
+            @if (!string.IsNullOrWhiteSpace(Place.Notes))
+            {
+                <p class="place-notes small muted">@Place.Notes</p>
+            }
         }
 
         @if (Leg is not null)
@@ -152,6 +177,9 @@
     [Parameter] public int Index { get; set; }
 
     [Parameter] public EventCallback OnFocus { get; set; }
+
+    /// <summary>Pedido para marcar no mapa uma atividade que ainda não tem sítio.</summary>
+    [Parameter] public EventCallback OnPutOnMap { get; set; }
     [Parameter] public EventCallback OnRemove { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
 
@@ -163,7 +191,9 @@
     /// <summary>The kind button was clicked (opens this menu and closes another place's, or closes it).</summary>
     [Parameter] public EventCallback OnToggleKindMenu { get; set; }
 
-    private bool HasDetails => !string.IsNullOrWhiteSpace(Place.Notes) || !string.IsNullOrWhiteSpace(Place.Url);
+    private bool HasDetails => Place.StartTime is not null || !string.IsNullOrWhiteSpace(Place.Notes) || !string.IsNullOrWhiteSpace(Place.Url);
+
+    private string DetailsLabel => Place.IsLodging ? "Notas e link" : "Hora, notas e link";
 
     private string Css => Place.IsVisit
         ? Place.Visited ? "place-item visited" : "place-item"
@@ -192,12 +222,22 @@
             // Default stay: from the place's day (or the filtered day) to the end of the trip
             Place.Date ??= FilterDay ?? TripStart;
             Place.EndDate = TripEnd;
+            (Place.StartTime, Place.EndTime) = (null, null);
         }
         else if (wasLodging)
         {
             // No longer lodging: keeps the first day of the stay
             Place.EndDate = null;
         }
+
+        await ChangedAsync();
+    }
+
+    /// <summary>Sem hora de início não há hora de fim.</summary>
+    private async Task StartTimeChangedAsync()
+    {
+        if (Place.StartTime is null)
+            Place.EndTime = null;
 
         await ChangedAsync();
     }

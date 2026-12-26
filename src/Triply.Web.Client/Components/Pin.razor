@@ -1,7 +1,7 @@
 @* Um marcador de local igual ao do mapa: número nas visitas, ícone (casa, avião, metro…) nos outros. *@
 @if (Place.IsVisit)
 {
-    <span class="place-number pin-small" title="@Display.Label(Place.Kind)">@Number</span>
+    <span class="place-number pin-small" title="@(Place.HasLocation ? Display.Label(Place.Kind) : "Atividade")">@(Number?.ToString() ?? "•")</span>
 }
 else
 {

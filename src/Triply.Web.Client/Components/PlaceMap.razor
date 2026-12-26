@@ -1,4 +1,4 @@
-@* Mapa com os locais a visitar: clica no mapa ou pesquisa pelo nome para marcar um. *@
+@* As atividades e o mapa: clica no mapa, pesquisa um local, ou junta uma atividade sem sítio no mapa. *@
 @using System.Text.Json
 @inject IJSRuntime JS
 @implements IAsyncDisposable
@@ -48,11 +48,16 @@
             </button>
         </div>
 
-        @if (_lodgingSearch is not null)
+        <button type="button" class="btn ghost small add-activity" @onclick="AddActivityAsync">+ Atividade sem local no mapa</button>
+
+        @if (_pending is not null)
         {
             <p class="small lodging-search" role="status">
-                <PlaceIcon /> Escolhe o resultado certo para o alojamento <strong>@_lodgingSearch.Name</strong>.
-                <button type="button" class="btn ghost small" @onclick="CancelLodgingSearch">Cancelar</button>
+                <PlaceIcon Kind="@(_pending.Target?.Kind ?? PlaceKind.Lodging)" />
+                <span>
+                    @(_pending.Target is null ? "Escolhe o resultado certo para o alojamento " : "Escolhe um resultado, ou clica no mapa, para marcar ")<strong>@_pending.Name</strong>.
+                </span>
+                <button type="button" class="btn ghost small" @onclick="CancelPending">Cancelar</button>
             </p>
         }
 
@@ -80,7 +85,7 @@
         @if (Places.Count == 0)
         {
             <p class="muted small">
-                Clica no mapa ou pesquisa um local para o marcar. Podes arrastar os marcadores para os acertar.
+                Clica no mapa ou pesquisa um local para o marcar. O que não tem sítio certo, como um jantar, junta-se com o botão acima. Podes arrastar os marcadores para os acertar.
                 Com o botão do tipo (<span class="inline-icon"><PlaceIcon Kind="PlaceKind.Visit" /> ▾</span>) marcas o alojamento, os aeroportos e as estações de metro, autocarro ou comboio.
             </p>
         }
@@ -92,7 +97,7 @@
             var legs = route.Skip(1).Select((s, i) => (s.Place, Text: LegText(route, routed, i))).ToList();
             @if (!_filter.All && !Places.Any(p => !p.IsLodging && Visible(p) && !IsReference(p)))
             {
-                <p class="muted small">Sem locais @(_filter.Day is { } fd ? $"em {Display.Long(fd)}" : "sem dia"). Clica no mapa para juntar um.</p>
+                <p class="muted small">Sem atividades @(_filter.Day is { } fd ? $"em {Display.Long(fd)}" : "sem dia"). Clica no mapa para juntar uma.</p>
             }
 
             @if (route.Count > 1)
@@ -149,6 +154,7 @@
                                FilterDay="FilterDate"
                                Leg="@leg.Text"
                                OnFocus="() => FocusAsync(index)"
+                               OnPutOnMap="() => PutOnMapAsync(p)"
                                KindMenuOpen="ReferenceEquals(_kindMenuFor, p)"
                                OnToggleKindMenu="() => ToggleKindMenu(p)"
                                OnRemove="() => RemoveAsync(index)"
@@ -235,9 +241,12 @@
     private string? _searchError;
     private List<SearchResult> _results = [];
 
-    /// <summary>Lodging booking waiting for the right search result to be chosen.</summary>
-    private sealed record LodgingSearch(string Name, DateOnly? From);
-    private LodgingSearch? _lodgingSearch;
+    /// <summary>
+    /// À espera de um sítio no mapa: uma reserva de alojamento, ou uma atividade que já está na
+    /// lista (<paramref name="Target"/>).
+    /// </summary>
+    private sealed record PendingLocation(string Name, DateOnly? From, PlanPlaceDto? Target = null);
+    private PendingLocation? _pending;
 
     /// <summary>Place search result (comes from JavaScript).</summary>
     public sealed class SearchResult
@@ -279,7 +288,7 @@
             await _module.InvokeVoidAsync("attachSortable", _root, _self);
 
             // "Put on map" asked before the map was ready: search now
-            if (_lodgingSearch is not null && _results.Count == 0)
+            if (_pending is not null && _results.Count == 0)
             {
                 await SearchAsync();
                 StateHasChanged();
@@ -327,7 +336,7 @@
         var route = Route;
         return RoutedFor(route) is { } routed
             ? new { points = routed.Geometry, exact = true }
-            : new { points = route.Select(s => new[] { s.Place.Latitude, s.Place.Longitude }).ToArray(), exact = false };
+            : new { points = route.Select(s => new[] { s.Place.Latitude!.Value, s.Place.Longitude!.Value }).ToArray(), exact = false };
     }
 
     // ---------- Street route (OpenStreetMap routing service) ----------
@@ -420,7 +429,13 @@
     [JSInvokable]
     public async Task OnMapClick(double lat, double lng)
     {
-        var number = Places.Count(p => p.IsVisit) + 1;
+        if (_pending?.Target is { } target)
+        {
+            await LocateAsync(target, lat, lng);
+            return;
+        }
+
+        var number = Places.Count(p => p is { IsVisit: true, HasLocation: true }) + 1;
         Places.Add(new PlanPlaceDto { Name = $"Local {number}", Latitude = lat, Longitude = lng, Date = FilterDate });
         await ChangedAsync();
     }
@@ -456,17 +471,20 @@
         {
             _results = await _module.InvokeAsync<List<SearchResult>>("search", _query.Trim()) ?? [];
 
-            // Lodging not found with the destination: try with the name only
-            if (_results.Count == 0 && _lodgingSearch is not null && _query.Trim() != _lodgingSearch.Name)
+            // Não encontrou com o destino: tenta só com o nome
+            if (_results.Count == 0 && _pending is not null && _query.Trim() != _pending.Name)
             {
-                _query = _lodgingSearch.Name;
+                _query = _pending.Name;
                 _results = await _module.InvokeAsync<List<SearchResult>>("search", _query) ?? [];
             }
 
             if (_results.Count == 0)
-                _searchError = _lodgingSearch is null
-                    ? "Nenhum local encontrado."
-                    : "Não foi possível encontrar o alojamento. Muda o texto da pesquisa, ou clica no mapa e usa o botão da casa.";
+                _searchError = _pending switch
+                {
+                    null => "Nenhum local encontrado.",
+                    { Target: not null } => "Nenhum local encontrado. Muda o texto da pesquisa, ou clica no mapa.",
+                    _ => "Não foi possível encontrar o alojamento. Muda o texto da pesquisa, ou clica no mapa e usa o botão da casa.",
+                };
         }
         catch (Exception ex)
         {
@@ -481,7 +499,13 @@
 
     private async Task AddFromSearchAsync(SearchResult result)
     {
-        var lodging = _lodgingSearch;
+        if (_pending?.Target is { } target)
+        {
+            await LocateAsync(target, result.Lat, result.Lng);
+            return;
+        }
+
+        var lodging = _pending;
         var name = lodging?.Name ?? result.Name;
         if (name.Length > VacationPlanValidator.ShortTextMaxLength)
             name = name[..VacationPlanValidator.ShortTextMaxLength];
@@ -500,20 +524,42 @@
         Places.Add(place);
         _results = [];
         _query = "";
-        _lodgingSearch = null;
+        _pending = null;
         await ChangedAsync();
         await RedrawIfChangedAsync(fit: false);
         await FocusAsync(Places.Count - 1);
     }
 
-    /// <summary>
-    /// Puts a lodging booking on the map: searches by name (and destination) and lets you choose the
-    /// right result. Called by the page from the booking list.
-    /// </summary>
-    public async Task FindLodgingAsync(string name, DateOnly? from)
+    /// <summary>Junta uma atividade sem sítio no mapa (no dia escolhido no filtro, se houver).</summary>
+    private async Task AddActivityAsync()
     {
-        _lodgingSearch = new LodgingSearch(name.Trim(), from);
-        _query = string.IsNullOrWhiteSpace(Destination) ? name.Trim() : $"{name.Trim()}, {Destination.Trim()}";
+        Places.Add(new PlanPlaceDto { Name = "Nova atividade", Date = FilterDate });
+        await ChangedAsync();
+    }
+
+    /// <summary>Marca no mapa uma atividade que já está na lista.</summary>
+    private async Task LocateAsync(PlanPlaceDto place, double lat, double lng)
+    {
+        CancelPending();
+        (place.Latitude, place.Longitude) = (lat, lng);
+        await ChangedAsync();
+        await RedrawIfChangedAsync(fit: false);
+        await FocusAsync(Places.IndexOf(place));
+        StateHasChanged();
+    }
+
+    private Task PutOnMapAsync(PlanPlaceDto place) => FindAsync(new PendingLocation(place.Name.Trim(), null, place));
+
+    /// <summary>
+    /// Põe no mapa uma reserva de alojamento: pesquisa pelo nome (e pelo destino) e deixa escolher o
+    /// resultado certo. É a página que chama, a partir da lista de reservas.
+    /// </summary>
+    public Task FindLodgingAsync(string name, DateOnly? from) => FindAsync(new PendingLocation(name.Trim(), from));
+
+    private async Task FindAsync(PendingLocation pending)
+    {
+        _pending = pending;
+        _query = string.IsNullOrWhiteSpace(Destination) ? pending.Name : $"{pending.Name}, {Destination.Trim()}";
         _results = [];
         StateHasChanged();
 
@@ -531,9 +577,9 @@
         StateHasChanged();
     }
 
-    private void CancelLodgingSearch()
+    private void CancelPending()
     {
-        _lodgingSearch = null;
+        _pending = null;
         _results = [];
         _searchError = null;
         _query = "";
@@ -603,6 +649,8 @@
 
     private async Task RemoveAsync(int index)
     {
+        if (ReferenceEquals(_pending?.Target, Places[index]))
+            CancelPending();
         Places.RemoveAt(index);
         await ChangedAsync();
     }

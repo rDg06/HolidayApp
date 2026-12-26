@@ -131,6 +131,14 @@ public static class Display
     public static string Money(decimal value, string currency = Currencies.Default) =>
         (value < 0 ? "-" : "") + Math.Abs(value).ToString("#,0.00", Portuguese) + " " + Currencies.SymbolOf(currency);
 
+    /// <summary>A hora de uma atividade ("10:00" ou "10:00–12:30"), ou null se não tiver.</summary>
+    public static string? Times(PlanPlaceDto place) => (place.StartTime, place.EndTime) switch
+    {
+        (null, _) => null,
+        ({ } from, null) => $"{from:HH:mm}",
+        ({ } from, { } to) => $"{from:HH:mm}–{to:HH:mm}",
+    };
+
     /// <summary>Destino e país ("Roma, Itália"), ou só o que houver. Null se não houver nenhum.</summary>
     public static string? Place(string? destination, string? countryCode)
     {

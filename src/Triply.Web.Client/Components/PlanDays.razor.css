@@ -30,3 +30,5 @@
 .place-number.small-pin { width: 20px; height: 20px; margin: 0; border-width: 1px; font-size: 0.7rem; cursor: default; }
 .small-pin ::deep .place-icon { width: 11px; height: 11px; }
 .day-card.today { border-color: var(--c-primary); box-shadow: 0 0 0 1px var(--c-primary); }
+
+.day-item-time { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }

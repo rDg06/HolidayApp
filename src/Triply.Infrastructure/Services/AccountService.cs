@@ -215,8 +215,7 @@ internal sealed class AccountService(
             .OrderBy(e => e.StartDate).ToListAsync(ct);
         var trips = await db.Trips.IgnoreQueryFilters().AsNoTracking().Where(t => t.UserId == userId)
             .OrderBy(t => t.StartDate).ToListAsync(ct);
-        var plans = await db.VacationPlans.IgnoreQueryFilters().AsNoTracking().Where(p => p.UserId == userId)
-            .ToDictionaryAsync(p => p.TripId, p => p.Content, ct);
+        var plans = await TripPlans.LoadAsync(db, trips.Select(t => t.Id).ToList(), ct);
 
         var covers = new Dictionary<Guid, string>();
         foreach (var trip in trips.Where(t => t.CoverKey is not null))
@@ -261,8 +260,7 @@ internal sealed class AccountService(
                 t.Notes,
                 t.IsPublic,
                 t.PublishedAtUtc,
-                // O plano vai tal como está guardado (JSON)
-                Plan = plans.TryGetValue(t.Id, out var content) ? System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(content) : (object?)null,
+                Plan = plans.GetValueOrDefault(t.Id),
             }),
             visitedPlaces = await db.VisitedPlaces.IgnoreQueryFilters().AsNoTracking().Where(p => p.UserId == userId)
                 .OrderByDescending(p => p.Year)

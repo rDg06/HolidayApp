@@ -110,7 +110,7 @@
             @switch (_tab)
             {
                 case PlanTab.Places:
-                    <PlanSection Id="places" Title="Locais a visitar" Wide="true">
+                    <PlanSection Id="places" Title="Atividades e locais" Wide="true">
                         <Info>
                             @{ var toVisit = _plan.Places.Where(p => p.IsVisit).ToList(); }
                             @if (toVisit.Count > 0)
@@ -292,7 +292,7 @@
                                       && string.IsNullOrWhiteSpace(b.Url) && string.IsNullOrWhiteSpace(b.Notes)
                                       && b.Cost is null);
         _plan.Expenses.RemoveAll(e => string.IsNullOrWhiteSpace(e.Description) && e.Planned is null && e.Actual is null);
-        _plan.Days = _days.Where(d => !string.IsNullOrWhiteSpace(d.Place) || !string.IsNullOrWhiteSpace(d.Activities)).ToList();
+        _plan.Days = _days.Where(d => !string.IsNullOrWhiteSpace(d.Place) || !string.IsNullOrWhiteSpace(d.Notes)).ToList();
 
         _errors = VacationPlanValidator.Validate(_plan, _trip!.StartDate, _trip.EndDate).SelectMany(kv => kv.Value).ToList();
         if (_errors.Count > 0)
@@ -416,7 +416,7 @@
             var visits = _plan!.Places.Count(p => p.IsVisit);
             var bookings = _plan.Bookings.Count;
             var tasks = _plan.Tasks.Count;
-            yield return new(PlanTab.Places, "Locais", visits > 0 ? visits.ToString() : null);
+            yield return new(PlanTab.Places, "Atividades", visits > 0 ? visits.ToString() : null);
             yield return new(PlanTab.Bookings, "Reservas", bookings > 0 ? bookings.ToString() : null);
             yield return new(PlanTab.Tasks, "Tarefas", tasks > 0 ? $"{_plan.Tasks.Count(t => t.Done)}/{tasks}" : null);
             yield return new(PlanTab.Budget, "Orçamento", null);
@@ -456,7 +456,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // "Pôr no mapa" numa reserva: o separador Locais abriu, agora há mapa
+        // "Pôr no mapa" numa reserva: o separador das atividades abriu, agora há mapa
         if (_pendingLodging is { } booking && _placeMap is not null)
         {
             _pendingLodging = null;
