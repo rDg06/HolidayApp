@@ -8,6 +8,7 @@ using Npgsql;
 using Testcontainers.PostgreSql;
 using Triply.Application;
 using Triply.Application.Services;
+using Triply.Infrastructure.ExchangeRates;
 using Triply.Infrastructure.Persistence;
 
 namespace Triply.IntegrationTests;
@@ -31,6 +32,9 @@ public sealed class AppFactory : WebApplicationFactory<Program>
 
     /// <summary>Os emails que a API enviou.</summary>
     public FakeMailbox Mailbox { get; } = new();
+
+    /// <summary>O serviço de taxas de câmbio.</summary>
+    public FakeRates Rates { get; } = new();
 
     /// <summary>A pasta dos ficheiros enviados: uma por <see cref="AppFactory"/>, apagada no fim.</summary>
     public string StoragePath { get; } = Path.Combine(Path.GetTempPath(), $"triply-test-{Guid.NewGuid():N}");
@@ -80,7 +84,11 @@ public sealed class AppFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Triply", _connection);
         foreach (var (key, value) in _settings)
             builder.UseSetting(key, value);
-        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Mailbox));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IEmailSender>(Mailbox);
+            services.AddHttpClient(FrankfurterRates.ClientName).ConfigurePrimaryHttpMessageHandler(() => Rates);
+        });
     }
 
     public override async ValueTask DisposeAsync()

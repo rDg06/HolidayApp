@@ -256,6 +256,25 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
     public Task<TripExpensesDto> DeleteExpenseAsync(Guid tripId, Guid expenseId, CancellationToken ct = default) =>
         DeleteAsync<TripExpensesDto>($"api/trips/{tripId}/expenses/{expenseId}", ct);
 
+    public async Task<TripExpensesDto> FillRatesAsync(Guid tripId, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/trips/{tripId}/expenses/fill-rates", null, ct);
+        return await ReadAsync<TripExpensesDto>(response, ct);
+    }
+
+    public async Task<ExchangeRateDto?> GetExchangeRateAsync(string from, string to, DateOnly? date, CancellationToken ct = default)
+    {
+        try
+        {
+            using var response = await http.GetAsync($"api/exchange-rates?from={from}&to={to}{(date is { } day ? $"&date={day:yyyy-MM-dd}" : "")}", ct);
+            return response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<ExchangeRateDto>(ct) : null;
+        }
+        catch (HttpRequestException)
+        {
+            return null; // é só uma sugestão: a taxa pode escrever-se à mão
+        }
+    }
+
     public Task<TripExpensesDto> AddPaymentAsync(Guid tripId, SavePaymentRequest request, CancellationToken ct = default) =>
         SendAsync<SavePaymentRequest, TripExpensesDto>(HttpMethod.Post, $"api/trips/{tripId}/payments", request, ct);
 
