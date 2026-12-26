@@ -1,4 +1,4 @@
-@* O coração e os comentários de uma entrada do feed (uma viagem ou uma publicação) *@
+@* O coração, o guardar e os comentários de uma entrada do feed (uma viagem ou uma publicação) *@
 @inject ICalendarApi Api
 
 <div class="post-actions">
@@ -10,7 +10,15 @@
         </svg>
     </button>
     <span class="post-count" aria-live="polite">@(_likes == 1 ? "1 gosto" : $"{_likes} gostos")</span>
-    @Actions
+    <div class="post-side">
+        @Actions
+        <button type="button" class="@(_saved ? "post-save saved-by-me" : "post-save")" aria-pressed="@(_saved ? "true" : "false")"
+                aria-label="Guardar" title="@(_saved ? "Tirar dos guardados" : "Guardar")" disabled="@_saving" @onclick="ToggleSavedAsync">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M6 4h12v16l-6-4.5L6 20z" />
+            </svg>
+        </button>
+    </div>
 </div>
 
 @ChildContent
@@ -65,8 +73,12 @@
     // Os valores iniciais: a partir daí, este componente é que os atualiza
     [Parameter] public int Likes { get; set; }
     [Parameter] public bool LikedByMe { get; set; }
+    [Parameter] public bool SavedByMe { get; set; }
     [Parameter] public int CommentCount { get; set; }
     [Parameter] public IReadOnlyList<CommentDto> LatestComments { get; set; } = [];
+
+    /// <summary>Chamado depois de guardar (true) ou de deixar de guardar (false).</summary>
+    [Parameter] public EventCallback<bool> SavedChanged { get; set; }
 
     /// <summary>O que aparece à direita do coração.</summary>
     [Parameter] public RenderFragment? Actions { get; set; }
@@ -77,6 +89,8 @@
     private int _likes;
     private bool _likedByMe;
     private bool _liking;
+    private bool _saved;
+    private bool _saving;
 
     private List<CommentDto> _comments = [];
     private int _commentCount;
@@ -89,6 +103,7 @@
     {
         _likes = Likes;
         _likedByMe = LikedByMe;
+        _saved = SavedByMe;
         _comments = [.. LatestComments];
         _commentCount = CommentCount;
     }
@@ -115,6 +130,28 @@
         finally
         {
             _liking = false;
+        }
+    }
+
+    /// <summary>Como o coração: muda logo e volta atrás se o servidor recusar.</summary>
+    private async Task ToggleSavedAsync()
+    {
+        _saved = !_saved;
+        _saving = true;
+        _error = null;
+        try
+        {
+            await Api.SetSavedAsync(Kind, Id, _saved);
+            await SavedChanged.InvokeAsync(_saved);
+        }
+        catch (Exception ex)
+        {
+            _saved = !_saved;
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
         }
     }
 

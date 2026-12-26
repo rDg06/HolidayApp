@@ -54,6 +54,10 @@ public sealed class TriplyDbContext(DbContextOptions<TriplyDbContext> options, I
     /// <summary>Quem segue quem, incluindo os pedidos por aceitar.</summary>
     public DbSet<Follow> Follows => Set<Follow>();
 
+    /// <summary>O que cada pessoa guardou para ver mais tarde.</summary>
+    public DbSet<SavedPost> SavedPosts => Set<SavedPost>();
+    public DbSet<SavedTrip> SavedTrips => Set<SavedTrip>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Primeiro as tabelas do Identity, depois as configurações da aplicação

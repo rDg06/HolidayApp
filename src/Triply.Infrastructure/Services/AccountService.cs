@@ -280,6 +280,14 @@ internal sealed class AccountService(
                 .OrderBy(l => l.CreatedAtUtc)
                 .Select(l => new { l.PostId, l.CreatedAtUtc })
                 .ToListAsync(ct),
+            savedPosts = await db.SavedPosts.AsNoTracking().Where(s => s.UserId == userId)
+                .OrderBy(s => s.CreatedAtUtc)
+                .Select(s => new { s.PostId, s.CreatedAtUtc })
+                .ToListAsync(ct),
+            savedTrips = await db.SavedTrips.AsNoTracking().Where(s => s.UserId == userId)
+                .OrderBy(s => s.CreatedAtUtc)
+                .Select(s => new { TripId = s.EventId, s.CreatedAtUtc })
+                .ToListAsync(ct),
             // O que escrevi e de que gostei nas viagens (minhas e dos outros)
             comments = await db.TripComments.AsNoTracking().Where(c => c.UserId == userId)
                 .OrderBy(c => c.CreatedAtUtc)

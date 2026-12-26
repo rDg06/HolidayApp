@@ -170,6 +170,8 @@ internal sealed class PostService(TriplyDbContext db, TripAccess access, IFileSt
         var people = await access.PeopleAsync(
             posts.Select(p => p.UserId).Concat(latest.Values.SelectMany(list => list).Select(c => c.UserId)), ct);
 
+        var saved = (await db.SavedPosts.Where(s => s.UserId == me && ids.Contains(s.PostId)).Select(s => s.PostId).ToListAsync(ct)).ToHashSet();
+
         var result = new Dictionary<Guid, PostDto>();
         foreach (var post in posts)
         {
@@ -189,12 +191,38 @@ internal sealed class PostService(TriplyDbContext db, TripAccess access, IFileSt
                 like?.Count ?? 0,
                 like?.Mine ?? false,
                 commentCounts.GetValueOrDefault(post.Id),
-                latest.GetValueOrDefault(post.Id)?.Select(c => ToDto(c, post.UserId, people)).ToList() ?? []);
+                latest.GetValueOrDefault(post.Id)?.Select(c => ToDto(c, post.UserId, people)).ToList() ?? [],
+                saved.Contains(post.Id));
         }
         return result;
     }
 
-    // ---------- Gostos e comentários ----------
+    // ---------- Guardar, gostos e comentários ----------
+
+    public async Task<bool> SetSavedAsync(Guid id, bool saved, CancellationToken ct = default)
+    {
+        if (await FindAsync(id, ct) is null)
+            return false;
+
+        var me = access.Me;
+        if (!saved)
+        {
+            await db.SavedPosts.Where(s => s.PostId == id && s.UserId == me).ExecuteDeleteAsync(ct);
+        }
+        else if (!await db.SavedPosts.AnyAsync(s => s.PostId == id && s.UserId == me, ct))
+        {
+            db.SavedPosts.Add(new SavedPost { PostId = id, UserId = me });
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                db.ChangeTracker.Clear(); // dois toques ao mesmo tempo: a chave só deixa ficar um
+            }
+        }
+        return true;
+    }
 
     public async Task<LikesDto?> SetLikeAsync(Guid id, bool like, CancellationToken ct = default)
     {

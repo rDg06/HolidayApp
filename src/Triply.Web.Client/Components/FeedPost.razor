@@ -33,7 +33,7 @@
         </div>
     </a>
 
-    <PostReactions Kind="FeedKind.Trip" Id="Trip.Id" Likes="Trip.Likes" LikedByMe="Trip.LikedByMe"
+    <PostReactions Kind="FeedKind.Trip" Id="Trip.Id" Likes="Trip.Likes" LikedByMe="Trip.LikedByMe" SavedByMe="Trip.SavedByMe" SavedChanged="SavedChanged"
                    CommentCount="Trip.CommentCount" LatestComments="Trip.LatestComments">
         <Actions><a class="post-open" href="@TripHref">Ver viagem →</a></Actions>
     </PostReactions>
@@ -41,6 +41,9 @@
 
 @code {
     [Parameter, EditorRequired] public FeedTripDto Trip { get; set; } = default!;
+
+    /// <summary>Chamado depois de guardar (true) ou de deixar de guardar (false).</summary>
+    [Parameter] public EventCallback<bool> SavedChanged { get; set; }
 
     private int _mapPlaces;
     private ElementReference _mapElement;

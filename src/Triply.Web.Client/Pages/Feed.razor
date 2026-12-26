@@ -1,4 +1,4 @@
-@* O feed: as publicações e as viagens públicas de toda a gente ou de quem sigo, das mais recentes para as mais antigas *@
+@* O feed: as publicações e as viagens públicas de toda a gente ou de quem sigo, e as que guardei, das mais recentes para as mais antigas *@
 @page "/feed"
 @inject ICalendarApi Api
 
@@ -26,11 +26,12 @@
     }
 
     <nav class="feed-views" aria-label="O que mostrar no feed">
-        <a class="feed-view" href="feed" aria-current="@(OnlyFollowing ? null : "page")">Toda a gente</a>
+        <a class="feed-view" href="feed" aria-current="@(OnlyFollowing || OnlySaved ? null : "page")">Toda a gente</a>
         <a class="feed-view" href="feed?view=following" aria-current="@(OnlyFollowing ? "page" : null)">Quem sigo</a>
+        <a class="feed-view" href="feed?view=saved" aria-current="@(OnlySaved ? "page" : null)">Guardados</a>
     </nav>
 
-    <TripFeed @key="OnlyFollowing" Following="OnlyFollowing">
+    <TripFeed @key="(OnlyFollowing, OnlySaved)" Following="OnlyFollowing" Saved="OnlySaved">
         <Empty>
             @if (OnlyFollowing)
             {
@@ -39,22 +40,30 @@
                     <Actions><a class="btn" href="feed">Ver toda a gente</a></Actions>
                 </EmptyState>
             }
+            else if (OnlySaved)
+            {
+                <EmptyState Title="Ainda não guardaste nada">
+                    <ChildContent>Carrega no marcador de uma publicação ou viagem para a encontrares aqui. Só tu vês o que guardas.</ChildContent>
+                    <Actions><a class="btn" href="feed">Ver o feed</a></Actions>
+                </EmptyState>
+            }
             else
             {
-            <EmptyState Title="Ainda não há publicações">
-                <ChildContent>Publica fotografias, ou abre uma das tuas viagens e põe-na <strong>Pública</strong> para aparecer aqui.</ChildContent>
-                <Actions><a class="btn" href="trips">As minhas viagens</a></Actions>
-            </EmptyState>
+                <EmptyState Title="Ainda não há publicações">
+                    <ChildContent>Publica fotografias, ou abre uma das tuas viagens e põe-na <strong>Pública</strong> para aparecer aqui.</ChildContent>
+                    <Actions><a class="btn" href="trips">As minhas viagens</a></Actions>
+                </EmptyState>
             }
         </Empty>
     </TripFeed>
 </div>
 
 @code {
-    /// <summary>"following": só de quem sigo. No endereço, para o "voltar" do browser funcionar.</summary>
+    /// <summary>"following": só de quem sigo; "saved": o que guardei. No endereço, para o "voltar" do browser funcionar.</summary>
     [SupplyParameterFromQuery] public string? View { get; set; }
 
     private bool OnlyFollowing => View == "following";
+    private bool OnlySaved => View == "saved";
 
     private AccountDto? _me;
 

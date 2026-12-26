@@ -12,7 +12,18 @@ public static class FeedEndpoints
             Results.Ok(await service.GetFeedAsync(skip ?? 0, user, following ?? false, ct)))
             .WithTags("Feed");
 
+        // GET /api/saved?skip=0 — o que guardei, uma página de cada vez
+        api.MapGet("/saved", async (int? skip, IFeedService service, CancellationToken ct) =>
+            Results.Ok(await service.GetSavedAsync(skip ?? 0, ct)))
+            .WithTags("Feed");
+
         var trip = api.MapGroup("/events/{id:guid}").WithTags("Feed");
+
+        // PUT /api/events/{id}/save — guarda para ver mais tarde; DELETE — deixa de guardar
+        trip.MapPut("/save", async (Guid id, IFeedService service, CancellationToken ct) =>
+            await service.SetSavedAsync(id, true, ct) ? Results.NoContent() : Results.NotFound());
+        trip.MapDelete("/save", async (Guid id, IFeedService service, CancellationToken ct) =>
+            await service.SetSavedAsync(id, false, ct) ? Results.NoContent() : Results.NotFound());
 
         // PUT /api/events/{id}/like — I like it; DELETE — I no longer like it
         trip.MapPut("/like", async (Guid id, IFeedService service, CancellationToken ct) =>

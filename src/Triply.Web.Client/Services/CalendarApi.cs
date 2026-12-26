@@ -150,6 +150,16 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
     /// <summary>As viagens e as publicações têm as mesmas rotas para gostos e comentários.</summary>
     private static string FeedUrl(FeedKind kind, Guid id) => kind == FeedKind.Post ? $"api/posts/{id}" : $"api/events/{id}";
 
+    public Task<FeedPageDto> GetSavedAsync(int skip, CancellationToken ct = default) =>
+        GetAsync<FeedPageDto>($"api/saved?skip={skip}", ct);
+
+    public async Task SetSavedAsync(FeedKind kind, Guid id, bool saved, CancellationToken ct = default)
+    {
+        var url = $"{FeedUrl(kind, id)}/save";
+        using var response = saved ? await http.PutAsync(url, null, ct) : await http.DeleteAsync(url, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
     public async Task<LikesDto> SetLikeAsync(FeedKind kind, Guid id, bool like, CancellationToken ct = default)
     {
         var url = $"{FeedUrl(kind, id)}/like";

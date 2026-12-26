@@ -31,7 +31,11 @@ public static class PostEndpoints
         posts.MapDelete("/{id:guid}", async (Guid id, IPostService service, CancellationToken ct) =>
             await service.DeleteAsync(id, ct) ? Results.NoContent() : Results.NotFound());
 
-        // Gostos e comentários: as mesmas rotas das viagens (ver FeedEndpoints)
+        // Guardar, gostos e comentários: as mesmas rotas das viagens (ver FeedEndpoints)
+        posts.MapPut("/{id:guid}/save", async (Guid id, IPostService service, CancellationToken ct) =>
+            await service.SetSavedAsync(id, true, ct) ? Results.NoContent() : Results.NotFound());
+        posts.MapDelete("/{id:guid}/save", async (Guid id, IPostService service, CancellationToken ct) =>
+            await service.SetSavedAsync(id, false, ct) ? Results.NoContent() : Results.NotFound());
         posts.MapPut("/{id:guid}/like", async (Guid id, IPostService service, CancellationToken ct) =>
             await service.SetLikeAsync(id, true, ct) is { } likes ? Results.Ok(likes) : Results.NotFound());
         posts.MapDelete("/{id:guid}/like", async (Guid id, IPostService service, CancellationToken ct) =>

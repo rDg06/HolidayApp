@@ -70,6 +70,12 @@ public interface ICalendarApi
     Task<AccountDto> SetAvatarAsync(Stream image, CancellationToken ct = default);
     Task<AccountDto> RemoveAvatarAsync(CancellationToken ct = default);
 
+    /// <summary>O que guardei para ver mais tarde.</summary>
+    Task<FeedPageDto> GetSavedAsync(int skip, CancellationToken ct = default);
+
+    /// <summary>Guarda, ou deixa de guardar.</summary>
+    Task SetSavedAsync(FeedKind kind, Guid id, bool saved, CancellationToken ct = default);
+
     /// <summary>Dá ou retira o meu gosto.</summary>
     Task<LikesDto> SetLikeAsync(FeedKind kind, Guid id, bool like, CancellationToken ct = default);
 
