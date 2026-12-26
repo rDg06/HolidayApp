@@ -51,6 +51,9 @@ public sealed class TriplyDbContext(DbContextOptions<TriplyDbContext> options, I
     public DbSet<PostLike> PostLikes => Set<PostLike>();
     public DbSet<PostComment> PostComments => Set<PostComment>();
 
+    /// <summary>Quem segue quem, incluindo os pedidos por aceitar.</summary>
+    public DbSet<Follow> Follows => Set<Follow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Primeiro as tabelas do Identity, depois as configurações da aplicação

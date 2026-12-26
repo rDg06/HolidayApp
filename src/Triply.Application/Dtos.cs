@@ -224,13 +224,16 @@ public sealed record AccountDto(string Name, string Email, string? Username = nu
     string? Bio = null, string? CountryCode = null, string? AvatarUrl = null)
 {
     public PrivacyDto Privacy { get; init; } = new();
+
+    /// <summary>Quantas pessoas pediram para me seguir e esperam resposta.</summary>
+    public int FollowRequests { get; init; }
 }
 
 /// <summary>
 /// Opções de privacidade. "Pessoas de confiança" são as que o próprio adicionou às suas viagens. Ser
 /// adicionado por alguém não conta, porque qualquer desconhecido o pode fazer.
 /// </summary>
-/// <param name="PrivateProfile">Só as pessoas de confiança veem a biografia, o país, as publicações e as viagens públicas.</param>
+/// <param name="PrivateProfile">Só os seguidores aceites e as pessoas de confiança veem a biografia, o país, as publicações e as viagens públicas.</param>
 /// <param name="HideFromEmailSearch">Não aparecer a quem procura pelo email.</param>
 /// <param name="OnlyTrustedCanAdd">Só as pessoas de confiança me podem adicionar a viagens.</param>
 public sealed record PrivacyDto(bool PrivateProfile = false, bool HideFromEmailSearch = false, bool OnlyTrustedCanAdd = false);
@@ -265,7 +268,19 @@ public sealed record ProfileDto(
     string? AvatarUrl = null,
     bool IsPrivate = false,
     bool IsHidden = false,
-    int Posts = 0);
+    int Posts = 0,
+    int Followers = 0,
+    int Following = 0,
+    FollowState Follow = FollowState.None);
+
+/// <summary>Se sigo alguém: não, à espera que aceite o pedido, ou sim.</summary>
+public enum FollowState { None, Requested, Following }
+
+/// <summary>Como ficou, depois de seguir ou deixar de seguir.</summary>
+public sealed record FollowDto(FollowState State);
+
+/// <summary>Uma página de pessoas. <see cref="HasMore"/>: há mais para carregar.</summary>
+public sealed record PeoplePageDto(IReadOnlyList<PersonDto> People, bool HasMore);
 
 /// <summary>Mudar de email: pede a password atual. Só muda depois de confirmado o email novo.</summary>
 public sealed record ChangeEmailRequest(string NewEmail, string Password);
@@ -304,7 +319,7 @@ public sealed record TripSharingDto(
     PersonDto Owner,
     IReadOnlyList<TripMemberDto> Members)
 {
-    /// <summary>O dono tem o perfil privado: mesmo pública, a viagem só é vista pelas pessoas de confiança dele.</summary>
+    /// <summary>O dono tem o perfil privado: mesmo pública, a viagem só é vista pelos seguidores que aceitou e pelas pessoas de confiança dele.</summary>
     public bool OwnerIsPrivate { get; init; }
 
     public bool IsOwner => MyRole == TripRole.Owner;

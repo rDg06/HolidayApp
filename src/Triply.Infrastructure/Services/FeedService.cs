@@ -17,7 +17,7 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
     /// <summary>Places sent for each trip's map (enough to see the trip; keeps the feed light).</summary>
     private const int MapPlaces = 60;
 
-    public async Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default)
+    public async Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, bool following = false, CancellationToken ct = default)
     {
         var visiblePeople = access.VisiblePeople();
         var publicTrips = db.Events.IgnoreQueryFilters().AsNoTracking()
@@ -28,6 +28,13 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
             var name = AccountValidator.NormaliseUsername(username).ToUpperInvariant();
             publicTrips = publicTrips.Where(e => db.Users.Any(u => u.Id == e.UserId && u.NormalizedUserName == name));
             visiblePosts = visiblePosts.Where(p => db.Users.Any(u => u.Id == p.UserId && u.NormalizedUserName == name));
+        }
+
+        if (following)
+        {
+            var followed = access.PeopleIFollow();
+            publicTrips = publicTrips.Where(e => followed.Contains(e.UserId));
+            visiblePosts = visiblePosts.Where(p => followed.Contains(p.UserId));
         }
 
         // Primeiro só os ids e as datas, com as viagens e as publicações misturadas; depois carrega-se

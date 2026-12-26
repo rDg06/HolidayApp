@@ -101,6 +101,7 @@ public static class DependencyInjection
         services.AddScoped<IPostService>(sp => sp.GetRequiredService<PostService>());
         services.AddHostedService<DraftPhotoCleaner>();
         services.AddScoped<IFeedService, FeedService>();
+        services.AddScoped<IFollowService, FollowService>();
         services.AddSingleton(TimeProvider.System);
 
         return services;

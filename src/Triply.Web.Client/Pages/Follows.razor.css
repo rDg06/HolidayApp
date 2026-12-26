@@ -1,0 +1,4 @@
+.follows-page { max-width: 620px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.follows-page h1 { font-size: 1.8rem; letter-spacing: -0.02em; }
+.follow-requests { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.follow-requests h2 { font-size: 1.05rem; }

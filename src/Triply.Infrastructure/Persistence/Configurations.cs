@@ -216,3 +216,18 @@ internal sealed class PostCommentConfiguration : IEntityTypeConfiguration<PostCo
         builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+internal sealed class FollowConfiguration : IEntityTypeConfiguration<Follow>
+{
+    public void Configure(EntityTypeBuilder<Follow> builder)
+    {
+        builder.ToTable("Follows", t => t.HasCheckConstraint("CK_Follows_NotSelf", "\"FollowerId\" <> \"FollowingId\""));
+        builder.HasKey(f => new { f.FollowerId, f.FollowingId });
+
+        // Os seguidores de alguém e os pedidos que tem por responder
+        builder.HasIndex(f => new { f.FollowingId, f.IsApproved, f.CreatedAtUtc });
+
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(f => f.FollowerId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(f => f.FollowingId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

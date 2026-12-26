@@ -72,8 +72,9 @@ Browser ──► Triply.Web (Blazor Web App, Interactive Auto) ──/api──
     por quem as enviou e são apagadas ao fim de 24 horas (`DraftPhotoCleaner`).
 - **Privacidade verificada num só sítio.** O `TripAccess` decide quem vê cada viagem e cada perfil, e
   é usado pelo feed, pelos perfis, pelos planos e pelos comentários. Num perfil privado, as
-  publicações e as viagens públicas só são vistas por quem o dono já adicionou a uma viagem dele. Ser adicionado por alguém
-  não conta: senão, qualquer desconhecido abria um perfil privado.
+  publicações e as viagens públicas só são vistas pelos seguidores que o dono aceitou e por quem ele já
+  adicionou a uma viagem dele. Ser adicionado por alguém não conta: senão, qualquer desconhecido
+  abria um perfil privado.
 - **Sem MediatR nem repositórios genéricos.** Os serviços usam o `DbContext` diretamente, com
   filtros globais por utilizador e verificação de acesso (`TripAccess`) contra IDOR.
 
@@ -232,6 +233,9 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
   quiser, a viagem de que falam. O nome de uma viagem privada só aparece a quem a pode ver.
 - **Perfis** (`/profile/{username}`): quem é a pessoa, o que publicou e as viagens que tornou públicas. Como o feed,
   só os vê quem tem conta.
+- **Seguidores**: seguir pessoas a partir do perfil, ver as listas (`/profile/{username}/followers` e
+  `/following`) e ter um feed só de quem se segue (`/feed?view=following`). Num perfil privado, seguir
+  é um pedido que o dono aceita ou recusa.
 - **Termos de utilização e política de privacidade** (`/terms`, `/privacy`). Descrevem o que a
   aplicação faz hoje; convém um jurista revê-los antes do lançamento.
 - **Viagens** (`/trips`), cada uma com:
@@ -292,6 +296,10 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | POST | `/api/me/email` | Pedir para mudar de email (envia um link ao endereço novo) |
 | POST | `/api/auth/confirm-email-change` | Passar a usar o email novo |
 | GET | `/api/profiles/{username}` | O perfil de alguém |
+| PUT / DELETE | `/api/profiles/{username}/follow` | Seguir, ou pedir para seguir um perfil privado / deixar de seguir |
+| GET | `/api/profiles/{username}/followers`, `/following` | Os seguidores / quem a pessoa segue (só quem pode ver o perfil) |
+| GET | `/api/me/follow-requests` | Os pedidos para me seguirem |
+| PUT / DELETE | `/api/me/followers/{username}` | Aceitar um pedido / recusá-lo ou tirar um seguidor |
 | GET | `/api/me/export` | Descarregar os meus dados (JSON) |
 | GET | `/api/events?year=2026` | Entradas do ano |
 | GET / POST / PUT / DELETE | `/api/events/{id}` | Uma entrada |
@@ -303,7 +311,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | GET / PUT | `/api/events/{id}/sharing` | Quem vê a viagem / pública ou privada (dono) |
 | POST | `/api/events/{id}/sharing/members` | Adicionar alguém por email ou nome de utilizador (dono) |
 | PUT / DELETE | `/api/events/{id}/sharing/members/{username}` | Pode editar ou só ver (dono) / tirar alguém ou sair |
-| GET | `/api/feed?skip=0&user=ana` | O feed: publicações e viagens públicas, 10 de cada vez (`user`: só as de uma pessoa) |
+| GET | `/api/feed?skip=0&user=ana` | O feed: publicações e viagens públicas, 10 de cada vez (`user`: só as de uma pessoa; `following=true`: só de quem sigo) |
 | PUT / DELETE | `/api/events/{id}/like` | Gostar / deixar de gostar |
 | GET / POST | `/api/events/{id}/comments` | Comentários / escrever um |
 | DELETE | `/api/events/{id}/comments/{commentId}` | Apagar um comentário (o autor ou o dono da viagem) |
@@ -323,7 +331,7 @@ As fases estão descritas na secção 16 da especificação.
 | --- | --- |
 | 1. Fundação | **Concluída**: solução Triply, PostgreSQL, Identity, Blazor Web App (Interactive Auto), BFF, layout, Docker e CI. |
 | 2. Utilizadores | **Concluída**: confirmação de email, recuperação de password, mudança de email, perfis, avatar, privacidade e páginas legais. |
-| 3. Rede social | **Em curso**: publicações com fotografias, gostos e comentários já feitos. Faltam os seguidores e os guardados. |
+| 3. Rede social | **Em curso**: publicações com fotografias, gostos, comentários e seguidores já feitos. Faltam os guardados. |
 | 4. Viagens | Entidade `Trip` própria (a substituir as entradas de férias), destinos, itinerário por dias e participantes. |
 | 5. Gestão financeira | `Expense` e `Budget` em tabelas próprias, várias moedas e partilha de custos. |
 | 6–8 | Descoberta, comunidade e lançamento. |

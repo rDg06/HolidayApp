@@ -87,8 +87,36 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
         await EnsureSuccessAsync(response, ct);
     }
 
-    public Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default) =>
-        GetAsync<FeedPageDto>($"api/feed?skip={skip}" + (username is null ? "" : $"&user={Uri.EscapeDataString(username)}"), ct);
+    public Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, bool following = false, CancellationToken ct = default) =>
+        GetAsync<FeedPageDto>($"api/feed?skip={skip}" + (username is null ? "" : $"&user={Uri.EscapeDataString(username)}")
+            + (following ? "&following=true" : ""), ct);
+
+    private static string ProfileUrl(string username) => $"api/profiles/{Uri.EscapeDataString(username)}";
+
+    public async Task<FollowDto> SetFollowAsync(string username, bool follow, CancellationToken ct = default)
+    {
+        var url = $"{ProfileUrl(username)}/follow";
+        using var response = follow ? await http.PutAsync(url, null, ct) : await http.DeleteAsync(url, ct);
+        return await ReadAsync<FollowDto>(response, ct);
+    }
+
+    public Task<PeoplePageDto> GetFollowersAsync(string username, int skip, CancellationToken ct = default) =>
+        GetAsync<PeoplePageDto>($"{ProfileUrl(username)}/followers?skip={skip}", ct);
+
+    public Task<PeoplePageDto> GetFollowingAsync(string username, int skip, CancellationToken ct = default) =>
+        GetAsync<PeoplePageDto>($"{ProfileUrl(username)}/following?skip={skip}", ct);
+
+    public Task<PeoplePageDto> GetFollowRequestsAsync(int skip, CancellationToken ct = default) =>
+        GetAsync<PeoplePageDto>($"api/me/follow-requests?skip={skip}", ct);
+
+    public async Task AcceptFollowerAsync(string username, CancellationToken ct = default)
+    {
+        using var response = await http.PutAsync($"api/me/followers/{Uri.EscapeDataString(username)}", null, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
+    public Task RemoveFollowerAsync(string username, CancellationToken ct = default) =>
+        DeleteAsync($"api/me/followers/{Uri.EscapeDataString(username)}", ct);
 
     public async Task<ProfileDto?> GetProfileAsync(string username, CancellationToken ct = default)
     {

@@ -7,9 +7,9 @@ public static class FeedEndpoints
 {
     public static RouteGroupBuilder MapFeedEndpoints(this RouteGroupBuilder api)
     {
-        // GET /api/feed?skip=0&user=ana — viagens públicas e publicações (de toda a gente ou de uma pessoa), uma página de cada vez
-        api.MapGet("/feed", async (int? skip, string? user, IFeedService service, CancellationToken ct) =>
-            Results.Ok(await service.GetFeedAsync(skip ?? 0, user, ct)))
+        // GET /api/feed?skip=0&user=ana&following=true — viagens públicas e publicações (de toda a gente, de uma pessoa ou de quem sigo), uma página de cada vez
+        api.MapGet("/feed", async (int? skip, string? user, bool? following, IFeedService service, CancellationToken ct) =>
+            Results.Ok(await service.GetFeedAsync(skip ?? 0, user, following ?? false, ct)))
             .WithTags("Feed");
 
         var trip = api.MapGroup("/events/{id:guid}").WithTags("Feed");
