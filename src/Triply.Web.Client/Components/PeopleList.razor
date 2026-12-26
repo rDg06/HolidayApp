@@ -1,0 +1,83 @@
+@* Lista de pessoas, com "ver mais" e, se for preciso, botões em cada uma *@
+
+<div class="people">
+    @if (_people.Count > 0)
+    {
+        <ul class="plain-list people-list" aria-label="@Label">
+            @foreach (var person in _people)
+            {
+                <li @key="person.Username" class="people-row">
+                    <a class="people-person" href="profile/@person.Username">
+                        <UserAvatar Name="@person.Name" Url="@person.AvatarUrl" />
+                        <span>
+                            <strong>@person.Name</strong>
+                            <span class="muted small">@@@person.Username</span>
+                        </span>
+                    </a>
+                    @if (Actions is not null)
+                    {
+                        <div class="people-actions">@Actions(person)</div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    else if (_loading)
+    {
+        <p class="muted">A carregar…</p>
+    }
+    else if (_error is null)
+    {
+        <p class="muted">@EmptyText</p>
+    }
+
+    @if (_error is not null)
+    {
+        <div class="alert" role="alert">
+            <span>@_error</span>
+            <button type="button" class="btn ghost small" @onclick="LoadMoreAsync">Tentar outra vez</button>
+        </div>
+    }
+    else if (_hasMore)
+    {
+        <button type="button" class="btn people-more" disabled="@_loading" @onclick="LoadMoreAsync">@(_loading ? "A carregar…" : "Ver mais")</button>
+    }
+</div>
+
+@code {
+    /// <summary>Carrega uma página, a partir desta posição.</summary>
+    [Parameter, EditorRequired] public Func<int, Task<PeoplePageDto>> Load { get; set; } = default!;
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string EmptyText { get; set; } = "";
+    [Parameter] public RenderFragment<PersonDto>? Actions { get; set; }
+
+    private readonly List<PersonDto> _people = [];
+    private bool _hasMore;
+    private bool _loading;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadMoreAsync();
+
+    private async Task LoadMoreAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var page = await Load(_people.Count);
+
+            // Uma pessoa nova empurra as outras: nunca mostrar a mesma duas vezes
+            var shown = _people.Select(p => p.Username).ToHashSet();
+            _people.AddRange(page.People.Where(p => shown.Add(p.Username)));
+            _hasMore = page.HasMore;
+        }
+        catch (Exception ex)
+        {
+            _error = $"Não foi possível carregar a lista. {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

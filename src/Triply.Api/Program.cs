@@ -50,6 +50,7 @@ api.MapSharingEndpoints();
 api.MapFeedEndpoints();
 api.MapPostEndpoints();
 api.MapProfileEndpoints();
+api.MapFollowEndpoints();
 api.MapFileEndpoints();
 
 app.Run();

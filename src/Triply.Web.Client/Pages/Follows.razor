@@ -1,0 +1,154 @@
+@* Os seguidores de alguém e quem essa pessoa segue. Na minha página, também os pedidos por responder. *@
+@page "/profile/{Username}/{List}"
+@inject ICalendarApi Api
+
+<PageTitle>@Title · Triply</PageTitle>
+
+<div class="follows-page">
+    <a class="back-link" href="profile/@Username">← @@@Username</a>
+    <h1>@Title</h1>
+
+    @if (_profile is { IsHidden: false } profile)
+    {
+        @if (_error is not null)
+        {
+            <p class="form-errors" role="alert">@_error</p>
+        }
+
+        @if (profile.IsMe && !IsFollowing && _requests > 0)
+        {
+            <section class="card follow-requests" aria-labelledby="requests-title">
+                <h2 id="requests-title">Pedidos para te seguir</h2>
+                <PeopleList @key="@($"requests-{_version}")" Label="Pedidos para te seguir" EmptyText="Não há pedidos por responder." Load="@(skip => Api.GetFollowRequestsAsync(skip))">
+                    <Actions Context="person">
+                        <button type="button" class="btn primary small" disabled="@_busy" @onclick="() => AcceptAsync(person)">Aceitar</button>
+                        <button type="button" class="btn small" disabled="@_busy" @onclick="() => RemoveAsync(person, isRequest: true)">Recusar</button>
+                    </Actions>
+                </PeopleList>
+            </section>
+        }
+
+        <section class="card" aria-label="@Title">
+            @if (IsFollowing)
+            {
+                <PeopleList @key="@($"following-{Username}")" Label="@Title" EmptyText="@(profile.IsMe ? "Ainda não segues ninguém." : "Ainda não segue ninguém.")"
+                            Load="@(skip => Api.GetFollowingAsync(Username, skip))" />
+            }
+            else
+            {
+                <PeopleList @key="@($"followers-{Username}-{_version}")" Label="@Title" EmptyText="Ainda sem seguidores."
+                            Load="@(skip => Api.GetFollowersAsync(Username, skip))" Actions="@(profile.IsMe ? FollowerActions : null)" />
+            }
+        </section>
+    }
+    else if (_loadError is not null)
+    {
+        <div class="alert" role="alert">
+            <span>@_loadError</span>
+            <button type="button" class="btn ghost small" @onclick="LoadAsync">Tentar outra vez</button>
+        </div>
+    }
+    else if (_loading)
+    {
+        <p class="muted">A carregar…</p>
+    }
+    else
+    {
+        <EmptyState Title="@(_profile is null ? "Não encontrámos este perfil" : "Este perfil é privado")">
+            <ChildContent>@(_profile is null ? "O nome de utilizador pode ter mudado, ou a conta já não existe." : "Só os seguidores aceites podem ver esta lista.")</ChildContent>
+        </EmptyState>
+    }
+</div>
+
+@code {
+    [Parameter] public string Username { get; set; } = "";
+    /// <summary>"following": quem a pessoa segue. Outro valor: os seguidores. (O router do Blazor não valida com regex.)</summary>
+    [Parameter] public string List { get; set; } = "";
+
+    private ProfileDto? _profile;
+    private int _requests;
+    private string? _loaded;
+    private bool _loading = true;
+    private string? _loadError;
+    private bool _busy;
+    private string? _error;
+    private string? _confirming;
+
+    /// <summary>Muda depois de aceitar ou tirar alguém, para as listas voltarem a carregar.</summary>
+    private int _version;
+
+    private bool IsFollowing => List == "following";
+    private string Title => IsFollowing ? "A seguir" : "Seguidores";
+
+    private RenderFragment<PersonDto> FollowerActions => person =>
+        @<button type="button" class="btn small @(_confirming == person.Username ? "danger" : "ghost")" disabled="@_busy" @onclick="() => RemoveAsync(person, isRequest: false)">
+            @(_confirming == person.Username ? "Confirmar: remover" : "Remover")
+        </button>;
+
+    protected override Task OnParametersSetAsync() => _loaded == Username ? Task.CompletedTask : LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var username = _loaded = Username;
+        (_profile, _loadError, _loading) = (null, null, true);
+        try
+        {
+            var profile = await Api.GetProfileAsync(username);
+            var requests = profile is { IsMe: true } ? (await Api.GetMeAsync())?.FollowRequests ?? 0 : 0;
+            if (username == Username)
+                (_profile, _requests) = (profile, requests);
+        }
+        catch (Exception ex)
+        {
+            if (username == Username)
+                _loadError = $"Não foi possível carregar o perfil. {ex.Message}";
+        }
+        finally
+        {
+            if (username == Username)
+                _loading = false;
+        }
+    }
+
+    private Task AcceptAsync(PersonDto person) => RunAsync(async () =>
+    {
+        await Api.AcceptFollowerAsync(person.Username);
+        _requests--;
+    });
+
+    private async Task RemoveAsync(PersonDto person, bool isRequest)
+    {
+        if (!isRequest && _confirming != person.Username)
+        {
+            _confirming = person.Username;
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            await Api.RemoveFollowerAsync(person.Username);
+            if (isRequest)
+                _requests--;
+        });
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _confirming = null;
+            _version++; // também depois de um erro: a pessoa pode ter cancelado o pedido entretanto
+        }
+    }
+}

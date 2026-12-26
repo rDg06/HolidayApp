@@ -12,7 +12,8 @@ public interface IFeedService
 {
     /// <summary>A page of the feed: skips the first <paramref name="skip"/> trips.</summary>
     /// <param name="username">Só as viagens públicas desta pessoa. Null: as de toda a gente.</param>
-    Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default);
+    /// <param name="following">Só de quem eu sigo.</param>
+    Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, bool following = false, CancellationToken ct = default);
 
     /// <summary>Likes or unlikes the trip. Null if I cannot see it.</summary>
     Task<LikesDto?> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default);

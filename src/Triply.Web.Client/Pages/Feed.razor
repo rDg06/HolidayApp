@@ -1,4 +1,4 @@
-@* O feed: as publicações e as viagens públicas de toda a gente, das mais recentes para as mais antigas *@
+@* O feed: as publicações e as viagens públicas de toda a gente ou de quem sigo, das mais recentes para as mais antigas *@
 @page "/feed"
 @inject ICalendarApi Api
 
@@ -18,20 +18,47 @@
         <ConfirmEmailNotice Email="@_me.Email" />
     }
 
-    <TripFeed>
+    @if (_me is { FollowRequests: > 0, Username: { } username })
+    {
+        <a class="card feed-requests" href="profile/@username/followers">
+            @(_me.FollowRequests == 1 ? "1 pessoa quer seguir-te" : $"{_me.FollowRequests} pessoas querem seguir-te") →
+        </a>
+    }
+
+    <nav class="feed-views" aria-label="O que mostrar no feed">
+        <a class="feed-view" href="feed" aria-current="@(OnlyFollowing ? null : "page")">Toda a gente</a>
+        <a class="feed-view" href="feed?view=following" aria-current="@(OnlyFollowing ? "page" : null)">Quem sigo</a>
+    </nav>
+
+    <TripFeed @key="OnlyFollowing" Following="OnlyFollowing">
         <Empty>
+            @if (OnlyFollowing)
+            {
+                <EmptyState Title="Ainda não há nada de quem segues">
+                    <ChildContent>Abre o perfil de alguém e carrega em <strong>Seguir</strong>: o que essa pessoa publicar aparece aqui.</ChildContent>
+                    <Actions><a class="btn" href="feed">Ver toda a gente</a></Actions>
+                </EmptyState>
+            }
+            else
+            {
             <EmptyState Title="Ainda não há publicações">
                 <ChildContent>Publica fotografias, ou abre uma das tuas viagens e põe-na <strong>Pública</strong> para aparecer aqui.</ChildContent>
                 <Actions><a class="btn" href="trips">As minhas viagens</a></Actions>
             </EmptyState>
+            }
         </Empty>
     </TripFeed>
 </div>
 
 @code {
+    /// <summary>"following": só de quem sigo. No endereço, para o "voltar" do browser funcionar.</summary>
+    [SupplyParameterFromQuery] public string? View { get; set; }
+
+    private bool OnlyFollowing => View == "following";
+
     private AccountDto? _me;
 
-    /// <summary>Só para o aviso de confirmar o email: se falhar, o feed funciona na mesma.</summary>
+    /// <summary>Só para os avisos (confirmar o email e pedidos para seguir): se falhar, o feed funciona na mesma.</summary>
     protected override async Task OnInitializedAsync()
     {
         try
@@ -40,7 +67,7 @@
         }
         catch (Exception)
         {
-            // sem aviso
+            // sem avisos
         }
     }
 }

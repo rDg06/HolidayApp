@@ -106,6 +106,52 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
     public Task<ProfileDto?> GetProfileAsync(string username, CancellationToken ct = default) =>
         Task.FromResult(Profiles.GetValueOrDefault(username));
 
+    /// <summary>Quem eu sigo, quem me segue e quem pediu para me seguir.</summary>
+    public HashSet<string> Following { get; } = [];
+    public List<PersonDto> Followers { get; } = [];
+    public List<PersonDto> FollowRequests { get; } = [];
+
+    /// <summary>Se definido, seguir falha com esta mensagem.</summary>
+    public string? FollowError { get; set; }
+
+    public Task<FollowDto> SetFollowAsync(string username, bool follow, CancellationToken ct = default)
+    {
+        if (FollowError is not null)
+            throw new ApiException(FollowError);
+        var profile = Profiles[username];
+        var state = !follow ? FollowState.None : profile.IsPrivate ? FollowState.Requested : FollowState.Following;
+        if (state == FollowState.Following)
+            Following.Add(username);
+        else
+            Following.Remove(username);
+        Profiles[username] = profile with { Follow = state, Followers = state == FollowState.Following ? 1 : 0 };
+        return Task.FromResult(new FollowDto(state));
+    }
+
+    /// <summary>Duas pessoas por página, para experimentar o "Ver mais".</summary>
+    private static Task<PeoplePageDto> Page(IEnumerable<PersonDto> people, int skip) =>
+        Task.FromResult(new PeoplePageDto(people.Skip(skip).Take(2).ToList(), people.Count() > skip + 2));
+
+    public Task<PeoplePageDto> GetFollowersAsync(string username, int skip, CancellationToken ct = default) => Page(Followers, skip);
+    public Task<PeoplePageDto> GetFollowingAsync(string username, int skip, CancellationToken ct = default) =>
+        Page(Following.Select(f => new PersonDto(f, f)), skip);
+    public Task<PeoplePageDto> GetFollowRequestsAsync(int skip, CancellationToken ct = default) => Page(FollowRequests, skip);
+
+    public Task AcceptFollowerAsync(string username, CancellationToken ct = default)
+    {
+        var person = FollowRequests.Single(p => p.Username == username);
+        FollowRequests.Remove(person);
+        Followers.Add(person);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveFollowerAsync(string username, CancellationToken ct = default)
+    {
+        FollowRequests.RemoveAll(p => p.Username == username);
+        Followers.RemoveAll(p => p.Username == username);
+        return Task.CompletedTask;
+    }
+
     public Task<AccountDto> UpdatePrivacyAsync(PrivacyDto privacy, CancellationToken ct = default) =>
         Task.FromResult(Me = Me! with { Privacy = privacy });
 
@@ -136,10 +182,11 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
         return Task.FromResult(Me);
     }
 
-    public Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default)
+    public Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, bool following = false, CancellationToken ct = default)
     {
-        var items = Posts.Where(p => username is null || p.Author.Username == username).Select(p => new FeedItemDto(Post: p))
-            .Concat(FeedTrips.Where(t => username is null || t.Owner.Username == username).Select(t => new FeedItemDto(t))).ToList();
+        bool Shown(string owner) => (username is null || owner == username) && (!following || Following.Contains(owner));
+        var items = Posts.Where(p => Shown(p.Author.Username)).Select(p => new FeedItemDto(Post: p))
+            .Concat(FeedTrips.Where(t => Shown(t.Owner.Username)).Select(t => new FeedItemDto(t))).ToList();
         return Task.FromResult(new FeedPageDto(items.Skip(skip).Take(FeedPageSize).ToList(), items.Count > skip + FeedPageSize));
     }
 

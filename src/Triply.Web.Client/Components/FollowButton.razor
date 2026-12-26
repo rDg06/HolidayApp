@@ -1,0 +1,59 @@
+@* Seguir, pedir para seguir ou deixar de seguir alguém *@
+@inject ICalendarApi Api
+
+<div class="follow">
+    <button type="button" class="btn small @(State == FollowState.None ? "primary" : null)" disabled="@_busy" @onclick="ToggleAsync">@Label</button>
+    @if (_error is not null)
+    {
+        <p class="form-errors" role="alert">@_error</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Username { get; set; } = "";
+    [Parameter] public FollowState State { get; set; }
+
+    /// <summary>O perfil é privado: seguir começa por um pedido.</summary>
+    [Parameter] public bool IsPrivate { get; set; }
+
+    /// <summary>Chamado com o estado novo.</summary>
+    [Parameter] public EventCallback<FollowState> StateChanged { get; set; }
+
+    private bool _busy;
+    private bool _confirm;
+    private string? _error;
+
+    private string Label => State switch
+    {
+        FollowState.Requested => "Cancelar pedido",
+        FollowState.Following => _confirm ? "Confirmar: deixar de seguir" : "A seguir ✓",
+        _ => IsPrivate ? "Pedir para seguir" : "Seguir",
+    };
+
+    private async Task ToggleAsync()
+    {
+        // Num perfil privado, voltar a seguir obriga a novo pedido: confirmar evita um toque sem querer
+        if (State == FollowState.Following && !_confirm)
+        {
+            _confirm = true;
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var result = await Api.SetFollowAsync(Username, follow: State == FollowState.None);
+            await StateChanged.InvokeAsync(result.State);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _confirm = false;
+        }
+    }
+}

@@ -21,6 +21,10 @@
             {
                 <a class="btn small" href="settings">Editar perfil</a>
             }
+            else
+            {
+                <FollowButton @key="_profile.Username" Username="@_profile.Username" IsPrivate="_profile.IsPrivate" State="_profile.Follow" StateChanged="FollowChangedAsync" />
+            }
             @if (_profile.Bio is not null)
             {
                 <p class="profile-bio">@_profile.Bio</p>
@@ -32,6 +36,8 @@
                     {
                         <li>@country</li>
                     }
+                    <li><a href="profile/@_profile.Username/followers">@(_profile.Followers == 1 ? "1 seguidor" : $"{_profile.Followers} seguidores")</a></li>
+                    <li><a href="profile/@_profile.Username/following">@_profile.Following a seguir</a></li>
                     <li>@(_profile.Posts == 1 ? "1 publicação" : $"{_profile.Posts} publicações")</li>
                     <li>@(_profile.PublicTrips == 1 ? "1 viagem pública" : $"{_profile.PublicTrips} viagens públicas")</li>
                     <li>No Triply desde @Display.Months[since.Month - 1].ToLowerInvariant() de @since.Year</li>
@@ -42,7 +48,9 @@
         @if (_profile.IsHidden)
         {
             <EmptyState Title="Este perfil é privado">
-                <ChildContent>Só quem @_profile.Name já adicionou a uma viagem pode ver a biografia, as publicações e as viagens.</ChildContent>
+                <ChildContent>@(_profile.Follow == FollowState.Requested
+                    ? $"O teu pedido foi enviado. Quando {_profile.Name} o aceitar, vês aqui a biografia, as publicações e as viagens."
+                    : $"Pede para seguir {_profile.Name}. Se o pedido for aceite, vês aqui a biografia, as publicações e as viagens.")</ChildContent>
             </EmptyState>
         }
         else
@@ -89,6 +97,22 @@
 
     /// <summary>De um perfil pode saltar-se para outro sem sair da página.</summary>
     protected override Task OnParametersSetAsync() => _loaded == Username ? Task.CompletedTask : LoadAsync();
+
+    /// <summary>Seguir pode mudar o que vejo e o número de seguidores: vai buscar o perfil outra vez.</summary>
+    private async Task FollowChangedAsync(FollowState state)
+    {
+        var username = Username;
+        _profile = _profile! with { Follow = state };
+        try
+        {
+            if (await Api.GetProfileAsync(username) is { } profile && username == Username)
+                _profile = profile;
+        }
+        catch (Exception)
+        {
+            // O botão já mostra o estado certo; o resto atualiza-se ao voltar a abrir a página
+        }
+    }
 
     private void PostDeleted() => _profile = _profile! with { Posts = _profile.Posts - 1 };
 

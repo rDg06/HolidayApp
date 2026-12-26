@@ -14,14 +14,14 @@ internal sealed class PostService(TriplyDbContext db, TripAccess access, IFileSt
 
     // ---------- Fotografias ----------
 
-    public async Task<PostResult<PhotoDto>> UploadPhotoAsync(byte[] file, CancellationToken ct = default)
+    public async Task<ServiceResult<PhotoDto>> UploadPhotoAsync(byte[] file, CancellationToken ct = default)
     {
         if (!await access.CanPublishAsync(ct))
-            return PostResult<PhotoDto>.Forbidden(TripAccess.ConfirmEmailFirst);
+            return ServiceResult<PhotoDto>.Forbidden(TripAccess.ConfirmEmailFirst);
 
         var (photo, error) = await PhotoImage.CreateAsync(file, ct);
         if (photo is null)
-            return PostResult<PhotoDto>.Invalid(error!);
+            return ServiceResult<PhotoDto>.Invalid(error!);
 
         var name = Guid.NewGuid().ToString("N");
         var media = new PostMedia
@@ -47,7 +47,7 @@ internal sealed class PostService(TriplyDbContext db, TripAccess access, IFileSt
         foreach (var old in excess)
             await DraftPhotos.DeleteAsync(db, storage, logger, old, ct);
 
-        return PostResult<PhotoDto>.Ok(await ToPhotoAsync(media, ct));
+        return ServiceResult<PhotoDto>.Ok(await ToPhotoAsync(media, ct));
     }
 
     public async Task<bool> DeleteDraftAsync(Guid photoId, CancellationToken ct = default) =>
@@ -64,21 +64,21 @@ internal sealed class PostService(TriplyDbContext db, TripAccess access, IFileSt
 
     // ---------- Publicações ----------
 
-    public async Task<PostResult<PostDto>> CreateAsync(CreatePostRequest request, CancellationToken ct = default)
+    public async Task<ServiceResult<PostDto>> CreateAsync(CreatePostRequest request, CancellationToken ct = default)
     {
         if (PostRules.Validate(request) is { } error)
-            return PostResult<PostDto>.Invalid(error);
+            return ServiceResult<PostDto>.Invalid(error);
         if (!await access.CanPublishAsync(ct))
-            return PostResult<PostDto>.Forbidden(TripAccess.ConfirmEmailFirst);
+            return ServiceResult<PostDto>.Forbidden(TripAccess.ConfirmEmailFirst);
 
         if (request.TripId is { } tripId
             && (await access.FindAsync(tripId, ct)).Role is not (TripRole.Owner or TripRole.Editor or TripRole.Viewer))
-            return PostResult<PostDto>.Invalid("Só podes associar viagens em que participas.");
+            return ServiceResult<PostDto>.Invalid("Só podes associar viagens em que participas.");
 
         var ids = request.PhotoIds.ToList();
         var photos = await db.PostMedia.Where(m => ids.Contains(m.Id) && m.UserId == access.Me && m.PostId == null).ToListAsync(ct);
         if (photos.Count != ids.Count)
-            return PostResult<PostDto>.Invalid(PhotosGone);
+            return ServiceResult<PostDto>.Invalid(PhotosGone);
 
         var post = new Post
         {
@@ -100,10 +100,10 @@ internal sealed class PostService(TriplyDbContext db, TripAccess access, IFileSt
         catch (DbUpdateConcurrencyException)
         {
             // Dois toques em "Publicar": o segundo já não encontra as fotografias livres
-            return PostResult<PostDto>.Invalid(PhotosGone);
+            return ServiceResult<PostDto>.Invalid(PhotosGone);
         }
 
-        return PostResult<PostDto>.Ok((await GetAsync(post.Id, ct))!);
+        return ServiceResult<PostDto>.Ok((await GetAsync(post.Id, ct))!);
     }
 
     private const string PhotosGone = "Algumas fotografias já não estão disponíveis. Escolhe-as outra vez.";

@@ -42,10 +42,23 @@ public interface ICalendarApi
     Task RemoveTripMemberAsync(Guid eventId, string username, CancellationToken ct = default);
 
     /// <summary>A page of the feed (public trips of everyone, newest first).</summary>
-    Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default);
+    Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, bool following = false, CancellationToken ct = default);
 
     /// <summary>O perfil de alguém, ou null se não existir.</summary>
     Task<ProfileDto?> GetProfileAsync(string username, CancellationToken ct = default);
+
+    /// <summary>Segue alguém (ou pede para seguir, se o perfil for privado), ou deixa de seguir.</summary>
+    Task<FollowDto> SetFollowAsync(string username, bool follow, CancellationToken ct = default);
+
+    Task<PeoplePageDto> GetFollowersAsync(string username, int skip, CancellationToken ct = default);
+    Task<PeoplePageDto> GetFollowingAsync(string username, int skip, CancellationToken ct = default);
+
+    /// <summary>Quem pediu para me seguir e espera resposta.</summary>
+    Task<PeoplePageDto> GetFollowRequestsAsync(int skip, CancellationToken ct = default);
+    Task AcceptFollowerAsync(string username, CancellationToken ct = default);
+
+    /// <summary>Recusa um pedido, ou tira alguém dos meus seguidores.</summary>
+    Task RemoveFollowerAsync(string username, CancellationToken ct = default);
 
     /// <summary>Muda a minha biografia e o meu país.</summary>
     Task<AccountDto> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct = default);

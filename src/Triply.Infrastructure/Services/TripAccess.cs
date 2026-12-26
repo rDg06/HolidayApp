@@ -16,7 +16,7 @@ namespace Triply.Infrastructure.Services;
 /// <item>Dono: pode tudo.</item>
 /// <item>Adicionado com "pode editar": vê e muda o plano.</item>
 /// <item>Adicionado com "só ver": vê. Quando a viagem é pública, qualquer conta também vê, exceto
-/// se o perfil do dono for privado: aí, só as pessoas de confiança dele.</item>
+/// se o perfil do dono for privado: aí, só os seguidores que aceitou e as pessoas de confiança dele.</item>
 /// </list>
 /// Só as férias são viagens: as outras entradas nunca são partilhadas.
 /// Esta classe é a proteção contra IDOR: nenhum serviço lê uma viagem de outra pessoa sem passar por aqui.
@@ -61,13 +61,29 @@ internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser, I
     public Task<bool> TrustsMeAsync(Guid userId, CancellationToken ct) => PeopleWhoTrustMe().AnyAsync(id => id == userId, ct);
 
     /// <summary>
-    /// De quem posso ver o perfil e as viagens públicas: eu, os perfis que não são privados e as
-    /// pessoas que confiam em mim. É a única regra, usada pelo feed, pelos perfis e pelas viagens.
+    /// As pessoas que sigo, sem os pedidos por aceitar. Seguir alguém não faz de mim uma pessoa de
+    /// confiança: num perfil público qualquer desconhecido segue, por isso não chega para me
+    /// deixarem adicioná-las a viagens.
+    /// </summary>
+    public IQueryable<Guid> PeopleIFollow() => db.Follows.Where(f => f.FollowerId == Me && f.IsApproved).Select(f => f.FollowingId);
+
+    public async Task<FollowState> FollowStateAsync(Guid userId, CancellationToken ct) =>
+        await db.Follows.Where(f => f.FollowerId == Me && f.FollowingId == userId).Select(f => (bool?)f.IsApproved).FirstOrDefaultAsync(ct) switch
+        {
+            true => FollowState.Following,
+            false => FollowState.Requested,
+            null => FollowState.None,
+        };
+
+    /// <summary>
+    /// De quem posso ver o perfil, as publicações e as viagens públicas: eu, os perfis que não são
+    /// privados, as pessoas que sigo (num perfil privado, só depois de aceite) e as que confiam em mim. É a única regra, usada pelo feed, pelos perfis e pelas viagens.
     /// </summary>
     public IQueryable<Guid> VisiblePeople()
     {
         var trusting = PeopleWhoTrustMe();
-        return db.Users.Where(u => !u.IsPrivate || u.Id == Me || trusting.Contains(u.Id)).Select(u => u.Id);
+        var following = PeopleIFollow();
+        return db.Users.Where(u => !u.IsPrivate || u.Id == Me || following.Contains(u.Id) || trusting.Contains(u.Id)).Select(u => u.Id);
     }
 
     /// <summary>As publicações que posso ver: as das pessoas cujo perfil posso ver.</summary>

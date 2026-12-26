@@ -81,7 +81,13 @@ internal sealed class AccountService(
         user.IsPrivate = privacy.PrivateProfile;
         user.HideFromEmailSearch = privacy.HideFromEmailSearch;
         user.OnlyTrustedCanAdd = privacy.OnlyTrustedCanAdd;
-        return await DoneAsync(user, await users.UpdateAsync(user), ct);
+        var result = await users.UpdateAsync(user);
+
+        // Num perfil público qualquer pessoa pode seguir: os pedidos à espera ficam aceites
+        if (result.Succeeded && !user.IsPrivate)
+            await db.Follows.Where(f => f.FollowingId == userId && !f.IsApproved)
+                .ExecuteUpdateAsync(s => s.SetProperty(f => f.IsApproved, true), ct);
+        return await DoneAsync(user, result, ct);
     }
 
     public async Task<ProfileDto?> GetProfileAsync(string? username, CancellationToken ct = default)
@@ -96,8 +102,9 @@ internal sealed class AccountService(
 
         var avatar = await AvatarUrlAsync(user.AvatarUrl, ct);
         var isMe = user.Id == access.Me;
+        var follow = await access.FollowStateAsync(user.Id, ct);
         if (!await access.CanSeeProfileAsync(user.Id, ct))
-            return new ProfileDto(user.UserName ?? "", user.DisplayName, null, null, null, 0, false, avatar, IsPrivate: true, IsHidden: true);
+            return new ProfileDto(user.UserName ?? "", user.DisplayName, null, null, null, 0, false, avatar, IsPrivate: true, IsHidden: true, Follow: follow);
 
         // Só conta o que qualquer pessoa pode ver: o número de viagens privadas não se revela
         var trips = await db.Events.IgnoreQueryFilters()
@@ -105,7 +112,10 @@ internal sealed class AccountService(
 
         return new ProfileDto(user.UserName ?? "", user.DisplayName, user.Bio, user.CountryCode,
             DateOnly.FromDateTime(user.CreatedAt.UtcDateTime), trips, isMe, avatar, user.IsPrivate,
-            Posts: await db.Posts.CountAsync(p => p.UserId == user.Id, ct));
+            Posts: await db.Posts.CountAsync(p => p.UserId == user.Id, ct),
+            Followers: await db.Follows.CountAsync(f => f.FollowingId == user.Id && f.IsApproved, ct),
+            Following: await db.Follows.CountAsync(f => f.FollowerId == user.Id && f.IsApproved, ct),
+            Follow: follow);
     }
 
     public async Task<AccountResult> SetAvatarAsync(Guid userId, byte[] file, CancellationToken ct = default)
@@ -252,6 +262,15 @@ internal sealed class AccountService(
                 .OrderByDescending(p => p.Year)
                 .Select(p => new { p.Name, p.Country, p.Year, p.Latitude, p.Longitude })
                 .ToListAsync(ct),
+            // Quem sigo e quem me segue, incluindo os pedidos por aceitar
+            following = await db.Follows.AsNoTracking().Where(f => f.FollowerId == userId)
+                .OrderBy(f => f.CreatedAtUtc)
+                .Join(db.Users, f => f.FollowingId, u => u.Id, (f, u) => new { u.UserName, f.IsApproved, f.CreatedAtUtc })
+                .ToListAsync(ct),
+            followers = await db.Follows.AsNoTracking().Where(f => f.FollowingId == userId)
+                .OrderBy(f => f.CreatedAtUtc)
+                .Join(db.Users, f => f.FollowerId, u => u.Id, (f, u) => new { u.UserName, f.IsApproved, f.CreatedAtUtc })
+                .ToListAsync(ct),
             posts = await ExportPostsAsync(userId, ct),
             postComments = await db.PostComments.AsNoTracking().Where(c => c.UserId == userId)
                 .OrderBy(c => c.CreatedAtUtc)
@@ -295,6 +314,7 @@ internal sealed class AccountService(
         await AvatarUrlAsync(user.AvatarUrl, ct))
     {
         Privacy = PrivacyOf(user),
+        FollowRequests = await db.Follows.CountAsync(f => f.FollowingId == user.Id && !f.IsApproved, ct),
     };
 
     private static PrivacyDto PrivacyOf(AppUser user) => new(user.IsPrivate, user.HideFromEmailSearch, user.OnlyTrustedCanAdd);

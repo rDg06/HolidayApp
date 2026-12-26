@@ -29,14 +29,16 @@ endpoint, com a sua verificação de acesso (ver `/api/files/posts`).
 
 Privacidade: `TripAccess` (`VisiblePeople`, `VisiblePosts`, `VisibleTrips`, `TrustsMeAsync`) é a única regra de quem vê perfis e
 viagens públicas. Qualquer consulta nova a viagens ou publicações de outras pessoas tem de passar
-por aí. Os seguidores aprovados (fase 3) entram nessa mesma regra.
+por aí. Os seguidores aceites (`Follow.IsApproved`) já entram nessa regra; um
+pedido por aceitar não dá acesso a nada. Seguir não torna ninguém "de confiança" (`TrustsMeAsync`).
 
 Os textos de `/terms` e `/privacy` (`Triply.Web/Components/Pages`) descrevem o que a app faz. Se uma
 entrega mudar os dados guardados, os cookies ou os serviços externos, atualiza o texto e a data.
 
 **Fase 3 (rede social): em curso.** Feitas as publicações com fotografias (`Post`, `PostMedia`,
 `PostService`), no feed (`FeedItemDto`: viagem ou publicação) e no perfil. Uma `PostMedia` sem `PostId`
-é um rascunho: só o autor a vê e é apagada ao fim de 24 horas. Faltam seguidores e guardados. Bloqueios e denúncias são da fase 7.
+é um rascunho: só o autor a vê e é apagada ao fim de 24 horas. Feitos também os seguidores
+(`Follow`, `FollowService`). Faltam os guardados. Bloqueios e denúncias são da fase 7.
 
 Já existe e não deve ser duplicado:
 
