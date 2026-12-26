@@ -15,10 +15,10 @@ public interface IFeedService
     Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default);
 
     /// <summary>Likes or unlikes the trip. Null if I cannot see it.</summary>
-    Task<TripLikesDto?> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default);
+    Task<LikesDto?> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default);
 
     /// <summary>All the comments, oldest first. Null if I cannot see the trip.</summary>
-    Task<IReadOnlyList<TripCommentDto>?> GetCommentsAsync(Guid eventId, CancellationToken ct = default);
+    Task<IReadOnlyList<CommentDto>?> GetCommentsAsync(Guid eventId, CancellationToken ct = default);
 
     Task<CommentResult> AddCommentAsync(Guid eventId, string? text, CancellationToken ct = default);
 
@@ -27,7 +27,7 @@ public interface IFeedService
 }
 
 /// <summary>Result of writing or deleting a comment (message ready to show when it was not done).</summary>
-public sealed record CommentResult(SharingStatus Status, TripCommentDto? Comment = null, string? Error = null)
+public sealed record CommentResult(SharingStatus Status, CommentDto? Comment = null, string? Error = null)
 {
     public static CommentResult NotFound { get; } = new(SharingStatus.NotFound);
 }

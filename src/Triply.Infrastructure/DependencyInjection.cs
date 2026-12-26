@@ -97,6 +97,9 @@ public static class DependencyInjection
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<TripAccess>();
         services.AddScoped<ITripSharingService, TripSharingService>();
+        services.AddScoped<PostService>();
+        services.AddScoped<IPostService>(sp => sp.GetRequiredService<PostService>());
+        services.AddHostedService<DraftPhotoCleaner>();
         services.AddScoped<IFeedService, FeedService>();
         services.AddSingleton(TimeProvider.System);
 

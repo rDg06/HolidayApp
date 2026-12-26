@@ -104,7 +104,8 @@ internal sealed class AccountService(
             .CountAsync(e => e.UserId == user.Id && e.IsPublic && e.Type == EventType.Vacation, ct);
 
         return new ProfileDto(user.UserName ?? "", user.DisplayName, user.Bio, user.CountryCode,
-            DateOnly.FromDateTime(user.CreatedAt.UtcDateTime), trips, isMe, avatar, user.IsPrivate);
+            DateOnly.FromDateTime(user.CreatedAt.UtcDateTime), trips, isMe, avatar, user.IsPrivate,
+            Posts: await db.Posts.CountAsync(p => p.UserId == user.Id, ct));
     }
 
     public async Task<AccountResult> SetAvatarAsync(Guid userId, byte[] file, CancellationToken ct = default)
@@ -117,8 +118,8 @@ internal sealed class AccountService(
             return AccountResult.Failed(error!);
 
         // Nome novo a cada fotografia: o browser pode guardá-la, e não se adivinha a partir da conta
-        var key = $"avatars/{Guid.NewGuid():N}.{AvatarImage.Extension}";
-        await storage.UploadAsync(key, new MemoryStream(image), AvatarImage.ContentType, ct);
+        var key = $"avatars/{Guid.NewGuid():N}.{UploadedImage.Extension}";
+        await storage.UploadAsync(key, new MemoryStream(image), UploadedImage.ContentType, ct);
         return await ReplaceAvatarAsync(user, key, ct);
     }
 
@@ -197,8 +198,15 @@ internal sealed class AccountService(
 
     public async Task DeleteAsync(Guid userId, CancellationToken ct = default)
     {
-        if (await users.FindByIdAsync(userId.ToString()) is { } user && (await users.DeleteAsync(user)).Succeeded)
-            await DeleteFileAsync(user.AvatarUrl);
+        if (await users.FindByIdAsync(userId.ToString()) is not { } user)
+            return;
+
+        // As foreign keys apagam as linhas, mas os ficheiros têm de ser apagados aqui
+        var photos = await db.PostMedia.AsNoTracking().Where(m => m.UserId == userId).ToListAsync(ct);
+        if (!(await users.DeleteAsync(user)).Succeeded)
+            return;
+        await DeleteFileAsync(user.AvatarUrl);
+        await DraftPhotos.DeleteFilesAsync(storage, logger, photos);
     }
 
     public async Task<object?> ExportAsync(Guid userId, CancellationToken ct = default)
@@ -244,6 +252,15 @@ internal sealed class AccountService(
                 .OrderByDescending(p => p.Year)
                 .Select(p => new { p.Name, p.Country, p.Year, p.Latitude, p.Longitude })
                 .ToListAsync(ct),
+            posts = await ExportPostsAsync(userId, ct),
+            postComments = await db.PostComments.AsNoTracking().Where(c => c.UserId == userId)
+                .OrderBy(c => c.CreatedAtUtc)
+                .Select(c => new { c.PostId, c.Text, c.CreatedAtUtc })
+                .ToListAsync(ct),
+            postLikes = await db.PostLikes.AsNoTracking().Where(l => l.UserId == userId)
+                .OrderBy(l => l.CreatedAtUtc)
+                .Select(l => new { l.PostId, l.CreatedAtUtc })
+                .ToListAsync(ct),
             // O que escrevi e de que gostei nas viagens (minhas e dos outros)
             comments = await db.TripComments.AsNoTracking().Where(c => c.UserId == userId)
                 .OrderBy(c => c.CreatedAtUtc)
@@ -254,6 +271,23 @@ internal sealed class AccountService(
                 .Select(l => new { TripId = l.EventId, l.CreatedAtUtc })
                 .ToListAsync(ct),
         };
+    }
+
+    /// <summary>As minhas publicações, com os endereços das fotografias.</summary>
+    private async Task<List<object>> ExportPostsAsync(Guid userId, CancellationToken ct)
+    {
+        var photos = (await db.PostMedia.AsNoTracking().Where(m => m.UserId == userId && m.PostId != null)
+            .OrderBy(m => m.SortOrder).ToListAsync(ct)).ToLookup(m => m.PostId!.Value);
+
+        var result = new List<object>();
+        foreach (var post in await db.Posts.AsNoTracking().Where(p => p.UserId == userId).OrderBy(p => p.CreatedAtUtc).ToListAsync(ct))
+        {
+            var urls = new List<string>();
+            foreach (var photo in photos[post.Id])
+                urls.Add(await storage.GetReadUrlAsync(photo.StorageKey, ct));
+            result.Add(new { post.Id, post.Caption, TripId = post.EventId, post.CreatedAtUtc, Photos = urls });
+        }
+        return result;
     }
 
     private async Task<AccountDto> ToDtoAsync(AppUser user, CancellationToken ct) => new(

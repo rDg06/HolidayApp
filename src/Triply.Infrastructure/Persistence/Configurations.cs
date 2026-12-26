@@ -137,7 +137,7 @@ internal sealed class TripCommentConfiguration : IEntityTypeConfiguration<TripCo
         builder.ToTable("TripComments");
         builder.HasKey(c => c.Id);
 
-        builder.Property(c => c.Text).IsRequired().HasMaxLength(TripCommentValidator.TextMaxLength);
+        builder.Property(c => c.Text).IsRequired().HasMaxLength(CommentValidator.TextMaxLength);
 
         // Os comentários de uma viagem por ordem, e "os meus comentários" (exportar e apagar a conta)
         builder.HasIndex(c => new { c.EventId, c.CreatedAtUtc });
@@ -145,6 +145,74 @@ internal sealed class TripCommentConfiguration : IEntityTypeConfiguration<TripCo
 
         // Apagar a viagem apaga os comentários dela
         builder.HasOne<CalendarEvent>().WithMany().HasForeignKey(c => c.EventId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class PostConfiguration : IEntityTypeConfiguration<Post>
+{
+    public void Configure(EntityTypeBuilder<Post> builder)
+    {
+        builder.ToTable("Posts");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Caption).HasMaxLength(PostRules.CaptionMaxLength);
+
+        // O feed (de toda a gente) e o perfil (de uma pessoa), das mais recentes para as mais antigas
+        builder.HasIndex(p => p.CreatedAtUtc);
+        builder.HasIndex(p => new { p.UserId, p.CreatedAtUtc });
+
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+
+        // Apagar a viagem não apaga a publicação: só deixa de a mencionar
+        builder.HasOne<CalendarEvent>().WithMany().HasForeignKey(p => p.EventId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class PostMediaConfiguration : IEntityTypeConfiguration<PostMedia>
+{
+    public void Configure(EntityTypeBuilder<PostMedia> builder)
+    {
+        builder.ToTable("PostMedia");
+        builder.HasKey(m => m.Id);
+        builder.Property(m => m.StorageKey).IsRequired().HasMaxLength(200);
+        builder.Property(m => m.ThumbnailKey).IsRequired().HasMaxLength(200);
+
+        // Uma fotografia só entra numa publicação: se duas a quiserem ao mesmo tempo, a segunda falha
+        builder.Property(m => m.PostId).IsConcurrencyToken();
+
+        // Cada pedido de um ficheiro procura-o pela chave, para verificar o acesso
+        builder.HasIndex(m => m.StorageKey).IsUnique();
+        builder.HasIndex(m => m.ThumbnailKey).IsUnique();
+        builder.HasIndex(m => new { m.PostId, m.SortOrder });
+        builder.HasIndex(m => m.UserId);
+
+        builder.HasOne<Post>().WithMany().HasForeignKey(m => m.PostId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class PostLikeConfiguration : IEntityTypeConfiguration<PostLike>
+{
+    public void Configure(EntityTypeBuilder<PostLike> builder)
+    {
+        builder.ToTable("PostLikes");
+        builder.HasKey(l => new { l.PostId, l.UserId });
+        builder.HasIndex(l => l.UserId);
+        builder.HasOne<Post>().WithMany().HasForeignKey(l => l.PostId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class PostCommentConfiguration : IEntityTypeConfiguration<PostComment>
+{
+    public void Configure(EntityTypeBuilder<PostComment> builder)
+    {
+        builder.ToTable("PostComments");
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Text).IsRequired().HasMaxLength(CommentValidator.TextMaxLength);
+        builder.HasIndex(c => new { c.PostId, c.CreatedAtUtc });
+        builder.HasIndex(c => c.UserId);
+        builder.HasOne<Post>().WithMany().HasForeignKey(c => c.PostId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

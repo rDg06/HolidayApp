@@ -19,4 +19,9 @@
     <Using Include="Triply.Application" />
     <Using Include="Triply.Application.Services" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Triply.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

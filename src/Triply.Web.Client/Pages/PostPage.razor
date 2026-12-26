@@ -1,0 +1,67 @@
+@* Uma publicação sozinha, com endereço próprio *@
+@page "/posts/{Id:guid}"
+@inject ICalendarApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>@(_post is null ? "Publicação" : $"Publicação de {_post.Author.Name}") · Triply</PageTitle>
+
+<div class="post-page">
+    <h1 class="visually-hidden">Publicação</h1>
+    <a class="back-link" href="feed">← Feed</a>
+
+    @if (_post is not null)
+    {
+        <PhotoPost @key="_post.Id" Post="_post" Deleted="@(() => Navigation.NavigateTo("feed", replace: true))" />
+    }
+    else if (_error is not null)
+    {
+        <div class="alert" role="alert">
+            <span>@_error</span>
+            <button type="button" class="btn ghost small" @onclick="LoadAsync">Tentar outra vez</button>
+        </div>
+    }
+    else if (_loading)
+    {
+        <p class="muted">A carregar…</p>
+    }
+    else
+    {
+        <EmptyState Title="Não encontrámos esta publicação">
+            <ChildContent>Pode ter sido apagada, ou o perfil de quem a publicou é privado.</ChildContent>
+        </EmptyState>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private PostDto? _post;
+    private Guid? _loaded;
+    private string? _error;
+    private bool _loading = true;
+
+    protected override Task OnParametersSetAsync() => _loaded == Id ? Task.CompletedTask : LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var id = Id;
+        _loaded = id;
+        (_post, _error, _loading) = (null, null, true);
+        try
+        {
+            var post = await Api.GetPostAsync(id);
+            if (id == Id)
+                _post = post;
+        }
+        catch (Exception ex)
+        {
+            if (id == Id)
+                _error = $"Não foi possível carregar a publicação. {ex.Message}";
+        }
+        finally
+        {
+            if (id == Id)
+                _loading = false;
+        }
+    }
+}

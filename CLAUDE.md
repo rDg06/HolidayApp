@@ -24,24 +24,26 @@ por SMTP (`Triply.Infrastructure/Email`). Publicar e comentar exigem o email con
 (`TripAccess.CanPublishAsync`), e por email só se encontram contas confirmadas.
 Os ficheiros enviados passam pelo `IFileStorageService` (hoje `LocalFileStorage`, em
 `Triply.Infrastructure/Storage`). `AppUser.AvatarUrl` guarda a chave do ficheiro, não um URL. O
-endpoint `/api/files/avatars` mostra os ficheiros a qualquer conta: as fotografias de viagens
-privadas vão precisar de verificar o acesso ou de URLs assinados.
+endpoint `/api/files/avatars` mostra os ficheiros a qualquer conta. Cada pasta nova precisa do seu
+endpoint, com a sua verificação de acesso (ver `/api/files/posts`).
 
-Privacidade: `TripAccess` (`VisiblePeople`, `TrustsMeAsync`) é a única regra de quem vê perfis e
+Privacidade: `TripAccess` (`VisiblePeople`, `VisiblePosts`, `VisibleTrips`, `TrustsMeAsync`) é a única regra de quem vê perfis e
 viagens públicas. Qualquer consulta nova a viagens ou publicações de outras pessoas tem de passar
 por aí. Os seguidores aprovados (fase 3) entram nessa mesma regra.
 
 Os textos de `/terms` e `/privacy` (`Triply.Web/Components/Pages`) descrevem o que a app faz. Se uma
 entrega mudar os dados guardados, os cookies ou os serviços externos, atualiza o texto e a data.
 
-**Fase 3 (rede social): por começar.** Bloqueios e denúncias são da fase 7.
+**Fase 3 (rede social): em curso.** Feitas as publicações com fotografias (`Post`, `PostMedia`,
+`PostService`), no feed (`FeedItemDto`: viagem ou publicação) e no perfil. Uma `PostMedia` sem `PostId`
+é um rascunho: só o autor a vê e é apagada ao fim de 24 horas. Faltam seguidores e guardados. Bloqueios e denúncias são da fase 7.
 
 Já existe e não deve ser duplicado:
 
 - `CalendarEvent` (tipo `Vacation`) + `VacationPlan` (JSON) fazem hoje o papel de "viagem". A
   entidade `Trip` da especificação substitui-os na fase 4, com uma migration.
-- `TripLike` e `TripComment` são os gostos e comentários das viagens. Os `Like` e `Comment` dos
-  posts chegam na fase 3.
+- `TripLike` e `TripComment` são os gostos e comentários das viagens; `PostLike` e `PostComment`, os das
+  publicações. Na interface, os dois usam o mesmo componente (`PostReactions`).
 
 ## Regras obrigatórias (resumo da secção 17)
 

@@ -119,27 +119,45 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
         return await ReadAsync<AccountDto>(response, ct);
     }
 
-    public async Task<TripLikesDto> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default)
+    /// <summary>As viagens e as publicações têm as mesmas rotas para gostos e comentários.</summary>
+    private static string FeedUrl(FeedKind kind, Guid id) => kind == FeedKind.Post ? $"api/posts/{id}" : $"api/events/{id}";
+
+    public async Task<LikesDto> SetLikeAsync(FeedKind kind, Guid id, bool like, CancellationToken ct = default)
     {
-        using var response = like
-            ? await http.PutAsync($"api/events/{eventId}/like", null, ct)
-            : await http.DeleteAsync($"api/events/{eventId}/like", ct);
-        await EnsureSuccessAsync(response, ct);
-        return await response.Content.ReadFromJsonAsync<TripLikesDto>(ct)
-               ?? throw new ApiException("O servidor devolveu uma resposta vazia.");
+        var url = $"{FeedUrl(kind, id)}/like";
+        using var response = like ? await http.PutAsync(url, null, ct) : await http.DeleteAsync(url, ct);
+        return await ReadAsync<LikesDto>(response, ct);
     }
 
-    public async Task<IReadOnlyList<TripCommentDto>> GetCommentsAsync(Guid eventId, CancellationToken ct = default) =>
-        await GetAsync<List<TripCommentDto>>($"api/events/{eventId}/comments", ct);
+    public async Task<IReadOnlyList<CommentDto>> GetCommentsAsync(FeedKind kind, Guid id, CancellationToken ct = default) =>
+        await GetAsync<List<CommentDto>>($"{FeedUrl(kind, id)}/comments", ct);
 
-    public Task<TripCommentDto> AddCommentAsync(Guid eventId, string text, CancellationToken ct = default) =>
-        SendAsync<AddTripCommentRequest, TripCommentDto>(HttpMethod.Post, $"api/events/{eventId}/comments", new AddTripCommentRequest(text), ct);
+    public Task<CommentDto> AddCommentAsync(FeedKind kind, Guid id, string text, CancellationToken ct = default) =>
+        SendAsync<AddCommentRequest, CommentDto>(HttpMethod.Post, $"{FeedUrl(kind, id)}/comments", new AddCommentRequest(text), ct);
 
-    public async Task DeleteCommentAsync(Guid eventId, Guid commentId, CancellationToken ct = default)
+    public Task DeleteCommentAsync(FeedKind kind, Guid id, Guid commentId, CancellationToken ct = default) =>
+        DeleteAsync($"{FeedUrl(kind, id)}/comments/{commentId}", ct);
+
+    public async Task<PhotoDto> UploadPhotoAsync(Stream image, CancellationToken ct = default)
     {
-        using var response = await http.DeleteAsync($"api/events/{eventId}/comments/{commentId}", ct);
-        await EnsureSuccessAsync(response, ct);
+        using var content = new StreamContent(image);
+        content.Headers.ContentType = new("application/octet-stream"); // a API descobre o formato pelo conteúdo
+        using var response = await http.PostAsync("api/posts/photos", content, ct);
+        return await ReadAsync<PhotoDto>(response, ct);
     }
+
+    public Task DeletePhotoDraftAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"api/posts/photos/{id}", ct);
+
+    public Task<PostDto> CreatePostAsync(CreatePostRequest request, CancellationToken ct = default) =>
+        SendAsync<CreatePostRequest, PostDto>(HttpMethod.Post, "api/posts", request, ct);
+
+    public async Task<PostDto?> GetPostAsync(Guid id, CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync($"api/posts/{id}", ct);
+        return response.StatusCode == System.Net.HttpStatusCode.NotFound ? null : await ReadAsync<PostDto>(response, ct);
+    }
+
+    public Task DeletePostAsync(Guid id, CancellationToken ct = default) => DeleteAsync($"api/posts/{id}", ct);
 
     public async Task SendConfirmationEmailAsync(CancellationToken ct = default)
     {
@@ -170,6 +188,12 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
         await EnsureSuccessAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<T>(ct)
                ?? throw new ApiException("O servidor devolveu uma resposta vazia.");
+    }
+
+    private async Task DeleteAsync(string url, CancellationToken ct)
+    {
+        using var response = await http.DeleteAsync(url, ct);
+        await EnsureSuccessAsync(response, ct);
     }
 
     private async Task<TResponse> SendAsync<TBody, TResponse>(HttpMethod method, string url, TBody body, CancellationToken ct)

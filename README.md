@@ -63,12 +63,16 @@ Browser ──► Triply.Web (Blazor Web App, Interactive Auto) ──/api──
   passam pelo `IFileStorageService`, hoje com uma pasta do servidor (`LocalFileStorage`).
   - Um provider externo (Cloudflare R2, S3 ou Azure Blob) só tem de implementar essa interface. É
     preciso quando houver várias instâncias da API.
-  - A API nunca guarda o ficheiro original: verifica o formato e as dimensões, roda, corta em
-    quadrado e grava em WebP (`AvatarImage`, com o SkiaSharp). Isto tira os metadados, incluindo as
+  - A API nunca guarda o ficheiro original: verifica o formato e as dimensões, roda, reduz
+    e grava em WebP (`UploadedImage`, com o SkiaSharp; `AvatarImage` e `PhotoImage` dizem as medidas). Isto tira os metadados, incluindo as
     coordenadas GPS das fotografias de telemóvel.
+  - Cada pasta tem a sua regra de acesso: os avatares são de quem tem conta; as fotografias das
+    publicações só abrem a quem pode ver a publicação.
+  - As fotografias são enviadas antes de publicar. As que não chegam a ser publicadas só são vistas
+    por quem as enviou e são apagadas ao fim de 24 horas (`DraftPhotoCleaner`).
 - **Privacidade verificada num só sítio.** O `TripAccess` decide quem vê cada viagem e cada perfil, e
-  é usado pelo feed, pelos perfis, pelos planos e pelos comentários. Num perfil privado, as viagens
-  públicas só são vistas por quem o dono já adicionou a uma viagem dele. Ser adicionado por alguém
+  é usado pelo feed, pelos perfis, pelos planos e pelos comentários. Num perfil privado, as
+  publicações e as viagens públicas só são vistas por quem o dono já adicionou a uma viagem dele. Ser adicionado por alguém
   não conta: senão, qualquer desconhecido abria um perfil privado.
 - **Sem MediatR nem repositórios genéricos.** Os serviços usam o `DbContext` diretamente, com
   filtros globais por utilizador e verificação de acesso (`TripAccess`) contra IDOR.
@@ -127,7 +131,7 @@ projects**, com o `Triply.Api` e o `Triply.Web` em **Start**.
 | `Email:FromAddress`, `Email:FromName` | API | Remetente dos emails. |
 | `Email:PublicUrl` | API | Endereço público da Web, usado nos links dos emails (ex.: `https://triply.pt`). |
 | `Storage:LocalPath` | API | Pasta das fotografias enviadas (por omissão, `App_Data/uploads`). No Docker é o volume `uploads`. |
-| `Storage:UploadsPerMinute` | API | Quantas fotografias cada conta pode enviar por minuto (por omissão, 10). |
+| `Storage:UploadsPerMinute` | API | Quantas fotografias cada conta pode enviar por minuto (por omissão, 40). |
 | `Legal:ResponsibleName`, `Legal:ContactEmail` | Web | Quem é o responsável por este servidor. Aparece nos termos e na política de privacidade: preenche antes de abrir o site ao público (RGPD). |
 | `Api:BaseUrl` | Web | Endereço interno da API (por omissão, `http://localhost:5181/`). |
 
@@ -216,15 +220,17 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
   - login com email ou nome de utilizador;
   - perfil com fotografia, biografia e país;
   - mudar de email, com confirmação no endereço novo;
-  - confirmação de email, necessária para publicar viagens e comentar;
+  - confirmação de email, necessária para publicar e comentar;
   - recuperação de password por email;
   - bloqueio após 5 tentativas erradas e limite de tentativas por IP;
   - mudar o nome, o nome de utilizador e a password (as sessões noutros dispositivos terminam);
   - privacidade: perfil privado, não ser encontrado pelo email e limitar quem me adiciona a viagens;
   - descarregar os dados e apagar a conta (RGPD).
-- **Feed** (`/feed`): as viagens públicas da comunidade, das mais recentes para as mais antigas,
-  com o mapa dos locais, gostos e comentários.
-- **Perfis** (`/profile/{username}`): quem é a pessoa e as viagens que tornou públicas. Como o feed,
+- **Feed** (`/feed`): as publicações e as viagens públicas da comunidade, das mais recentes para as
+  mais antigas, com gostos e comentários.
+- **Publicações** (`/posts/new`, `/posts/{id}`): até 10 fotografias, com legenda e, se a pessoa
+  quiser, a viagem de que falam. O nome de uma viagem privada só aparece a quem a pode ver.
+- **Perfis** (`/profile/{username}`): quem é a pessoa, o que publicou e as viagens que tornou públicas. Como o feed,
   só os vê quem tem conta.
 - **Termos de utilização e política de privacidade** (`/terms`, `/privacy`). Descrevem o que a
   aplicação faz hoje; convém um jurista revê-los antes do lançamento.
@@ -297,10 +303,16 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | GET / PUT | `/api/events/{id}/sharing` | Quem vê a viagem / pública ou privada (dono) |
 | POST | `/api/events/{id}/sharing/members` | Adicionar alguém por email ou nome de utilizador (dono) |
 | PUT / DELETE | `/api/events/{id}/sharing/members/{username}` | Pode editar ou só ver (dono) / tirar alguém ou sair |
-| GET | `/api/feed?skip=0&user=ana` | O feed, 10 viagens de cada vez (`user`: só as de uma pessoa) |
+| GET | `/api/feed?skip=0&user=ana` | O feed: publicações e viagens públicas, 10 de cada vez (`user`: só as de uma pessoa) |
 | PUT / DELETE | `/api/events/{id}/like` | Gostar / deixar de gostar |
 | GET / POST | `/api/events/{id}/comments` | Comentários / escrever um |
 | DELETE | `/api/events/{id}/comments/{commentId}` | Apagar um comentário (o autor ou o dono da viagem) |
+| POST | `/api/posts/photos` | Enviar uma fotografia para uma publicação (o ficheiro vai no corpo do pedido, até 10 MB) |
+| DELETE | `/api/posts/photos/{id}` | Desistir de uma fotografia ainda não publicada |
+| POST | `/api/posts` | Publicar as fotografias enviadas, com legenda e viagem opcionais |
+| GET / DELETE | `/api/posts/{id}` | Uma publicação / apagá-la (o autor) |
+| … | `/api/posts/{id}/like`, `/api/posts/{id}/comments` | Gostos e comentários, como nas viagens |
+| GET | `/api/files/posts/{nome}` | Uma fotografia de uma publicação (só quem a pode ver) |
 | GET / POST / DELETE | `/api/visited` | Sítios onde já estive (acrescentados à mão) |
 
 ## Roadmap
@@ -311,7 +323,7 @@ As fases estão descritas na secção 16 da especificação.
 | --- | --- |
 | 1. Fundação | **Concluída**: solução Triply, PostgreSQL, Identity, Blazor Web App (Interactive Auto), BFF, layout, Docker e CI. |
 | 2. Utilizadores | **Concluída**: confirmação de email, recuperação de password, mudança de email, perfis, avatar, privacidade e páginas legais. |
-| 3. Rede social | Publicações com fotografias (`Post`, `PostMedia`, `IFileStorageService`), seguidores e guardados. |
+| 3. Rede social | **Em curso**: publicações com fotografias, gostos e comentários já feitos. Faltam os seguidores e os guardados. |
 | 4. Viagens | Entidade `Trip` própria (a substituir as entradas de férias), destinos, itinerário por dias e participantes. |
 | 5. Gestão financeira | `Expense` e `Budget` em tabelas próprias, várias moedas e partilha de custos. |
 | 6–8 | Descoberta, comunidade e lançamento. |

@@ -1,4 +1,4 @@
-@* O perfil de alguém: quem é e as viagens que tornou públicas *@
+@* O perfil de alguém: quem é, o que publicou e as viagens que tornou públicas *@
 @page "/profile/{Username}"
 @inject ICalendarApi Api
 
@@ -32,6 +32,7 @@
                     {
                         <li>@country</li>
                     }
+                    <li>@(_profile.Posts == 1 ? "1 publicação" : $"{_profile.Posts} publicações")</li>
                     <li>@(_profile.PublicTrips == 1 ? "1 viagem pública" : $"{_profile.PublicTrips} viagens públicas")</li>
                     <li>No Triply desde @Display.Months[since.Month - 1].ToLowerInvariant() de @since.Year</li>
                 </ul>
@@ -41,16 +42,16 @@
         @if (_profile.IsHidden)
         {
             <EmptyState Title="Este perfil é privado">
-                <ChildContent>Só quem @_profile.Name já adicionou a uma viagem pode ver a biografia e as viagens.</ChildContent>
+                <ChildContent>Só quem @_profile.Name já adicionou a uma viagem pode ver a biografia, as publicações e as viagens.</ChildContent>
             </EmptyState>
         }
         else
         {
-            <TripFeed @key="_profile.Username" Username="@_profile.Username">
+            <TripFeed @key="_profile.Username" Username="@_profile.Username" PostDeleted="PostDeleted">
                 <Empty>
-                    <EmptyState Title="Sem viagens públicas">
+                    <EmptyState Title="Sem publicações">
                         <ChildContent>
-                            @(_profile.IsMe ? "As viagens que tornares públicas aparecem aqui." : $"{_profile.Name} ainda não tornou nenhuma viagem pública.")
+                            @(_profile.IsMe ? "As fotografias que publicares e as viagens que tornares públicas aparecem aqui." : $"{_profile.Name} ainda não publicou nada.")
                         </ChildContent>
                     </EmptyState>
                 </Empty>
@@ -88,6 +89,8 @@
 
     /// <summary>De um perfil pode saltar-se para outro sem sair da página.</summary>
     protected override Task OnParametersSetAsync() => _loaded == Username ? Task.CompletedTask : LoadAsync();
+
+    private void PostDeleted() => _profile = _profile! with { Posts = _profile.Posts - 1 };
 
     private async Task LoadAsync()
     {

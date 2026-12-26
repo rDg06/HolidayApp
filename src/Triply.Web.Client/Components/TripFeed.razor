@@ -1,21 +1,30 @@
-@* Lista de viagens públicas, com "ver mais antigas". Usada no feed (toda a gente) e nos perfis (uma pessoa). *@
+@* Lista de publicações e viagens públicas, com "ver mais antigas". Usada no feed (toda a gente) e nos perfis (uma pessoa). *@
 @inject ICalendarApi Api
 
 <div class="trip-feed">
-    @if (_trips.Count == 0 && _loading)
+    @if (_items.Count == 0 && _loading)
     {
         <p class="muted">A carregar…</p>
     }
-    else if (_trips.Count == 0 && _error is null)
+    else if (_items.Count == 0 && _error is null)
     {
         @Empty
     }
-    else if (_trips.Count > 0)
+    else if (_items.Count > 0)
     {
-        <ul class="plain-list feed-list" aria-label="Viagens públicas">
-            @foreach (var trip in _trips)
+        <ul class="plain-list feed-list" aria-label="Publicações e viagens públicas">
+            @foreach (var item in _items)
             {
-                <li @key="trip.Id"><FeedPost Trip="trip" /></li>
+                <li @key="item.Id">
+                    @if (item.Post is { } post)
+                    {
+                        <PhotoPost Post="post" Deleted="@(() => RemoveAsync(item))" />
+                    }
+                    else if (item.Trip is { } trip)
+                    {
+                        <FeedPost Trip="trip" />
+                    }
+                </li>
             }
         </ul>
     }
@@ -30,24 +39,37 @@
     else if (_hasMore)
     {
         <button type="button" class="btn feed-more" disabled="@_loading" @onclick="LoadMoreAsync">
-            @(_loading ? "A carregar…" : "Ver viagens mais antigas")
+            @(_loading ? "A carregar…" : "Ver mais antigas")
         </button>
     }
 </div>
 
 @code {
-    /// <summary>Só as viagens desta pessoa. Null: as de toda a gente.</summary>
+    /// <summary>Só o que esta pessoa publicou. Null: o de toda a gente.</summary>
     [Parameter] public string? Username { get; set; }
 
-    /// <summary>O que mostrar quando não há viagens.</summary>
+    /// <summary>O que mostrar quando não há nada.</summary>
     [Parameter] public RenderFragment? Empty { get; set; }
 
-    private readonly List<FeedTripDto> _trips = [];
+    /// <summary>Chamado depois de a pessoa apagar uma publicação sua.</summary>
+    [Parameter] public EventCallback PostDeleted { get; set; }
+
+    private readonly List<FeedItemDto> _items = [];
     private bool _hasMore;
     private bool _loading;
     private string? _error;
 
     protected override Task OnInitializedAsync() => LoadMoreAsync();
+
+    private async Task RemoveAsync(FeedItemDto item)
+    {
+        _items.Remove(item);
+        await PostDeleted.InvokeAsync();
+
+        // Apagou a última que estava à vista: ainda pode haver mais antigas
+        if (_items.Count == 0 && _hasMore)
+            await LoadMoreAsync();
+    }
 
     /// <summary>A página seguinte (a primeira, quando a lista está vazia).</summary>
     private async Task LoadMoreAsync()
@@ -56,16 +78,16 @@
         _error = null;
         try
         {
-            var page = await Api.GetFeedAsync(_trips.Count, Username);
+            var page = await Api.GetFeedAsync(_items.Count, Username);
 
-            // Uma viagem tornada pública entretanto empurra as outras: nunca mostrar a mesma duas vezes
-            var shown = _trips.Select(t => t.Id).ToHashSet();
-            _trips.AddRange(page.Trips.Where(t => shown.Add(t.Id)));
+            // Uma entrada nova empurra as outras: nunca mostrar a mesma duas vezes
+            var shown = _items.Select(i => i.Id).ToHashSet();
+            _items.AddRange(page.Items.Where(i => shown.Add(i.Id)));
             _hasMore = page.HasMore;
         }
         catch (Exception ex)
         {
-            _error = $"Não foi possível carregar as viagens. {ex.Message}";
+            _error = $"Não foi possível carregar as publicações. {ex.Message}";
         }
         finally
         {

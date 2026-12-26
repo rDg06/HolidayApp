@@ -1,0 +1,180 @@
+@* O coração e os comentários de uma entrada do feed (uma viagem ou uma publicação) *@
+@inject ICalendarApi Api
+
+<div class="post-actions">
+    <button type="button" class="@(_likedByMe ? "post-like liked" : "post-like")" aria-pressed="@(_likedByMe ? "true" : "false")"
+            aria-label="@(_likedByMe ? "Retirar gosto" : "Gosto")" disabled="@_liking" @onclick="ToggleLikeAsync">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"
+                  d="M12 20s-7.5-4.6-9.3-9.2C1.5 7.6 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.5 3.1 4.3 6.3C19.5 15.4 12 20 12 20z" />
+        </svg>
+    </button>
+    <span class="post-count" aria-live="polite">@(_likes == 1 ? "1 gosto" : $"{_likes} gostos")</span>
+    @Actions
+</div>
+
+@ChildContent
+
+<section class="post-comments" aria-label="Comentários">
+    @if (_commentCount > _comments.Count)
+    {
+        <button type="button" class="link-button muted small" disabled="@_loadingComments" @onclick="ShowAllCommentsAsync">
+            @(_loadingComments ? "A carregar…" : $"Ver os {_commentCount} comentários")
+        </button>
+    }
+
+    @if (_comments.Count > 0)
+    {
+        <ul class="plain-list comment-list">
+            @foreach (var comment in _comments)
+            {
+                var c = comment;
+                <li @key="c.Id" class="comment">
+                    <span class="comment-text">
+                        <a class="comment-author" href="profile/@c.Author.Username"><strong>@(c.Author.Username.Length > 0 ? c.Author.Username : c.Author.Name)</strong></a>
+                        @c.Text
+                    </span>
+                    <span class="muted small comment-when">@Display.Ago(c.CreatedAtUtc)</span>
+                    @if (c.CanDelete)
+                    {
+                        <button type="button" class="link-button muted small comment-delete" aria-label="Apagar comentário"
+                                title="Apagar comentário" @onclick="() => DeleteCommentAsync(c)">✕</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    <form class="comment-form" @onsubmit="AddCommentAsync">
+        <input class="input" placeholder="Escreve um comentário…" aria-label="Escrever um comentário" maxlength="@CommentValidator.TextMaxLength"
+               @bind="_draft" @bind:event="oninput" disabled="@_posting" />
+        <button type="submit" class="btn small" disabled="@(_posting || string.IsNullOrWhiteSpace(_draft))">Publicar</button>
+    </form>
+
+    @if (_error is not null)
+    {
+        <p class="form-errors" role="alert">@_error</p>
+    }
+</section>
+
+@code {
+    /// <summary>De que tipo é a entrada, e o id dela.</summary>
+    [Parameter, EditorRequired] public FeedKind Kind { get; set; }
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    // Os valores iniciais: a partir daí, este componente é que os atualiza
+    [Parameter] public int Likes { get; set; }
+    [Parameter] public bool LikedByMe { get; set; }
+    [Parameter] public int CommentCount { get; set; }
+    [Parameter] public IReadOnlyList<CommentDto> LatestComments { get; set; } = [];
+
+    /// <summary>O que aparece à direita do coração.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>O que aparece entre o coração e os comentários.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private int _likes;
+    private bool _likedByMe;
+    private bool _liking;
+
+    private List<CommentDto> _comments = [];
+    private int _commentCount;
+    private bool _loadingComments;
+    private string _draft = "";
+    private bool _posting;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _likes = Likes;
+        _likedByMe = LikedByMe;
+        _comments = [.. LatestComments];
+        _commentCount = CommentCount;
+    }
+
+    /// <summary>O coração muda logo; se o servidor recusar, volta atrás.</summary>
+    private async Task ToggleLikeAsync()
+    {
+        var like = !_likedByMe;
+        _likedByMe = like;
+        _likes += like ? 1 : -1;
+        _liking = true;
+        _error = null;
+        try
+        {
+            var result = await Api.SetLikeAsync(Kind, Id, like);
+            (_likes, _likedByMe) = (result.Likes, result.LikedByMe);
+        }
+        catch (Exception ex)
+        {
+            _likedByMe = !like;
+            _likes += like ? -1 : 1;
+            _error = ex.Message;
+        }
+        finally
+        {
+            _liking = false;
+        }
+    }
+
+    private async Task ShowAllCommentsAsync()
+    {
+        _loadingComments = true;
+        _error = null;
+        try
+        {
+            _comments = [.. await Api.GetCommentsAsync(Kind, Id)];
+            _commentCount = _comments.Count;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loadingComments = false;
+        }
+    }
+
+    private async Task AddCommentAsync()
+    {
+        if (CommentValidator.Validate(_draft) is { } invalid)
+        {
+            _error = invalid;
+            return;
+        }
+
+        _posting = true;
+        _error = null;
+        try
+        {
+            _comments.Add(await Api.AddCommentAsync(Kind, Id, _draft.Trim()));
+            _commentCount++;
+            _draft = "";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _posting = false;
+        }
+    }
+
+    private async Task DeleteCommentAsync(CommentDto comment)
+    {
+        _error = null;
+        try
+        {
+            await Api.DeleteCommentAsync(Kind, Id, comment.Id);
+            _comments.Remove(comment);
+            _commentCount--;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}

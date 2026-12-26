@@ -7,7 +7,7 @@ public static class FeedEndpoints
 {
     public static RouteGroupBuilder MapFeedEndpoints(this RouteGroupBuilder api)
     {
-        // GET /api/feed?skip=0&user=ana — viagens públicas (de toda a gente ou de uma pessoa), uma página de cada vez
+        // GET /api/feed?skip=0&user=ana — viagens públicas e publicações (de toda a gente ou de uma pessoa), uma página de cada vez
         api.MapGet("/feed", async (int? skip, string? user, IFeedService service, CancellationToken ct) =>
             Results.Ok(await service.GetFeedAsync(skip ?? 0, user, ct)))
             .WithTags("Feed");
@@ -25,7 +25,7 @@ public static class FeedEndpoints
             await service.GetCommentsAsync(id, ct) is { } comments ? Results.Ok(comments) : Results.NotFound());
 
         // POST /api/events/{id}/comments
-        trip.MapPost("/comments", async (Guid id, AddTripCommentRequest request, IFeedService service, CancellationToken ct) =>
+        trip.MapPost("/comments", async (Guid id, AddCommentRequest request, IFeedService service, CancellationToken ct) =>
             ToResult(await service.AddCommentAsync(id, request.Text, ct)));
 
         // DELETE /api/events/{id}/comments/{commentId} — whoever wrote it, or the trip's owner
@@ -35,7 +35,7 @@ public static class FeedEndpoints
         return api;
     }
 
-    private static IResult ToResult(CommentResult result) => result.Status switch
+    internal static IResult ToResult(CommentResult result) => result.Status switch
     {
         SharingStatus.Ok => result.Comment is { } comment ? Results.Ok(comment) : Results.NoContent(),
         SharingStatus.Forbidden => Results.Problem(title: result.Error, statusCode: StatusCodes.Status403Forbidden),

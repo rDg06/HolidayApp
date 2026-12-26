@@ -27,9 +27,6 @@
     /// <summary>Lado máximo da imagem que sai do browser. A API corta-a depois em quadrado.</summary>
     private const int UploadSide = 1024;
 
-    /// <summary>Até este tamanho não compensa reduzir: segue o original.</summary>
-    private const int SmallEnough = 1024 * 1024;
-
     [Parameter, EditorRequired] public AccountDto Account { get; set; } = default!;
     [Parameter] public EventCallback<AccountDto> AccountChanged { get; set; }
 
@@ -39,7 +36,7 @@
 
     private Task UploadAsync(InputFileChangeEventArgs e) => RunAsync(async () =>
     {
-        var file = await ShrinkAsync(e.File);
+        var file = await BrowserImage.ShrinkAsync(e.File, UploadSide);
         if (file.Size > AvatarRules.MaxBytes)
             throw new ApiException(AvatarRules.TooLarge);
 
@@ -48,26 +45,6 @@
     });
 
     private Task RemoveAsync() => RunAsync(() => Api.RemoveAvatarAsync());
-
-    /// <summary>
-    /// Reduz a imagem no browser: uma fotografia de telemóvel tem vários MB e o avatar é pequeno.
-    /// Se o browser não conseguir, segue o original e é a API que diz se serve. O limite de tempo é
-    /// preciso porque o Blazor fica à espera para sempre de uma imagem que o browser não abre.
-    /// </summary>
-    private static async Task<IBrowserFile> ShrinkAsync(IBrowserFile file)
-    {
-        if (file.Size <= SmallEnough)
-            return file;
-
-        try
-        {
-            return await file.RequestImageFileAsync("image/webp", UploadSide, UploadSide).AsTask().WaitAsync(TimeSpan.FromSeconds(10));
-        }
-        catch (Exception ex) when (ex is JSException or TimeoutException or InvalidOperationException or OperationCanceledException)
-        {
-            return file;
-        }
-    }
 
     private async Task RunAsync(Func<Task<AccountDto>> action)
     {

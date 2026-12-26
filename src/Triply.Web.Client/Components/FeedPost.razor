@@ -1,22 +1,9 @@
-@* One trip on the feed: who went, the map of the places, the heart and the comments. *@
+@* Uma viagem no feed: quem foi, o mapa dos locais, os gostos e os comentários *@
 @implements IAsyncDisposable
-@inject ICalendarApi Api
 @inject IJSRuntime JS
 
 <article class="card feed-post" aria-labelledby="@($"post-{Trip.Id}")">
-    <header class="post-who">
-        <a class="post-author" href="profile/@Trip.Owner.Username">
-            <UserAvatar Name="@Trip.Owner.Name" Url="@Trip.Owner.AvatarUrl" />
-            <span class="post-person">
-                <strong>@(Trip.IsMine ? "Tu" : Trip.Owner.Name)</strong>
-                @if (Trip.Owner.Username.Length > 0)
-                {
-                    <span class="muted small">@@@Trip.Owner.Username</span>
-                }
-            </span>
-        </a>
-        <time class="muted small post-when" datetime="@Trip.PublishedAtUtc.ToString("o")">@Display.Ago(Trip.PublishedAtUtc)</time>
-    </header>
+    <PostHeader Author="Trip.Owner" IsMine="Trip.IsMine" AtUtc="Trip.PublishedAtUtc" />
 
     <a class="post-body" href="@TripHref">
         @if (_mapPlaces > 0)
@@ -46,74 +33,14 @@
         </div>
     </a>
 
-    <div class="post-actions">
-        <button type="button" class="@(_likedByMe ? "post-like liked" : "post-like")" aria-pressed="@(_likedByMe ? "true" : "false")"
-                aria-label="@(_likedByMe ? "Retirar gosto" : "Gosto")" disabled="@_liking" @onclick="ToggleLikeAsync">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"
-                      d="M12 20s-7.5-4.6-9.3-9.2C1.5 7.6 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.5 3.1 4.3 6.3C19.5 15.4 12 20 12 20z" />
-            </svg>
-        </button>
-        <span class="post-count" aria-live="polite">@(_likes == 1 ? "1 gosto" : $"{_likes} gostos")</span>
-        <a class="post-open" href="@TripHref">Ver viagem →</a>
-    </div>
-
-    <section class="post-comments" aria-label="Comentários">
-        @if (_commentCount > _comments.Count)
-        {
-            <button type="button" class="link-button muted small" disabled="@_loadingComments" @onclick="ShowAllCommentsAsync">
-                @(_loadingComments ? "A carregar…" : $"Ver os {_commentCount} comentários")
-            </button>
-        }
-
-        @if (_comments.Count > 0)
-        {
-            <ul class="plain-list comment-list">
-                @foreach (var comment in _comments)
-                {
-                    var c = comment;
-                    <li @key="c.Id" class="comment">
-                        <span class="comment-text">
-                            <a class="comment-author" href="profile/@c.Author.Username"><strong>@(c.Author.Username.Length > 0 ? c.Author.Username : c.Author.Name)</strong></a>
-                            @c.Text
-                        </span>
-                        <span class="muted small comment-when">@Display.Ago(c.CreatedAtUtc)</span>
-                        @if (c.CanDelete)
-                        {
-                            <button type="button" class="link-button muted small comment-delete" aria-label="Apagar comentário"
-                                    title="Apagar comentário" @onclick="() => DeleteCommentAsync(c)">✕</button>
-                        }
-                    </li>
-                }
-            </ul>
-        }
-
-        <form class="comment-form" @onsubmit="AddCommentAsync">
-            <input class="input" placeholder="Escreve um comentário…" aria-label="Escrever um comentário" maxlength="@TripCommentValidator.TextMaxLength"
-                   @bind="_draft" @bind:event="oninput" disabled="@_posting" />
-            <button type="submit" class="btn small" disabled="@(_posting || string.IsNullOrWhiteSpace(_draft))">Publicar</button>
-        </form>
-
-        @if (_error is not null)
-        {
-            <p class="form-errors" role="alert">@_error</p>
-        }
-    </section>
+    <PostReactions Kind="FeedKind.Trip" Id="Trip.Id" Likes="Trip.Likes" LikedByMe="Trip.LikedByMe"
+                   CommentCount="Trip.CommentCount" LatestComments="Trip.LatestComments">
+        <Actions><a class="post-open" href="@TripHref">Ver viagem →</a></Actions>
+    </PostReactions>
 </article>
 
 @code {
     [Parameter, EditorRequired] public FeedTripDto Trip { get; set; } = default!;
-
-    private int _likes;
-    private bool _likedByMe;
-    private bool _liking;
-
-    private List<TripCommentDto> _comments = [];
-    private int _commentCount;
-    private bool _loadingComments;
-    private string _draft = "";
-    private bool _posting;
-    private string? _error;
 
     private int _mapPlaces;
     private ElementReference _mapElement;
@@ -124,100 +51,7 @@
     /// <summary>As minhas viagens abrem o plano; as dos outros abrem o resumo (só de leitura).</summary>
     private string TripHref => Trip.IsMine ? $"trips/{Trip.Id}/edit?from=feed" : $"trips/{Trip.Id}?from=feed";
 
-    protected override void OnInitialized()
-    {
-        _likes = Trip.Likes;
-        _likedByMe = Trip.LikedByMe;
-        _comments = [.. Trip.LatestComments];
-        _commentCount = Trip.CommentCount;
-        _mapPlaces = Trip.Places.Count;
-    }
-
-
-    /// <summary>The heart changes at once; if the server says no, it goes back.</summary>
-    private async Task ToggleLikeAsync()
-    {
-        var like = !_likedByMe;
-        _likedByMe = like;
-        _likes += like ? 1 : -1;
-        _liking = true;
-        _error = null;
-        try
-        {
-            var result = await Api.SetLikeAsync(Trip.Id, like);
-            (_likes, _likedByMe) = (result.Likes, result.LikedByMe);
-        }
-        catch (Exception ex)
-        {
-            _likedByMe = !like;
-            _likes += like ? -1 : 1;
-            _error = ex.Message;
-        }
-        finally
-        {
-            _liking = false;
-        }
-    }
-
-    private async Task ShowAllCommentsAsync()
-    {
-        _loadingComments = true;
-        _error = null;
-        try
-        {
-            _comments = [.. await Api.GetCommentsAsync(Trip.Id)];
-            _commentCount = _comments.Count;
-        }
-        catch (Exception ex)
-        {
-            _error = ex.Message;
-        }
-        finally
-        {
-            _loadingComments = false;
-        }
-    }
-
-    private async Task AddCommentAsync()
-    {
-        if (TripCommentValidator.Validate(_draft) is { } invalid)
-        {
-            _error = invalid;
-            return;
-        }
-
-        _posting = true;
-        _error = null;
-        try
-        {
-            _comments.Add(await Api.AddCommentAsync(Trip.Id, _draft.Trim()));
-            _commentCount++;
-            _draft = "";
-        }
-        catch (Exception ex)
-        {
-            _error = ex.Message;
-        }
-        finally
-        {
-            _posting = false;
-        }
-    }
-
-    private async Task DeleteCommentAsync(TripCommentDto comment)
-    {
-        _error = null;
-        try
-        {
-            await Api.DeleteCommentAsync(Trip.Id, comment.Id);
-            _comments.Remove(comment);
-            _commentCount--;
-        }
-        catch (Exception ex)
-        {
-            _error = ex.Message;
-        }
-    }
+    protected override void OnInitialized() => _mapPlaces = Trip.Places.Count;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -227,7 +61,7 @@
         _mapCreated = true;
         try
         {
-            // A still map (the page scrolls over it) with every place of the trip
+            // Um mapa parado (a página passa por cima dele) com todos os locais da viagem
             _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/plan-map.js");
             var markers = MapMarkers.Build(Trip.Places, _ => true, p => p.IsTransport && p.Date is null);
             _map = await _module.InvokeAsync<IJSObjectReference>("create", _mapElement, null, markers, null,
@@ -238,7 +72,7 @@
         }
         catch (Exception)
         {
-            // No map (e.g. no internet): the rest of the post still works
+            // Sem mapa (por exemplo, sem internet): o resto continua a funcionar
         }
     }
 
@@ -256,7 +90,7 @@
         }
         catch (JSDisconnectedException)
         {
-            // The page was closed: nothing to clean up
+            // A página foi fechada: não há nada para limpar
         }
     }
 }

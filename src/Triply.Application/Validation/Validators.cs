@@ -338,7 +338,7 @@ public static class VisitedPlaceValidator
     }
 }
 
-public static class TripCommentValidator
+public static class CommentValidator
 {
     public const int TextMaxLength = 500;
 
@@ -392,4 +392,25 @@ public static class AvatarRules
     public const int MaxBytes = 5 * 1024 * 1024;
     public const string AcceptedTypes = "image/jpeg,image/png,image/webp";
     public const string TooLarge = "A fotografia é demasiado grande: o máximo são 5 MB.";
+}
+
+/// <summary>Regras das publicações.</summary>
+public static class PostRules
+{
+    public const int MaxPhotos = 10;
+    public const int MaxPhotoBytes = 10 * 1024 * 1024;
+    public const int CaptionMaxLength = 2000;
+    public const string PhotoTooLarge = "A fotografia é demasiado grande: o máximo são 10 MB.";
+
+    /// <summary>O erro a mostrar, ou null se estiver tudo bem.</summary>
+    public static string? Validate(CreatePostRequest request)
+    {
+        if (request.PhotoIds is not { Count: > 0 })
+            return "Escolhe pelo menos uma fotografia.";
+        if (request.PhotoIds.Count > MaxPhotos)
+            return $"Uma publicação não pode ter mais de {MaxPhotos} fotografias.";
+        if (request.PhotoIds.Distinct().Count() != request.PhotoIds.Count)
+            return "Há fotografias repetidas.";
+        return request.Caption?.Trim().Length > CaptionMaxLength ? $"A legenda não pode ter mais de {CaptionMaxLength} caracteres." : null;
+    }
 }
