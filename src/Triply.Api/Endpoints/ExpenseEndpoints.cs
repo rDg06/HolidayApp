@@ -26,6 +26,10 @@ public static class ExpenseEndpoints
             return result.Value is { } added ? Results.Created($"/api/trips/{id}/expenses", added) : result.ToHttp("Expense");
         });
 
+        // POST /api/trips/{id}/expenses/fill-rates — preenche as taxas de câmbio em falta
+        expenses.MapPost("/fill-rates", async (Guid id, ITripExpenseService service, CancellationToken ct) =>
+            (await service.FillRatesAsync(id, ct)).ToHttp("Expense"));
+
         // PUT /api/trips/{id}/expenses/{expenseId}
         expenses.MapPut("/{expenseId:guid}", async (Guid id, Guid expenseId, SaveExpenseRequest request, ITripExpenseService service, CancellationToken ct) =>
         {

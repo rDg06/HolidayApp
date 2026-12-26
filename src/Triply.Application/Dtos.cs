@@ -315,6 +315,9 @@ public sealed record TripExpensesDto(IReadOnlyList<BudgetDto> Budget, IReadOnlyL
 /// <summary>Quanto se conta gastar numa categoria, na moeda da viagem.</summary>
 public sealed record BudgetDto(ExpenseCategory Category, decimal Amount, string? Notes);
 
+/// <summary>Uma taxa de câmbio de referência e o dia a que diz respeito.</summary>
+public sealed record ExchangeRateDto(decimal Rate, DateOnly Date);
+
 /// <param name="Rate">Quanto vale uma unidade de <paramref name="Currency"/> na moeda da viagem.</param>
 /// <param name="Converted">O valor na moeda da viagem, ou null se faltar a taxa.</param>
 public sealed record ExpenseDto(
