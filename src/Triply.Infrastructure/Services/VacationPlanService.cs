@@ -118,13 +118,14 @@ internal sealed class VacationPlanService(
         var plan = (await TripPlans.LoadAsync(db, [tripId], ct)).GetValueOrDefault(tripId) ?? new VacationPlanDto { Version = 0 };
 
         // Com a referência de uma reserva (voo, hotel) dá para a mudar ou cancelar: quem só vê a
-        // viagem por ser pública não a recebe, nem a morada do alojamento.
+        // viagem por ser pública não a recebe, nem a morada do alojamento, nem quem
+        // pagou.
         if (role == TripRole.PublicViewer)
         {
             foreach (var booking in plan.Bookings)
-                booking.Reference = null;
+                (booking.Reference, booking.PaidBy, booking.SplitBetween) = (null, null, []);
             foreach (var lodging in plan.Lodgings)
-                (lodging.Reference, lodging.Address) = (null, null);
+                (lodging.Reference, lodging.Address, lodging.PaidBy, lodging.SplitBetween) = (null, null, null, []);
         }
 
         return plan;
@@ -155,8 +156,15 @@ internal sealed class VacationPlanService(
             return SavePlanResult.Outdated;
 
         var clean = Normalise(plan, trip);
+
+        var people = await TripPeople.KnownAsync(db, trip, ct);
+        var named = clean.Bookings.SelectMany(b => b.SplitBetween.Append(b.PaidBy))
+            .Concat(clean.Lodgings.SelectMany(l => l.SplitBetween.Append(l.PaidBy)));
+        if (named.Any(name => name is not null && !people.ContainsKey(name)))
+            return SavePlanResult.Invalid(new Dictionary<string, string[]> { [nameof(plan.Bookings)] = ["Quem pagou uma reserva e quem a divide têm de ser pessoas da viagem."] });
+
         var now = DateTime.UtcNow;
-        await TripPlans.StoreAsync(db, trip, clean, now, ct);
+        await TripPlans.StoreAsync(db, trip, clean, people, now, ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
@@ -178,13 +186,16 @@ internal sealed class VacationPlanService(
         Bookings = plan.Bookings
             .Select(b => new PlanBookingDto
             {
+                Id = b.Id,
                 Type = b.Type,
                 Name = b.Name.Trim(),
                 Date = b.Date,
                 Reference = Clean(b.Reference),
                 Url = Clean(b.Url),
                 Notes = Clean(b.Notes),
-                Cost = b.Cost,
+                Cost = b.Cost is { } price ? Math.Round(price, 2) : null,
+                PaidBy = b.Cost > 0 ? Clean(b.PaidBy) : null,
+                SplitBetween = Split(b.Cost, b.PaidBy, b.SplitBetween),
             })
             .ToList(),
         Days = plan.Days
@@ -216,11 +227,17 @@ internal sealed class VacationPlanService(
                 Address = p.IsLodging ? Clean(p.Address) : null,
                 Reference = p.IsLodging ? Clean(p.Reference) : null,
                 Cost = p.IsLodging && p.Cost is { } cost ? Math.Round(cost, 2) : null,
+                PaidBy = p.IsLodging && p.Cost > 0 ? Clean(p.PaidBy) : null,
+                SplitBetween = p.IsLodging ? Split(p.Cost, p.PaidBy, p.SplitBetween) : [],
                 Visited = p.IsVisit && p.Visited, // só os locais a visitar têm "visitado"
                 Kind = p.Kind,
             })
             .ToList(),
     };
+
+    /// <summary>Sem custo ou sem quem pagou não há nada para dividir.</summary>
+    private static List<string> Split(decimal? cost, string? paidBy, List<string>? people) =>
+        cost > 0 && Clean(paidBy) is not null ? (people ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Distinct().ToList() : [];
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

@@ -148,10 +148,10 @@ public sealed class ExpenseTests : IAsyncLifetime
         var export = System.Text.Json.JsonDocument.Parse(await rui.GetStringAsync("api/me/export")).RootElement;
         Assert.Equal(1, export.GetProperty("expensesInOtherTrips").GetArrayLength());
 
-        // Apagou a conta: fica a despesa, sem nome
+        // Apagou a conta: fica a despesa, sem o nome dele
         (await rui.DeleteAsync("api/me")).EnsureSuccessStatusCode();
         var left = (await LoadAsync()).Expenses.Single();
-        Assert.Equal((25m, null), (left.Amount, left.PaidBy));
+        Assert.Equal((25m, "Conta apagada"), (left.Amount, left.PaidBy?.Name));
 
         (await _ana.DeleteAsync($"api/trips/{_trip}")).EnsureSuccessStatusCode();
         Assert.Equal(0, await _factory.WithDbAsync(db => db.TripExpenses.CountAsync()));
@@ -202,6 +202,7 @@ public sealed class ExpenseTests : IAsyncLifetime
         async Task CheckAsync()
         {
             var money = await LoadAsync();
+            Assert.Empty(money.Balances);
             Assert.Equal([("Jantares", 150.5m, "EUR"), (null, 40m, "EUR")], money.Expenses.Select(e => (e.Description, e.Amount, e.Currency)));
             Assert.All(money.Expenses, e => Assert.Null(e.PaidBy)); // os planos antigos não diziam quem pagou
             Assert.Equal((300m, "Jantares 200; Almoços 100"), money.Budget.Where(b => b.Category == ExpenseCategory.Food).Select(b => (b.Amount, b.Notes)).Single());

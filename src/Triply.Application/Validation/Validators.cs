@@ -248,6 +248,7 @@ public static class VacationPlanValidator
 public static class ExpenseValidator
 {
     public const int MaxExpenses = 500;
+    public const int MaxPayments = 500;
     public const int NotesMaxLength = 2000;
     public const int RateDecimals = 8;
 
@@ -268,6 +269,18 @@ public static class ExpenseValidator
             errors[nameof(request.Currency)] = ["Escolhe uma moeda da lista."];
         if (request.Rate is < 0.00000001m or > MaxRate)
             errors[nameof(request.Rate)] = ["A taxa de câmbio tem de ser maior do que zero."];
+        return errors;
+    }
+
+    public static Dictionary<string, string[]> Validate(SavePaymentRequest request)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (request.Amount is < 0.01m or > MaxAmount)
+            errors[nameof(request.Amount)] = [$"O valor do pagamento tem de estar entre 0,01 e {MaxAmount:0}."];
+        if (string.IsNullOrWhiteSpace(request.From) || string.IsNullOrWhiteSpace(request.To) || request.From == request.To)
+            errors[nameof(request.To)] = ["Escolhe duas pessoas diferentes."];
+        if (request.Date.Year is < 2000 or > 2100)
+            errors[nameof(request.Date)] = ["Escolhe o dia do pagamento."];
         return errors;
     }
 

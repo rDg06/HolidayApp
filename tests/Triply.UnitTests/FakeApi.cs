@@ -72,11 +72,23 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
             Budget = [.. Money.Budget.Where(b => b.Category != category), .. request.Amount is null && request.Notes is null ? [] : new[] { new BudgetDto(category, request.Amount ?? 0, request.Notes) }],
         });
 
+    public SavePaymentRequest? LastPayment { get; private set; }
+
+    public Task<TripExpensesDto> AddPaymentAsync(Guid tripId, SavePaymentRequest request, CancellationToken ct = default)
+    {
+        LastPayment = request;
+        PersonDto Person(string name) => Money.People.Single(p => p.Username == name);
+        return Task.FromResult(Money = Money with { Debts = [], Payments = [new(Guid.NewGuid(), Person(request.From), Person(request.To), request.Amount, request.Date)] });
+    }
+
+    public Task<TripExpensesDto> DeletePaymentAsync(Guid tripId, Guid paymentId, CancellationToken ct = default) =>
+        Task.FromResult(Money = Money with { Payments = [.. Money.Payments.Where(p => p.Id != paymentId)] });
+
     private ExpenseDto ToExpense(Guid id, SaveExpenseRequest r)
     {
         LastExpense = r;
         return new(id, r.Category, r.Description, r.Amount, r.Currency, r.Rate, r.Currency == Trip.Currency ? r.Amount : r.Amount * r.Rate, r.Date,
-            Money.People.FirstOrDefault(p => p.Username == r.PaidBy));
+            Money.People.FirstOrDefault(p => p.Username == r.PaidBy)) { SplitBetween = r.SplitBetween ?? [] };
     }
 
     public Task<VacationPlanDto> GetPlanAsync(Guid tripId, CancellationToken ct = default) =>

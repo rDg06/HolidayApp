@@ -138,8 +138,47 @@ internal sealed class TripAccommodationConfiguration : IEntityTypeConfiguration<
         builder.Property(a => a.Url).HasMaxLength(VacationPlanValidator.UrlMaxLength);
         builder.Property(a => a.Notes).HasMaxLength(VacationPlanValidator.LodgingNotesMaxLength);
         builder.Property(a => a.Price).HasPrecision(12, 2);
+        builder.Property(a => a.SplitBetween).HasDefaultValueSql("'{}'");
 
         builder.HasOne<Trip>().WithMany().HasForeignKey(a => a.TripId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class TripBookingConfiguration : IEntityTypeConfiguration<TripBooking>
+{
+    public void Configure(EntityTypeBuilder<TripBooking> builder)
+    {
+        builder.ToTable("TripBookings");
+        builder.HasKey(b => b.Id);
+        builder.HasIndex(b => new { b.TripId, b.SortOrder });
+
+        builder.Property(b => b.Type).HasConversion<string>().HasMaxLength(20);
+        builder.Property(b => b.Name).IsRequired().HasMaxLength(VacationPlanValidator.ShortTextMaxLength);
+        builder.Property(b => b.Reference).HasMaxLength(VacationPlanValidator.ReferenceMaxLength);
+        builder.Property(b => b.Url).HasMaxLength(VacationPlanValidator.UrlMaxLength);
+        builder.Property(b => b.Notes).HasMaxLength(VacationPlanValidator.NotesMaxLength);
+        builder.Property(b => b.Price).HasPrecision(12, 2);
+        builder.Property(b => b.SplitBetween).HasDefaultValueSql("'{}'");
+
+        builder.HasOne<Trip>().WithMany().HasForeignKey(b => b.TripId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class TripPaymentConfiguration : IEntityTypeConfiguration<TripPayment>
+{
+    public void Configure(EntityTypeBuilder<TripPayment> builder)
+    {
+        builder.ToTable("TripPayments", t =>
+        {
+            t.HasCheckConstraint("CK_TripPayments_Amount", "\"Amount\" > 0");
+            t.HasCheckConstraint("CK_TripPayments_People", "\"FromId\" <> \"ToId\"");
+        });
+        builder.HasKey(p => p.Id);
+        builder.HasIndex(p => p.TripId);
+        builder.Property(p => p.Amount).HasPrecision(14, 2);
+
+        builder.HasOne<Trip>().WithMany().HasForeignKey(p => p.TripId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(p => p.CreatedById).OnDelete(DeleteBehavior.SetNull);
     }
 }
 
@@ -159,12 +198,12 @@ internal sealed class TripExpenseConfiguration : IEntityTypeConfiguration<TripEx
         builder.Property(e => e.Description).HasMaxLength(VacationPlanValidator.ShortTextMaxLength);
         builder.Property(e => e.Amount).HasPrecision(14, 2);
         builder.Property(e => e.Currency).IsRequired().HasMaxLength(3);
+        builder.Property(e => e.SplitBetween).HasDefaultValueSql("'{}'");
         builder.Property(e => e.Rate).HasPrecision(18, ExpenseValidator.RateDecimals);
 
         builder.HasOne<Trip>().WithMany().HasForeignKey(e => e.TripId).OnDelete(DeleteBehavior.Cascade);
 
-        // A despesa é da viagem: fica, mesmo que a conta de quem a pagou ou registou seja apagada
-        builder.HasOne<AppUser>().WithMany().HasForeignKey(e => e.PaidById).OnDelete(DeleteBehavior.SetNull);
+        // A despesa é da viagem: fica, mesmo que a conta de quem a registou seja apagada
         builder.HasOne<AppUser>().WithMany().HasForeignKey(e => e.CreatedById).OnDelete(DeleteBehavior.SetNull);
     }
 }

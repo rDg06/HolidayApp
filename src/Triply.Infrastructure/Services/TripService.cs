@@ -52,6 +52,10 @@ internal sealed class TripService(TriplyDbContext db, TripAccess access, IFileSt
         var currency = trip.Currency;
         Apply(trip, request);
 
+        // Os pagamentos entre pessoas não têm moeda própria: noutra moeda, as contas deixavam de bater certo
+        if (trip.Currency != currency && await db.TripPayments.AnyAsync(p => p.TripId == id, ct))
+            return ServiceResult<TripDto>.Invalid("Não podes mudar a moeda de uma viagem com pagamentos entre pessoas. Apaga-os primeiro, no orçamento.");
+
         // As despesas ficam na moeda em que foram pagas. As taxas eram para a moeda antiga da viagem.
         if (trip.Currency != currency)
             await db.TripExpenses.Where(e => e.TripId == id).ExecuteUpdateAsync(s => s.SetProperty(e => e.Rate, (decimal?)null), ct);

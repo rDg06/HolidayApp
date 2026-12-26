@@ -1,6 +1,6 @@
 .expense-form {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
     align-items: end;
     padding-bottom: 14px;
@@ -8,16 +8,12 @@
 }
 
 .expense-form .field { display: grid; gap: 4px; min-width: 0; color: var(--muted); }
-.expense-form .description { grid-column: span 3; }
+.expense-form .description { grid-column: span 2; }
 .expense-form .rate { grid-column: span 2; }
-.form-actions { display: flex; justify-content: flex-end; gap: 8px; grid-column: -3 / -1; }
+.split-field { grid-column: 1 / -1; }
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; grid-column: 1 / -1; }
 
 .missing-rate { color: var(--c-danger); }
-
-.per-person-title { margin: 0 0 -6px; }
-.per-person { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
-.per-person dt { font-size: 0.8rem; color: var(--muted); }
-.per-person dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .expense-list { display: grid; }
 

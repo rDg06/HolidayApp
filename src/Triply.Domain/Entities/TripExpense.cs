@@ -1,7 +1,7 @@
 namespace Triply.Domain.Entities;
 
 /// <summary>Dinheiro gasto numa viagem. Guarda sempre o valor e a moeda originais.</summary>
-public sealed class TripExpense
+public sealed class TripExpense : ISharedCost
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid TripId { get; set; }
@@ -9,8 +9,8 @@ public sealed class TripExpense
     /// <summary>Quem a registou. Sem valor se a conta já não existir, ou se veio dos planos antigos.</summary>
     public Guid? CreatedById { get; set; }
 
-    /// <summary>Quem a pagou. Continua cá se a pessoa sair da viagem; fica sem valor se apagar a conta.</summary>
     public Guid? PaidById { get; set; }
+    public List<Guid> SplitBetween { get; set; } = [];
 
     public ExpenseCategory Category { get; set; }
     public string? Description { get; set; }

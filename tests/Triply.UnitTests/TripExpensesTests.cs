@@ -31,9 +31,10 @@ public sealed class TripExpensesTests : BunitContext
         cut.Find("input[aria-label='Descrição da despesa']").Change("Jantar");
         cut.Find("form").Submit();
 
-        Assert.Equal(new SaveExpenseRequest(ExpenseCategory.Food, "Jantar", 12.5m, "EUR", null, Nov(3), "ana"), _api.LastExpense);
+        Assert.Equal(new SaveExpenseRequest(ExpenseCategory.Food, "Jantar", 12.5m, "EUR", null, Nov(3), "ana"), _api.LastExpense! with { SplitBetween = null });
+        Assert.Equal(["ana", "rui"], _api.LastExpense!.SplitBetween!); // por omissão, por todos
         Assert.Contains("Jantar", cut.Find(".expense-item").TextContent);
-        Assert.Contains("12,50 €", cut.Find(".per-person").TextContent);
+        Assert.Contains("dividida por Ana, Rui", cut.Find(".expense-item").TextContent);
         Assert.Contains("Museu", cut.Find(".from-booking").TextContent);
         Assert.Equal("", cut.Find("input[aria-label='Valor']").GetAttribute("value") ?? "");
     }
@@ -85,7 +86,7 @@ public sealed class TripExpensesTests : BunitContext
     [Fact]
     public void Someone_who_left_can_still_be_the_payer_of_an_old_expense()
     {
-        _api.Money = _api.Money with { Expenses = [new(Guid.NewGuid(), ExpenseCategory.Other, "Táxi", 9, "EUR", null, 9, null, new PersonDto("eva", "Eva"))] };
+        _api.Money = _api.Money with { Expenses = [new(Guid.NewGuid(), ExpenseCategory.Other, "Táxi", 9, "EUR", null, 9, null, new PersonDto("eva", "Eva"))], Former = [new("eva", "Eva")] };
         var cut = RenderExpenses();
         Assert.DoesNotContain("Eva", cut.Find("select[aria-label='Quem pagou']").TextContent);
 
@@ -94,6 +95,61 @@ public sealed class TripExpensesTests : BunitContext
 
         cut.Find("button[aria-label='Apagar Táxi']").Click();
         Assert.Empty(_api.Money.Expenses);
+    }
+
+    [Fact]
+    public void The_split_can_leave_people_out_and_goes_back_to_everyone()
+    {
+        var cut = RenderExpenses();
+        cut.Find("input[aria-label='Valor']").Change("30");
+        Assert.Contains("15,00 € a cada pessoa", cut.Find(".split-people").TextContent);
+
+        cut.FindAll(".split-people input")[1].Change(false);
+        Assert.Contains("só de quem pagou", cut.Find(".split-people").TextContent);
+        cut.Find("form").Submit();
+        Assert.Equal(["ana"], _api.LastExpense!.SplitBetween!);
+        Assert.DoesNotContain("dividida", cut.Find(".expense-item").TextContent);
+        Assert.All(cut.FindAll(".split-people input"), i => Assert.True(i.HasAttribute("checked")));
+
+        cut.Find("select[aria-label='Quem pagou']").Change("");
+        Assert.Empty(cut.FindAll(".split-people"));
+        cut.Find("input[aria-label='Valor']").Change("5");
+        cut.Find("form").Submit();
+        Assert.Equal((null, 0), (_api.LastExpense!.PaidBy, _api.LastExpense.SplitBetween!.Count));
+    }
+
+    [Fact]
+    public void A_debt_becomes_a_payment()
+    {
+        var (ana, rui) = (_api.Money.People[0], _api.Money.People[1]);
+        _api.Money = _api.Money with { Balances = [new(ana, 40, 20, 20), new(rui, 0, 20, -20)], Debts = [new(rui, ana, 20)] };
+        IRenderedComponent<TripAccounts>? cut = null;
+        cut = Render<TripAccounts>(p => p.Add(x => x.TripId, Trip).Add(x => x.Money, _api.Money).Add(x => x.MyUsername, "ana")
+            .Add(x => x.MoneyChanged, m => cut!.Render(q => q.Add(x => x.Money, m))));
+        Assert.Contains("Rui deve 20,00 € a Ana (eu)", cut.Find(".transfers").TextContent);
+
+        cut.Find("button[aria-label='Registar pagamento de Rui a Ana']").Click();
+        cut.Find("input[aria-label='Valor do pagamento']").Change("12.5");
+        cut.Find("form").Submit();
+
+        Assert.Equal(("rui", "ana", 12.5m), (_api.LastPayment!.From, _api.LastPayment.To, _api.LastPayment.Amount));
+        Assert.Empty(cut.FindAll("form"));
+        Assert.Contains("Rui pagou 12,50 € a Ana", cut.Find(".transfers").TextContent);
+        cut.Find("button[aria-label='Apagar o pagamento de Rui a Ana']").Click();
+        Assert.Empty(_api.Money.Payments);
+    }
+
+    [Fact]
+    public void A_booking_says_who_paid_only_when_it_has_a_cost()
+    {
+        var booking = new PlanBookingDto { Name = "TP1" };
+        var cut = Render<PlanBookings>(p => p.Add(x => x.Bookings, [booking]).Add(x => x.Money, _api.Money));
+        Assert.Empty(cut.FindAll(".cost-split"));
+
+        cut.Find("input[aria-label='Custo (€)']").Change("100");
+        cut.Find("select[aria-label='Quem pagou']").Change("rui");
+        Assert.Equal("rui", booking.PaidBy);
+        Assert.Equal(["ana", "rui"], booking.SplitBetween);
     }
 
     [Fact]

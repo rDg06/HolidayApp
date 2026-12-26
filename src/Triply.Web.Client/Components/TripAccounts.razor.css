@@ -1,0 +1,28 @@
+.accounts-scroll { overflow-x: auto; }
+.accounts { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.accounts th, .accounts td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; }
+.accounts th:first-child { text-align: left; padding-left: 0; }
+.accounts thead th { color: var(--muted); font-size: 0.8rem; font-weight: 500; }
+.accounts td { white-space: nowrap; }
+.accounts td:last-child { font-weight: 700; }
+.receives, .settled { color: var(--c-vacation); }
+.owes { color: var(--c-danger); }
+
+.accounts-title { margin: 8px 0 0; font-size: 0.95rem; }
+.settled { margin: 0; }
+.transfers { display: grid; }
+.transfers li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.transfers li:last-child { border-bottom: 0; }
+
+.payment-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.payment-form label { display: grid; gap: 4px; color: var(--muted); min-width: 0; }
+.form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
+.form-note { grid-column: 1 / -1; margin: 0; }
+.other-payment { justify-self: start; }
+
+@media (max-width: 640px) {
+    .payment-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .accounts { font-size: 0.86rem; }
+    .accounts th, .accounts td { padding: 8px 3px; }
+    .balance-word { display: block; font-size: 0.78rem; font-weight: 500; }
+}

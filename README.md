@@ -4,7 +4,8 @@ O Triply junta, num só sítio:
 
 - uma comunidade de viajantes, com o feed de viagens públicas, gostos e comentários;
 - o planeamento de viagens: reservas, locais no mapa, plano dia a dia e tarefas;
-- o controlo de despesas: orçamento previsto e gastos reais por categoria e por pessoa, em várias moedas.
+- o controlo de despesas: orçamento previsto e gastos reais por categoria, em várias moedas;
+- as contas do grupo: dividir despesas e reservas, e saber quem deve a quem.
 
 Começa em Portugal e está preparado para crescer.
 
@@ -60,9 +61,11 @@ Browser ──► Triply.Web (Blazor Web App, Interactive Auto) ──/api──
   - Cada viagem é uma linha em `Trips`. O itinerário está em `TripDays` (as notas de cada
     dia) e `TripActivities` (locais, transportes e outras atividades, com ordem, hora e sítio no mapa
     opcionais). O alojamento está em `TripAccommodations`: a reserva e o ponto no
-    mapa são o mesmo registo. As outras reservas e as tarefas ainda estão em `jsonb` (`VacationPlans`).
+    mapa são o mesmo registo. As outras reservas estão em `TripBookings`. As tarefas ainda estão em `jsonb` (`VacationPlans`).
   - As despesas estão em `TripExpenses`, com o valor e a moeda originais e a taxa para a moeda da viagem,
     escrita por quem as regista. O orçamento está em `TripBudgets`, um valor por categoria. Gravam-se uma a uma, fora do botão "Guardar".
+  - Uma despesa, reserva ou alojamento diz quem pagou (`PaidById`) e por quem se divide (`SplitBetween`), em partes
+    iguais. `GroupAccounts` calcula os saldos e o menor número de transferências; os acertos ficam em `TripPayments`.
   - Guardar o plano ou mudar as datas bloqueia a linha da viagem (`LockTripAsync`): uma alteração de cada vez.
   - As chaves que cifram os cookies (Data Protection) também ficam na base de dados.
 - **Fotografias fora da base de dados.** A base de dados só guarda a chave do ficheiro. Os bytes
@@ -253,6 +256,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
   - o planeador (`/trips/{id}/edit`), com atividades (com ou sem sítio no mapa, com hora), alojamento, outras reservas, tarefas e plano
     dia a dia;
   - o orçamento por categoria e as despesas, com moeda, taxa de câmbio, dia e quem pagou;
+  - as contas do grupo: dividir despesas, reservas e alojamento, quem deve a quem e o registo dos pagamentos;
   - partilha com amigos, que podem editar ou só ver;
   - a opção de a tornar pública;
   - exportação para PDF.
@@ -318,6 +322,8 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | GET / PUT | `/api/trips/{id}/plan` | Plano da viagem |
 | GET / POST | `/api/trips/{id}/expenses` | Orçamento, despesas e participantes / juntar uma despesa (dono e quem pode editar) |
 | PUT / DELETE | `/api/trips/{id}/expenses/{expenseId}` | Mudar / apagar uma despesa (dono e quem pode editar) |
+| POST | `/api/trips/{id}/payments` | Registar dinheiro que uma pessoa deu a outra (dono e quem pode editar) |
+| DELETE | `/api/trips/{id}/payments/{paymentId}` | Apagar esse registo (dono e quem pode editar) |
 | PUT | `/api/trips/{id}/budget/{category}` | O orçamento de uma categoria (dono e quem pode editar) |
 | GET / POST | `/api/trips` | As minhas viagens, com o resumo do plano / criar uma |
 | GET / PUT / DELETE | `/api/trips/{id}` | Os dados de uma viagem / mudá-los (dono e quem pode editar) / apagá-la (dono) |
@@ -352,6 +358,6 @@ As fases estão descritas na secção 16 da especificação.
 | 1. Fundação | **Concluída**: solução Triply, PostgreSQL, Identity, Blazor Web App (Interactive Auto), BFF, layout, Docker e CI. |
 | 2. Utilizadores | **Concluída**: confirmação de email, recuperação de password, mudança de email, perfis, avatar, privacidade e páginas legais. |
 | 3. Rede social | **Concluída**: publicações com fotografias, gostos, comentários, seguidores e guardados. |
-| 4. Viagens | **Em curso**: entidade `Trip` própria, com destino, país, moeda e fotografia de capa, e dias, atividades e alojamento em tabelas, já feitos. As outras reservas e as tarefas ainda estão em JSON. |
-| 5. Gestão financeira | **Em curso**: despesas e orçamento em tabelas próprias, várias moedas e quem pagou, já feitos. Falta dividir as despesas e saber quem deve a quem. |
+| 4. Viagens | **Em curso**: entidade `Trip` própria, com destino, país, moeda e fotografia de capa, e dias, atividades e alojamento e reservas em tabelas, já feitos. As tarefas ainda estão em JSON. |
+| 5. Gestão financeira | **Em curso**: despesas e orçamento em tabelas próprias, várias moedas, divisão de custos, quem deve a quem e pagamentos, já feitos. Faltam as taxas de câmbio automáticas. |
 | 6–8 | Descoberta, comunidade e lançamento. |

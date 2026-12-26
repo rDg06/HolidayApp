@@ -1,0 +1,9 @@
+.cost-split { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: end; min-width: 0; }
+.payer { display: grid; gap: 4px; color: var(--muted); min-width: 160px; }
+.split-people { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; min-height: 40px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.split-people legend { padding: 0; margin-bottom: 4px; color: var(--muted); }
+.check { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
+
+@media (max-width: 640px) {
+    .payer { width: 100%; }
+}

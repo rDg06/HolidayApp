@@ -37,6 +37,17 @@ public static class ExpenseEndpoints
         expenses.MapDelete("/{expenseId:guid}", async (Guid id, Guid expenseId, ITripExpenseService service, CancellationToken ct) =>
             (await service.DeleteAsync(id, expenseId, ct)).ToHttp("Expense"));
 
+        // POST /api/trips/{id}/payments — regista um acerto de contas entre duas pessoas
+        api.MapPost("/trips/{id:guid}/payments", async (Guid id, SavePaymentRequest request, ITripExpenseService service, CancellationToken ct) =>
+        {
+            var errors = ExpenseValidator.Validate(request);
+            return errors.Count > 0 ? Results.ValidationProblem(errors) : (await service.AddPaymentAsync(id, request, ct)).ToHttp("Payment");
+        }).WithTags("Expenses");
+
+        // DELETE /api/trips/{id}/payments/{paymentId}
+        api.MapDelete("/trips/{id:guid}/payments/{paymentId:guid}", async (Guid id, Guid paymentId, ITripExpenseService service, CancellationToken ct) =>
+            (await service.DeletePaymentAsync(id, paymentId, ct)).ToHttp("Payment")).WithTags("Expenses");
+
         // PUT /api/trips/{id}/budget/{category} — quanto se conta gastar numa categoria
         api.MapPut("/trips/{id:guid}/budget/{category}", async (Guid id, ExpenseCategory category, SaveBudgetRequest request, ITripExpenseService service, CancellationToken ct) =>
         {

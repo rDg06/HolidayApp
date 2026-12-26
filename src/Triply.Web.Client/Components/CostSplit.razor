@@ -1,0 +1,67 @@
+@* Quem pagou um custo e por quem se divide, em partes iguais. Usado nas despesas, nas reservas e no alojamento. *@
+
+<div class="cost-split">
+    <label class="payer small">Quem pagou
+        <select class="input" aria-label="Quem pagou" value="@(PaidBy ?? "")" @onchange="e => PayerChangedAsync(e.Value?.ToString())">
+            <option value="">Não dizer</option>
+            @foreach (var person in Choices(PaidBy is null ? [] : [PaidBy]))
+            {
+                <option value="@person.Username">@Name(person)</option>
+            }
+        </select>
+    </label>
+    @if (PaidBy is not null && Choices(SplitBetween).ToList() is { Count: > 1 } people)
+    {
+        <fieldset class="split-people small">
+            <legend>Dividir por</legend>
+            @foreach (var item in people)
+            {
+                var person = item;
+                <label class="check">
+                    <input type="checkbox" checked="@SplitBetween.Contains(person.Username)" @onchange="e => ToggleAsync(person.Username, e.Value is true)" />
+                    @Name(person)
+                </label>
+            }
+            <span class="muted">@Summary</span>
+        </fieldset>
+    }
+</div>
+
+@code {
+    /// <summary>As pessoas da viagem.</summary>
+    [Parameter, EditorRequired] public TripExpensesDto Money { get; set; } = default!;
+
+    /// <summary>Nome de utilizador de quem pagou, ou null.</summary>
+    [Parameter] public string? PaidBy { get; set; }
+
+    /// <summary>Por quem se divide (nomes de utilizador). Vazia: é só de quem pagou.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> SplitBetween { get; set; } = [];
+
+    [Parameter] public EventCallback<(string? PaidBy, List<string> SplitBetween)> OnChanged { get; set; }
+
+    /// <summary>O valor na moeda da viagem, para mostrar quanto cabe a cada um.</summary>
+    [Parameter] public decimal? Amount { get; set; }
+    [Parameter] public string Currency { get; set; } = Currencies.Default;
+    [Parameter] public string? MyUsername { get; set; }
+
+    /// <summary>Quem está na viagem e, dos que já saíram, só os que já estavam neste custo.</summary>
+    private IEnumerable<PersonDto> Choices(IReadOnlyList<string> used) =>
+        Money.People.Concat(Money.Former.Where(p => used.Contains(p.Username)));
+
+    private string Name(PersonDto person) => person.Username == MyUsername ? $"{person.Name} (eu)" : person.Name;
+
+    private string Summary => SplitBetween.Count == 0 || (SplitBetween.Count == 1 && SplitBetween[0] == PaidBy)
+        ? "Não se divide: é só de quem pagou."
+        : Amount is > 0 && SplitBetween.Count > 1
+            ? $"{Display.Money(Math.Round(Amount.Value / SplitBetween.Count, 2, MidpointRounding.AwayFromZero), Currency)} a cada pessoa"
+            : "";
+
+    /// <summary>Ao dizer quem pagou, divide-se por todos; sem ninguém a pagar, não há o que dividir.</summary>
+    private Task PayerChangedAsync(string? username) =>
+        string.IsNullOrEmpty(username)
+            ? OnChanged.InvokeAsync((null, []))
+            : OnChanged.InvokeAsync((username, PaidBy is null ? Money.People.Select(p => p.Username).ToList() : [.. SplitBetween]));
+
+    private Task ToggleAsync(string username, bool on) =>
+        OnChanged.InvokeAsync((PaidBy, on ? [.. SplitBetween, username] : SplitBetween.Where(p => p != username).ToList()));
+}

@@ -3,6 +3,7 @@ using Triply.Application;
 using Triply.Application.Services;
 using Triply.Application.Validation;
 using Triply.Domain.Entities;
+using Triply.Domain.Money;
 using Triply.Infrastructure.Persistence;
 
 namespace Triply.Infrastructure.Services;
@@ -10,6 +11,7 @@ namespace Triply.Infrastructure.Services;
 internal sealed class TripExpenseService(TriplyDbContext db, TripAccess access) : ITripExpenseService
 {
     private const string CannotEdit = "Só podes ver esta viagem. Pede a quem a criou que te deixe editar.";
+    private const string NotInTrip = "Quem pagou e quem divide têm de ser pessoas da viagem.";
 
     public async Task<TripExpensesDto?> GetAsync(Guid tripId, CancellationToken ct = default)
     {
@@ -37,6 +39,30 @@ internal sealed class TripExpenseService(TriplyDbContext db, TripAccess access) 
     public Task<ServiceResult<TripExpensesDto>> DeleteAsync(Guid tripId, Guid expenseId, CancellationToken ct = default) =>
         ChangeAsync(tripId, async _ =>
             await db.TripExpenses.Where(e => e.Id == expenseId && e.TripId == tripId).ExecuteDeleteAsync(ct) > 0
+                ? null
+                : ServiceResult<TripExpensesDto>.NotFound, ct);
+
+    public Task<ServiceResult<TripExpensesDto>> AddPaymentAsync(Guid tripId, SavePaymentRequest request, CancellationToken ct = default) =>
+        ChangeAsync(tripId, async trip =>
+        {
+            if (await db.TripPayments.CountAsync(p => p.TripId == tripId, ct) >= ExpenseValidator.MaxPayments)
+                return ServiceResult<TripExpensesDto>.Invalid($"Não podes ter mais de {ExpenseValidator.MaxPayments} pagamentos numa viagem.");
+
+            // Quem já saiu da viagem ainda pode ter contas por acertar
+            var people = await TripPeople.KnownAsync(db, trip, ct);
+            if (!people.TryGetValue(request.From, out var from) || !people.TryGetValue(request.To, out var to))
+                return ServiceResult<TripExpensesDto>.Invalid(NotInTrip);
+
+            db.TripPayments.Add(new TripPayment
+            {
+                TripId = tripId, FromId = from, ToId = to, Amount = Math.Round(request.Amount, 2), Date = request.Date, CreatedById = access.Me,
+            });
+            return null;
+        }, ct);
+
+    public Task<ServiceResult<TripExpensesDto>> DeletePaymentAsync(Guid tripId, Guid paymentId, CancellationToken ct = default) =>
+        ChangeAsync(tripId, async _ =>
+            await db.TripPayments.Where(p => p.Id == paymentId && p.TripId == tripId).ExecuteDeleteAsync(ct) > 0
                 ? null
                 : ServiceResult<TripExpensesDto>.NotFound, ct);
 
@@ -84,19 +110,19 @@ internal sealed class TripExpenseService(TriplyDbContext db, TripAccess access) 
     private async Task<ServiceResult<TripExpensesDto>?> ApplyAsync(Trip trip, TripExpense expense, SaveExpenseRequest request, CancellationToken ct)
     {
         Guid? paidBy = null;
-        if (Clean(request.PaidBy) is { } username)
+        List<Guid> split = [];
+        if (Clean(request.PaidBy) is { } payer)
         {
-            // Quem participa na viagem, ou quem já lá estava como pagador (pode ter saído entretanto)
-            var ids = await ParticipantIdsAsync(trip, ct);
-            if (expense.PaidById is { } previous)
-                ids.Add(previous);
-            var people = await access.PeopleAsync(ids, ct);
-            paidBy = people.Where(p => p.Value.Username == username).Select(p => (Guid?)p.Key).FirstOrDefault();
-            if (paidBy is null)
-                return ServiceResult<TripExpensesDto>.Invalid("Quem pagou tem de ser uma das pessoas da viagem.");
+            // Quem participa na viagem, ou quem já estava nesta despesa (pode ter saído entretanto)
+            var ids = (await TripPeople.ParticipantsAsync(db, trip, ct)).Concat(TripPeople.In([expense]));
+            var people = (await TripPeople.UsernamesAsync(db, ids, ct)).ToDictionary(x => x.Value, x => x.Key);
+            var names = (request.SplitBetween ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().ToList();
+            if (!people.TryGetValue(payer, out var payerId) || !names.All(people.ContainsKey))
+                return ServiceResult<TripExpensesDto>.Invalid(NotInTrip);
+            (paidBy, split) = (payerId, names.Select(n => people[n]).ToList());
         }
 
-        expense.PaidById = paidBy;
+        (expense.PaidById, expense.SplitBetween) = (paidBy, split);
         expense.Category = request.Category;
         expense.Description = Clean(request.Description);
         expense.Amount = Math.Round(request.Amount, 2);
@@ -105,9 +131,6 @@ internal sealed class TripExpenseService(TriplyDbContext db, TripAccess access) 
         expense.Date = request.Date;
         return null;
     }
-
-    private async Task<List<Guid>> ParticipantIdsAsync(Trip trip, CancellationToken ct) =>
-        [trip.UserId, .. await db.TripMembers.Where(m => m.TripId == trip.Id).OrderBy(m => m.AddedAtUtc).Select(m => m.UserId).ToListAsync(ct)];
 
     private async Task<TripExpensesDto> LoadAsync(Trip trip, TripRole role, CancellationToken ct)
     {
@@ -126,13 +149,36 @@ internal sealed class TripExpenseService(TriplyDbContext db, TripAccess access) 
                 []);
         }
 
-        var participants = await ParticipantIdsAsync(trip, ct);
-        var people = await access.PeopleAsync(participants.Concat(expenses.Where(e => e.PaidById is not null).Select(e => e.PaidById!.Value)), ct);
+        var lodgings = await db.TripAccommodations.AsNoTracking().Where(a => a.TripId == trip.Id && a.PaidById != null && a.Price > 0).ToListAsync(ct);
+        var bookings = await db.TripBookings.AsNoTracking().Where(b => b.TripId == trip.Id && b.PaidById != null && b.Price > 0).ToListAsync(ct);
+        var payments = await db.TripPayments.AsNoTracking().Where(p => p.TripId == trip.Id)
+            .OrderByDescending(p => p.Date).ThenByDescending(p => p.CreatedAtUtc).ToListAsync(ct);
+
+        // As despesas sem taxa de câmbio ou sem quem pagou não entram nas contas
+        var costs = expenses.Select(e => (Cost: (ISharedCost)e, Amount: e.AmountIn(trip.Currency)))
+            .Concat(lodgings.Select(l => (Cost: (ISharedCost)l, Amount: l.Price)))
+            .Concat(bookings.Select(b => (Cost: (ISharedCost)b, Amount: b.Price)))
+            .Where(x => x is { Amount: > 0, Cost.PaidById: not null })
+            .Select(x => new SharedCost(x.Amount!.Value, x.Cost.PaidById!.Value, x.Cost.SplitBetween));
+        var balances = GroupAccounts.Balances(costs, payments.Select(p => new Transfer(p.FromId, p.ToId, p.Amount)));
+
+        var participants = await TripPeople.ParticipantsAsync(db, trip, ct);
+        var former = TripPeople.In(expenses).Concat(balances.Select(b => b.Person)).Distinct().Except(participants).ToList();
+        var people = await access.PeopleAsync(participants.Concat(former), ct);
+        PersonDto Person(Guid id) => people.GetValueOrDefault(id) ?? TripPeople.Deleted(id);
+
         return new TripExpensesDto(
             [.. budget.Select(b => new BudgetDto(b.Category, b.Amount, b.Notes))],
             [.. expenses.OrderBy(e => e.Date is null).Select(e => new ExpenseDto(e.Id, e.Category, e.Description, e.Amount, e.Currency, e.Rate,
-                e.AmountIn(trip.Currency), e.Date, e.PaidById is { } id ? people.GetValueOrDefault(id) : null))],
-            [.. participants.Where(people.ContainsKey).Select(id => people[id])]);
+                e.AmountIn(trip.Currency), e.Date, e.PaidById is { } id ? Person(id) : null)
+                { SplitBetween = [.. e.SplitBetween.Select(x => Person(x).Username)] })],
+            [.. participants.Select(Person)])
+        {
+            Former = [.. former.Select(Person)],
+            Balances = [.. balances.OrderByDescending(b => b.Balance).ThenByDescending(b => b.Paid).Select(b => new BalanceDto(Person(b.Person), b.Paid, b.Share, b.Balance))],
+            Debts = [.. GroupAccounts.Settle(balances).Select(t => new DebtDto(Person(t.From), Person(t.To), t.Amount))],
+            Payments = [.. payments.Select(p => new PaymentDto(p.Id, Person(p.FromId), Person(p.ToId), p.Amount, p.Date))],
+        };
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
