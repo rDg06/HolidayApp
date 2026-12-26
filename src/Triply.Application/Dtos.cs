@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Triply.Application;
 
 /// <summary>Calendar entry returned by the API.</summary>
@@ -228,7 +230,7 @@ public sealed record AccountDto(string Name, string Email, string? Username = nu
 /// Opções de privacidade. "Pessoas de confiança" são as que o próprio adicionou às suas viagens. Ser
 /// adicionado por alguém não conta, porque qualquer desconhecido o pode fazer.
 /// </summary>
-/// <param name="PrivateProfile">Só as pessoas de confiança veem a biografia, o país e as viagens públicas.</param>
+/// <param name="PrivateProfile">Só as pessoas de confiança veem a biografia, o país, as publicações e as viagens públicas.</param>
 /// <param name="HideFromEmailSearch">Não aparecer a quem procura pelo email.</param>
 /// <param name="OnlyTrustedCanAdd">Só as pessoas de confiança me podem adicionar a viagens.</param>
 public sealed record PrivacyDto(bool PrivateProfile = false, bool HideFromEmailSearch = false, bool OnlyTrustedCanAdd = false);
@@ -262,7 +264,8 @@ public sealed record ProfileDto(
     bool IsMe,
     string? AvatarUrl = null,
     bool IsPrivate = false,
-    bool IsHidden = false);
+    bool IsHidden = false,
+    int Posts = 0);
 
 /// <summary>Mudar de email: pede a password atual. Só muda depois de confirmado o email novo.</summary>
 public sealed record ChangeEmailRequest(string NewEmail, string Password);
@@ -334,23 +337,57 @@ public sealed record FeedTripDto(
     int Likes,
     bool LikedByMe,
     int CommentCount,
-    IReadOnlyList<TripCommentDto> LatestComments)
+    IReadOnlyList<CommentDto> LatestComments)
 {
     /// <summary>Places to visit (the numbered ones).</summary>
     public int VisitCount => Places.Count(p => p.IsVisit);
 }
 
-/// <summary>A page of the feed. <see cref="HasMore"/>: there are older trips to load.</summary>
-public sealed record FeedPageDto(IReadOnlyList<FeedTripDto> Trips, bool HasMore);
+/// <summary>Uma página do feed. <see cref="HasMore"/>: há mais antigas para carregar.</summary>
+public sealed record FeedPageDto(IReadOnlyList<FeedItemDto> Items, bool HasMore)
+{
+    [JsonIgnore] public IReadOnlyList<FeedTripDto> Trips => Items.Where(i => i.Trip is not null).Select(i => i.Trip!).ToList();
+    [JsonIgnore] public IReadOnlyList<PostDto> Posts => Items.Where(i => i.Post is not null).Select(i => i.Post!).ToList();
+}
 
-/// <summary>How many people liked a trip, and whether I did.</summary>
-public sealed record TripLikesDto(int Likes, bool LikedByMe);
+/// <summary>Uma entrada do feed: uma viagem pública ou uma publicação (só uma das duas).</summary>
+public sealed record FeedItemDto(FeedTripDto? Trip = null, PostDto? Post = null)
+{
+    [JsonIgnore] public Guid Id => Trip?.Id ?? Post?.Id ?? Guid.Empty;
+}
 
-/// <summary>A comment on a trip. <see cref="CanDelete"/>: I wrote it, or it is my trip.</summary>
-public sealed record TripCommentDto(Guid Id, PersonDto Author, string Text, DateTime CreatedAtUtc, bool CanDelete);
+/// <summary>Uma publicação, com os comentários mais recentes.</summary>
+/// <param name="Trip">A viagem associada, ou null se não houver ou se quem pede não a puder ver.</param>
+public sealed record PostDto(
+    Guid Id,
+    PersonDto Author,
+    bool IsMine,
+    string? Caption,
+    IReadOnlyList<PhotoDto> Photos,
+    PostTripDto? Trip,
+    DateTime CreatedAtUtc,
+    int Likes,
+    bool LikedByMe,
+    int CommentCount,
+    IReadOnlyList<CommentDto> LatestComments);
 
-/// <summary>Write a comment on a trip.</summary>
-public sealed record AddTripCommentRequest(string Text);
+/// <summary>Uma fotografia: a versão grande, a pequena, e as dimensões da grande.</summary>
+public sealed record PhotoDto(Guid Id, string Url, string ThumbnailUrl, int Width, int Height);
+
+/// <summary>A viagem de que uma publicação fala.</summary>
+public sealed record PostTripDto(Guid Id, string Title, bool IsMine);
+
+/// <summary>Publicar fotografias já enviadas, por esta ordem.</summary>
+public sealed record CreatePostRequest(string? Caption, Guid? TripId, IReadOnlyList<Guid> PhotoIds);
+
+/// <summary>Quantas pessoas gostaram, e se eu gostei.</summary>
+public sealed record LikesDto(int Likes, bool LikedByMe);
+
+/// <summary>Um comentário. <see cref="CanDelete"/>: fui eu que o escrevi, ou a viagem ou publicação é minha.</summary>
+public sealed record CommentDto(Guid Id, PersonDto Author, string Text, DateTime CreatedAtUtc, bool CanDelete);
+
+/// <summary>Escrever um comentário.</summary>
+public sealed record AddCommentRequest(string Text);
 
 /// <summary>Change the display name.</summary>
 public sealed record RenameAccountRequest(string Name);

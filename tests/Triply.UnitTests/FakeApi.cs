@@ -62,7 +62,7 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
     public int FeedPageSize { get; set; } = 10;
 
     /// <summary>Comments by trip, as the server has them.</summary>
-    public Dictionary<Guid, List<TripCommentDto>> Comments { get; } = [];
+    public Dictionary<Guid, List<CommentDto>> Comments { get; } = [];
 
     /// <summary>Last like sent (trip, liked), and whether the server refuses it.</summary>
     public (Guid Trip, bool Like)? LastLike { get; private set; }
@@ -138,35 +138,76 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
 
     public Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default)
     {
-        var trips = FeedTrips.Where(t => username is null || t.Owner.Username == username).ToList();
-        return Task.FromResult(new FeedPageDto(trips.Skip(skip).Take(FeedPageSize).ToList(), trips.Count > skip + FeedPageSize));
+        var items = Posts.Where(p => username is null || p.Author.Username == username).Select(p => new FeedItemDto(Post: p))
+            .Concat(FeedTrips.Where(t => username is null || t.Owner.Username == username).Select(t => new FeedItemDto(t))).ToList();
+        return Task.FromResult(new FeedPageDto(items.Skip(skip).Take(FeedPageSize).ToList(), items.Count > skip + FeedPageSize));
     }
 
-    public Task<TripLikesDto> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default)
+    public Task<LikesDto> SetLikeAsync(FeedKind kind, Guid eventId, bool like, CancellationToken ct = default)
     {
         if (FailLikes)
             throw new ApiException("Sem ligação.");
         LastLike = (eventId, like);
-        var trip = FeedTrips.Single(t => t.Id == eventId);
-        var others = trip.Likes - (trip.LikedByMe ? 1 : 0);
-        return Task.FromResult(new TripLikesDto(others + (like ? 1 : 0), like));
+        var (likes, mine) = kind == FeedKind.Post
+            ? Posts.Where(p => p.Id == eventId).Select(p => (p.Likes, p.LikedByMe)).Single()
+            : FeedTrips.Where(t => t.Id == eventId).Select(t => (t.Likes, t.LikedByMe)).Single();
+        var others = likes - (mine ? 1 : 0);
+        return Task.FromResult(new LikesDto(others + (like ? 1 : 0), like));
     }
 
-    public Task<IReadOnlyList<TripCommentDto>> GetCommentsAsync(Guid eventId, CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<TripCommentDto>>(Comments.GetValueOrDefault(eventId)?.ToList() ?? []);
+    public Task<IReadOnlyList<CommentDto>> GetCommentsAsync(FeedKind kind, Guid eventId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<CommentDto>>(Comments.GetValueOrDefault(eventId)?.ToList() ?? []);
 
-    public Task<TripCommentDto> AddCommentAsync(Guid eventId, string text, CancellationToken ct = default)
+    public Task<CommentDto> AddCommentAsync(FeedKind kind, Guid eventId, string text, CancellationToken ct = default)
     {
-        var comment = new TripCommentDto(Guid.NewGuid(), new PersonDto("ana", "Ana"), text, DateTime.UtcNow, true);
+        var comment = new CommentDto(Guid.NewGuid(), new PersonDto("ana", "Ana"), text, DateTime.UtcNow, true);
         (Comments.TryGetValue(eventId, out var list) ? list : Comments[eventId] = []).Add(comment);
         return Task.FromResult(comment);
     }
 
-    public Task DeleteCommentAsync(Guid eventId, Guid commentId, CancellationToken ct = default)
+    public Task DeleteCommentAsync(FeedKind kind, Guid eventId, Guid commentId, CancellationToken ct = default)
     {
         Comments.GetValueOrDefault(eventId)?.RemoveAll(c => c.Id == commentId);
         return Task.CompletedTask;
     }
+
+    /// <summary>Publicações que existem. No feed falso aparecem antes das viagens.</summary>
+    public List<PostDto> Posts { get; } = [];
+
+    /// <summary>Quantas fotografias já se enviaram; se definido, a mensagem com que o envio falha.</summary>
+    public int UploadedPhotos { get; private set; }
+    public string? PhotoError { get; set; }
+    public List<Guid> DeletedDrafts { get; } = [];
+    public CreatePostRequest? CreatedPost { get; private set; }
+
+    public Task<PhotoDto> UploadPhotoAsync(Stream image, CancellationToken ct = default)
+    {
+        if (PhotoError is not null)
+            throw new ApiException(PhotoError);
+        var n = ++UploadedPhotos;
+        return Task.FromResult(new PhotoDto(Guid.NewGuid(), $"/p{n}.webp", $"/p{n}-s.webp", 1600, 1200));
+    }
+
+    public Task DeletePhotoDraftAsync(Guid id, CancellationToken ct = default)
+    {
+        DeletedDrafts.Add(id);
+        return Task.CompletedTask;
+    }
+
+    public Task<PostDto> CreatePostAsync(CreatePostRequest request, CancellationToken ct = default)
+    {
+        CreatedPost = request;
+        return Task.FromResult(new PostDto(Guid.NewGuid(), new PersonDto("ana", "Ana"), true, request.Caption, [], null, DateTime.UtcNow, 0, false, 0, []));
+    }
+
+    public Task<PostDto?> GetPostAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Posts.FirstOrDefault(p => p.Id == id));
+
+    public Task DeletePostAsync(Guid id, CancellationToken ct = default)
+    {
+        Posts.RemoveAll(p => p.Id == id);
+        return Task.CompletedTask;
+    }
+
     public bool MeDeleted { get; private set; }
 
     public Task<AccountDto?> GetMeAsync(CancellationToken ct = default) => Task.FromResult(Me);

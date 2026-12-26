@@ -63,7 +63,7 @@ public sealed class EmailTests : IAsyncLifetime
         (await rui.PutAsJsonAsync($"api/events/{his}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
 
         var publish = await ana.PutAsJsonAsync($"api/events/{mine}/sharing", new SetTripVisibilityRequest(true));
-        var comment = await ana.PostAsJsonAsync($"api/events/{his}/comments", new AddTripCommentRequest("Olá"));
+        var comment = await ana.PostAsJsonAsync($"api/events/{his}/comments", new AddCommentRequest("Olá"));
         var plan = await ana.PutAsJsonAsync($"api/events/{mine}/plan", new VacationPlanDto { Destination = "Roma" });
 
         Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), (publish.StatusCode, comment.StatusCode));

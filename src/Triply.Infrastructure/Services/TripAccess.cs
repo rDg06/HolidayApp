@@ -70,6 +70,23 @@ internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser, I
         return db.Users.Where(u => !u.IsPrivate || u.Id == Me || trusting.Contains(u.Id)).Select(u => u.Id);
     }
 
+    /// <summary>As publicações que posso ver: as das pessoas cujo perfil posso ver.</summary>
+    public IQueryable<Post> VisiblePosts()
+    {
+        var people = VisiblePeople();
+        return db.Posts.Where(p => people.Contains(p.UserId));
+    }
+
+    /// <summary>As viagens que posso ver, com as mesmas regras de <see cref="FindAsync"/>.</summary>
+    public IQueryable<CalendarEvent> VisibleTrips()
+    {
+        var people = VisiblePeople();
+        return db.Events.IgnoreQueryFilters().Where(e => e.Type == EventType.Vacation
+            && (e.UserId == Me
+                || db.TripMembers.Any(m => m.EventId == e.Id && m.UserId == Me)
+                || (e.IsPublic && people.Contains(e.UserId))));
+    }
+
     public Task<bool> CanSeeProfileAsync(Guid userId, CancellationToken ct) => VisiblePeople().AnyAsync(id => id == userId, ct);
 
     public const string ConfirmEmailFirst = "Confirma primeiro o teu email: abre o link que te enviámos, ou pede outro no teu perfil.";

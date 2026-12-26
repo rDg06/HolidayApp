@@ -1,0 +1,56 @@
+.post-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+}
+
+.post-like {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.post-like svg { width: 24px; height: 24px; fill: none; transition: transform 0.15s; }
+.post-like:hover { background: var(--surface-2); }
+.post-like.liked { color: var(--c-danger); }
+.post-like.liked svg { fill: currentColor; transform: scale(1.08); }
+
+.post-count { font-weight: 600; font-size: 0.9rem; }
+
+.post-comments { display: grid; gap: 8px; }
+
+.comment-author { color: inherit; text-decoration: none; }
+.comment-author:hover { text-decoration: underline; }
+
+.comment-list { display: grid; gap: 6px; }
+
+.comment { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.comment-text { min-width: 0; overflow-wrap: anywhere; }
+.comment-text strong { margin-right: 4px; }
+.comment-when { flex: none; margin-left: auto; }
+
+.link-button {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.link-button:hover { text-decoration: underline; }
+.comment-delete { flex: none; }
+.comment-delete:hover { color: var(--c-danger); text-decoration: none; }
+
+.comment-form { display: flex; gap: 8px; }
+.comment-form .input { flex: 1; min-width: 0; height: 34px; }
+.comment-form .btn { flex: none; height: 34px; }

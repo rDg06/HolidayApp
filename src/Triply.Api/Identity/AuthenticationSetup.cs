@@ -88,7 +88,7 @@ public static class AuthenticationSetup
                     AccountEndpoints.UserId(context.User)?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = configuration.GetValue("Storage:UploadsPerMinute", 10),
+                        PermitLimit = configuration.GetValue("Storage:UploadsPerMinute", 40),
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0,
                     }));

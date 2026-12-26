@@ -57,19 +57,31 @@ public interface ICalendarApi
     Task<AccountDto> SetAvatarAsync(Stream image, CancellationToken ct = default);
     Task<AccountDto> RemoveAvatarAsync(CancellationToken ct = default);
 
-    /// <summary>Likes (or unlikes) a trip.</summary>
-    Task<TripLikesDto> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default);
+    /// <summary>Dá ou retira o meu gosto.</summary>
+    Task<LikesDto> SetLikeAsync(FeedKind kind, Guid id, bool like, CancellationToken ct = default);
 
-    /// <summary>All the comments on a trip, oldest first.</summary>
-    Task<IReadOnlyList<TripCommentDto>> GetCommentsAsync(Guid eventId, CancellationToken ct = default);
+    /// <summary>Todos os comentários, do mais antigo para o mais recente.</summary>
+    Task<IReadOnlyList<CommentDto>> GetCommentsAsync(FeedKind kind, Guid id, CancellationToken ct = default);
 
-    Task<TripCommentDto> AddCommentAsync(Guid eventId, string text, CancellationToken ct = default);
-    Task DeleteCommentAsync(Guid eventId, Guid commentId, CancellationToken ct = default);
+    Task<CommentDto> AddCommentAsync(FeedKind kind, Guid id, string text, CancellationToken ct = default);
+    Task DeleteCommentAsync(FeedKind kind, Guid id, Guid commentId, CancellationToken ct = default);
 
-    /// <summary>Deletes the account and all its data.</summary>
+    /// <summary>Envia uma fotografia para uma publicação que ainda não foi feita.</summary>
+    Task<PhotoDto> UploadPhotoAsync(Stream image, CancellationToken ct = default);
+
+    /// <summary>Desiste de uma fotografia enviada e ainda não publicada.</summary>
+    Task DeletePhotoDraftAsync(Guid id, CancellationToken ct = default);
+
+    Task<PostDto> CreatePostAsync(CreatePostRequest request, CancellationToken ct = default);
+
+    /// <summary>Uma publicação, ou null se não existir ou se eu não a puder ver.</summary>
+    Task<PostDto?> GetPostAsync(Guid id, CancellationToken ct = default);
+    Task DeletePostAsync(Guid id, CancellationToken ct = default);
+
     /// <summary>Volta a enviar o link de confirmação do email.</summary>
     Task SendConfirmationEmailAsync(CancellationToken ct = default);
 
+    /// <summary>Apaga a conta e todos os dados dela.</summary>
     Task DeleteMeAsync(CancellationToken ct = default);
 
     Task<AccountDto> RenameMeAsync(string name, CancellationToken ct = default);
@@ -78,3 +90,6 @@ public interface ICalendarApi
 
 /// <summary>Error returned by the API, already with a readable message.</summary>
 public sealed class ApiException(string message) : Exception(message);
+
+/// <summary>As entradas do feed que recebem gostos e comentários.</summary>
+public enum FeedKind { Trip, Post }

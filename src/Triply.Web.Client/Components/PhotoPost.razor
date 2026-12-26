@@ -1,0 +1,144 @@
+@* Uma publicação: as fotografias (passam para o lado), a legenda, os gostos e os comentários *@
+@implements IAsyncDisposable
+@inject ICalendarApi Api
+@inject IJSRuntime JS
+
+<article class="card photo-post" aria-label="@($"Publicação de {Post.Author.Name}")">
+    <PostHeader Author="Post.Author" IsMine="Post.IsMine" AtUtc="Post.CreatedAtUtc" Href="@($"posts/{Post.Id}")" />
+
+    <div class="photos" style="aspect-ratio: @Ratio">
+        <div class="photo-strip" @ref="_strip" tabindex="@(Post.Photos.Count > 1 ? 0 : -1)" role="group"
+             aria-label="@(Post.Photos.Count == 1 ? "1 fotografia" : $"{Post.Photos.Count} fotografias")">
+            @for (var i = 0; i < Post.Photos.Count; i++)
+            {
+                var index = i;
+                var photo = Post.Photos[i];
+                <div class="photo-slide" @key="photo.Id">
+                    <img src="@photo.Url" srcset="@SrcSet(photo)" sizes="(max-width: 660px) 100vw, 620px" loading="lazy"
+                         alt="@($"Fotografia {index + 1} de {Post.Photos.Count}, de {Post.Author.Name}")" />
+                    @if (Post.Photos.Count > 1)
+                    {
+                        <span class="photo-number" aria-hidden="true">@(index + 1)/@Post.Photos.Count</span>
+                        @if (index > 0)
+                        {
+                            <button type="button" class="photo-move previous" aria-label="Fotografia anterior" @onclick="() => GoAsync(index - 1)">‹</button>
+                        }
+                        @if (index < Post.Photos.Count - 1)
+                        {
+                            <button type="button" class="photo-move next" aria-label="Fotografia seguinte" @onclick="() => GoAsync(index + 1)">›</button>
+                        }
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <PostReactions Kind="FeedKind.Post" Id="Post.Id" Likes="Post.Likes" LikedByMe="Post.LikedByMe"
+                   CommentCount="Post.CommentCount" LatestComments="Post.LatestComments">
+        <Actions>
+            @if (Post.IsMine)
+            {
+                <button type="button" class="btn ghost small photo-delete @(_confirmDelete ? "danger" : null)" disabled="@_deleting" @onclick="DeleteAsync">
+                    @(_deleting ? "A apagar…" : _confirmDelete ? "Confirmar: apagar" : "Apagar")
+                </button>
+            }
+        </Actions>
+        <ChildContent>
+            @if (_error is not null)
+            {
+                <p class="form-errors" role="alert">@_error</p>
+            }
+            @if (Post.Caption is not null)
+            {
+                <p class="photo-caption">@Post.Caption</p>
+            }
+            @if (Post.Trip is { } trip)
+            {
+                <a class="photo-trip" href="@(trip.IsMine ? $"trips/{trip.Id}/edit?from=feed" : $"trips/{trip.Id}?from=feed")">Viagem: @trip.Title →</a>
+            }
+        </ChildContent>
+    </PostReactions>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public PostDto Post { get; set; } = default!;
+
+    /// <summary>Chamado depois de apagar a publicação.</summary>
+    [Parameter] public EventCallback Deleted { get; set; }
+
+    private ElementReference _strip;
+    private IJSObjectReference? _module;
+    private bool _confirmDelete;
+    private bool _deleting;
+    private string? _error;
+
+    /// <summary>A forma da primeira fotografia, dentro de limites: nem uma torre, nem uma tira.</summary>
+    private string Ratio
+    {
+        get
+        {
+            var first = Post.Photos.FirstOrDefault();
+            var ratio = first is { Width: > 0, Height: > 0 } ? (double)first.Width / first.Height : 1;
+            return Math.Clamp(ratio, 0.8, 1.91).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>As duas versões da fotografia: o browser escolhe a que chega para o ecrã.</summary>
+    private static string SrcSet(PhotoDto photo)
+    {
+        var small = (int)Math.Round(photo.Width * Math.Min(1d, 640d / Math.Max(photo.Width, photo.Height)));
+        return small < photo.Width ? $"{photo.ThumbnailUrl} {small}w, {photo.Url} {photo.Width}w" : $"{photo.Url} {photo.Width}w";
+    }
+
+    private async Task GoAsync(int index)
+    {
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/photo-strip.js");
+            await _module.InvokeVoidAsync("goTo", _strip, index);
+        }
+        catch (JSException)
+        {
+            // Sem o módulo, as fotografias continuam a passar com o dedo ou com a roda do rato
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (!_confirmDelete)
+        {
+            _confirmDelete = true;
+            return;
+        }
+
+        _deleting = true;
+        _error = null;
+        try
+        {
+            await Api.DeletePostAsync(Post.Id);
+            await Deleted.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = $"Não foi possível apagar a publicação. {ex.Message}";
+            _confirmDelete = false;
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+                await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // A página foi fechada: não há nada para limpar
+        }
+    }
+}

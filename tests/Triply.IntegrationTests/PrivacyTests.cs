@@ -63,7 +63,7 @@ public sealed class PrivacyTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.NotFound, (await _rui.GetAsync($"api/events/{trip}{url}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _rui.PutAsync($"api/events/{trip}/like", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,
-            (await _rui.PostAsJsonAsync($"api/events/{trip}/comments", new AddTripCommentRequest("Olá"))).StatusCode);
+            (await _rui.PostAsJsonAsync($"api/events/{trip}/comments", new AddCommentRequest("Olá"))).StatusCode);
 
         // A própria continua a ver tudo
         Assert.Equal(["Roma", "Açores"], await FeedAsync(_ana));

@@ -186,13 +186,13 @@ public sealed class AvatarImageTests
     {
         var photo = TestImages.Encode(600, 400);
 
-        Assert.Equal(AvatarImage.InvalidFile, (await AvatarImage.CreateAsync([])).Error);
-        Assert.Equal(AvatarImage.InvalidFile, (await AvatarImage.CreateAsync("GIF89a"u8.ToArray())).Error);
-        Assert.Equal(AvatarImage.InvalidFile, (await AvatarImage.CreateAsync(photo[..(photo.Length / 2)])).Error); // cortado a meio
-        Assert.Equal(AvatarImage.TooSmall, (await AvatarImage.CreateAsync(TestImages.Encode(63, 500))).Error);
-        Assert.Equal(AvatarImage.TooBig, (await AvatarImage.CreateAsync(TestImages.Encode(12_001, 64))).Error);
+        Assert.Equal(UploadedImage.InvalidFile, (await AvatarImage.CreateAsync([])).Error);
+        Assert.Equal(UploadedImage.InvalidFile, (await AvatarImage.CreateAsync("GIF89a"u8.ToArray())).Error);
+        Assert.Equal(UploadedImage.InvalidFile, (await AvatarImage.CreateAsync(photo[..(photo.Length / 2)])).Error); // cortado a meio
+        Assert.Equal(UploadedImage.TooSmall, (await AvatarImage.CreateAsync(TestImages.Encode(63, 500))).Error);
+        Assert.Equal(UploadedImage.TooBig, (await AvatarImage.CreateAsync(TestImages.Encode(12_001, 64))).Error);
         // Um PNG de uma só cor: poucos KB em disco, muitos MB em memória
-        Assert.Equal(AvatarImage.TooBig, (await AvatarImage.CreateAsync(TestImages.Encode(5_100, 5_000, SKEncodedImageFormat.Png))).Error);
+        Assert.Equal(UploadedImage.TooBig, (await AvatarImage.CreateAsync(TestImages.Encode(5_100, 5_000, SKEncodedImageFormat.Png))).Error);
     }
 }
 

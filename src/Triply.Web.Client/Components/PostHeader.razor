@@ -1,0 +1,30 @@
+@* O topo de cada entrada do feed: quem publicou e há quanto tempo *@
+<header class="post-who">
+    <a class="post-author" href="profile/@Author.Username">
+        <UserAvatar Name="@Author.Name" Url="@Author.AvatarUrl" />
+        <span class="post-person">
+            <strong>@(IsMine ? "Tu" : Author.Name)</strong>
+            @if (Author.Username.Length > 0)
+            {
+                <span class="muted small">@@@Author.Username</span>
+            }
+        </span>
+    </a>
+    @if (Href is null)
+    {
+        <time class="muted small post-when" datetime="@AtUtc.ToString("o")">@Display.Ago(AtUtc)</time>
+    }
+    else
+    {
+        <a class="muted small post-when" href="@Href" title="Abrir a publicação"><time datetime="@AtUtc.ToString("o")">@Display.Ago(AtUtc)</time></a>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired] public PersonDto Author { get; set; } = default!;
+    [Parameter] public bool IsMine { get; set; }
+    [Parameter, EditorRequired] public DateTime AtUtc { get; set; }
+
+    /// <summary>O endereço da entrada, se tiver página própria.</summary>
+    [Parameter] public string? Href { get; set; }
+}

@@ -18,13 +18,13 @@ public sealed class FeedTests : BunitContext
     }
 
     private static FeedTripDto Trip(string title, int likes = 0, bool likedByMe = false, bool isMine = false,
-        int commentCount = 0, params TripCommentDto[] latest) => new(
+        int commentCount = 0, params CommentDto[] latest) => new(
         Guid.NewGuid(), title, new(2026, 6, 1), new(2026, 6, 8), "São Miguel", new PersonDto("rui", "Rui"), isMine,
         DateTime.UtcNow.AddHours(-3),
         [new PlanPlaceDto { Name = "Sete Cidades", Latitude = 37.86, Longitude = -25.79 }],
         likes, likedByMe, commentCount, latest);
 
-    private static TripCommentDto Comment(string user, string text, bool canDelete = false) =>
+    private static CommentDto Comment(string user, string text, bool canDelete = false) =>
         new(Guid.NewGuid(), new PersonDto(user, user), text, DateTime.UtcNow.AddMinutes(-5), canDelete);
 
     [Fact]
@@ -149,6 +149,6 @@ public sealed class FeedTests : BunitContext
         var cut = Render<Feed>();
         cut.WaitForElement(".empty-state");
 
-        Assert.Contains("Ainda não há viagens públicas", cut.Find(".empty-state").TextContent);
+        Assert.Contains("Ainda não há publicações", cut.Find(".empty-state").TextContent);
     }
 }

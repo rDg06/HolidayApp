@@ -1,4 +1,4 @@
-@* O feed: as viagens públicas de toda a gente, das mais recentes para as mais antigas *@
+@* O feed: as publicações e as viagens públicas de toda a gente, das mais recentes para as mais antigas *@
 @page "/feed"
 @inject ICalendarApi Api
 
@@ -6,8 +6,11 @@
 
 <div class="feed-page">
     <header class="feed-header">
-        <h1>Feed</h1>
-        <p class="muted">Viagens que a comunidade tornou públicas. As tuas ficam privadas até escolheres "Pública" no plano da viagem.</p>
+        <div class="feed-title">
+            <h1>Feed</h1>
+            <a class="btn primary" href="posts/new">Nova publicação</a>
+        </div>
+        <p class="muted">Fotografias e viagens públicas da comunidade. As tuas viagens ficam privadas até escolheres "Pública" no plano da viagem.</p>
     </header>
 
     @if (_me is { EmailConfirmed: false })
@@ -17,9 +20,9 @@
 
     <TripFeed>
         <Empty>
-            <EmptyState Title="Ainda não há viagens públicas">
-                <ChildContent>Abre uma das tuas viagens, escolhe quem a vê e põe-na <strong>Pública</strong> para aparecer aqui.</ChildContent>
-                <Actions><a class="btn primary" href="trips">As minhas viagens</a></Actions>
+            <EmptyState Title="Ainda não há publicações">
+                <ChildContent>Publica fotografias, ou abre uma das tuas viagens e põe-na <strong>Pública</strong> para aparecer aqui.</ChildContent>
+                <Actions><a class="btn" href="trips">As minhas viagens</a></Actions>
             </EmptyState>
         </Empty>
     </TripFeed>

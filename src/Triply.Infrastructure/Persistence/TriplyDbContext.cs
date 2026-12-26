@@ -42,6 +42,15 @@ public sealed class TriplyDbContext(DbContextOptions<TriplyDbContext> options, I
     public DbSet<TripLike> TripLikes => Set<TripLike>();
     public DbSet<TripComment> TripComments => Set<TripComment>();
 
+    /// <summary>
+    /// Publicações e o que lhes pertence. Sem filtro por utilizador: quem as pode ver é decidido em
+    /// <see cref="Services.TripAccess.VisiblePosts"/>.
+    /// </summary>
+    public DbSet<Post> Posts => Set<Post>();
+    public DbSet<PostMedia> PostMedia => Set<PostMedia>();
+    public DbSet<PostLike> PostLikes => Set<PostLike>();
+    public DbSet<PostComment> PostComments => Set<PostComment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Primeiro as tabelas do Identity, depois as configurações da aplicação

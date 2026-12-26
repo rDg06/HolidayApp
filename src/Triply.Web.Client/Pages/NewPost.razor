@@ -1,0 +1,192 @@
+@* Publicar fotografias, com uma legenda e, se a pessoa quiser, a viagem de que falam *@
+@page "/posts/new"
+@inject ICalendarApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>Nova publicação · Triply</PageTitle>
+
+<div class="new-post">
+    <a class="back-link" href="feed">← Feed</a>
+    <h1>Nova publicação</h1>
+
+    @if (_me is { EmailConfirmed: false })
+    {
+        <ConfirmEmailNotice Email="@_me.Email" />
+    }
+
+    <section class="card new-post-card">
+        @if (_photos.Count > 0)
+        {
+            <ol class="plain-list photo-grid" aria-label="Fotografias escolhidas">
+                @for (var i = 0; i < _photos.Count; i++)
+                {
+                    var index = i;
+                    var photo = _photos[i];
+                    <li @key="photo.Id">
+                        <img src="@photo.ThumbnailUrl" alt="@($"Fotografia {index + 1}")" />
+                        <div class="photo-tools">
+                            <button type="button" class="btn icon" aria-label="@($"Pôr a fotografia {index + 1} mais cedo")" disabled="@(index == 0 || _saving)" @onclick="() => Move(index, -1)">‹</button>
+                            <button type="button" class="btn icon" aria-label="@($"Tirar a fotografia {index + 1}")" disabled="@_saving" @onclick="() => RemoveAsync(photo)">✕</button>
+                            <button type="button" class="btn icon" aria-label="@($"Pôr a fotografia {index + 1} mais tarde")" disabled="@(index == _photos.Count - 1 || _saving)" @onclick="() => Move(index, 1)">›</button>
+                        </div>
+                    </li>
+                }
+            </ol>
+        }
+
+        <div class="photo-choose">
+            <label class="btn @(_photos.Count == 0 ? "primary" : null) @(CanChoose ? null : "busy")">
+                @(_uploading is { } text ? text : _photos.Count == 0 ? "Escolher fotografias" : "Juntar fotografias")
+                <InputFile @key="_input" class="visually-hidden" multiple accept="@AvatarRules.AcceptedTypes" disabled="@(!CanChoose)"
+                           aria-label="Fotografias" OnChange="UploadAsync" />
+            </label>
+            <p class="muted small" aria-live="polite">@_photos.Count de @PostRules.MaxPhotos. JPEG, PNG ou WebP, até 10 MB cada. Não guardamos o local escondido nas fotografias.</p>
+        </div>
+
+        @if (_photoErrors.Count > 0)
+        {
+            <ul class="plain-list form-errors photo-errors" role="alert">
+                @foreach (var error in _photoErrors)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        }
+
+        <label class="field">
+            <span>Legenda (opcional)</span>
+            <textarea class="input" rows="4" maxlength="@PostRules.CaptionMaxLength" placeholder="Conta como foi…" @bind="_caption" @bind:event="oninput"></textarea>
+        </label>
+
+        @if (_trips.Count > 0)
+        {
+            <label class="field">
+                <span>Viagem (opcional)</span>
+                <select class="input" @bind="_tripId">
+                    <option value="">Nenhuma</option>
+                    @foreach (var trip in _trips)
+                    {
+                        <option value="@trip.Id">@trip.Title (@Display.MonthsShort[trip.StartDate.Month - 1] @trip.StartDate.Year)</option>
+                    }
+                </select>
+            </label>
+            @if (_trips.FirstOrDefault(t => t.Id.ToString() == _tripId) is { IsPublic: false })
+            {
+                <p class="muted small new-post-hint">Esta viagem é privada: o nome dela só aparece a quem já a pode ver. As fotografias e a legenda seguem as regras do teu perfil.</p>
+            }
+        }
+
+        <p class="muted small new-post-hint">
+            @(_me?.Privacy?.PrivateProfile == true
+                ? "O teu perfil é privado: só quem já adicionaste a uma viagem tua vê esta publicação."
+                : "Qualquer pessoa com conta no Triply vai poder ver esta publicação.")
+        </p>
+
+        @if (_error is not null)
+        {
+            <p class="form-errors" role="alert">@_error</p>
+        }
+
+        <button type="button" class="btn primary new-post-save" disabled="@(_photos.Count == 0 || _uploading is not null || _saving)" @onclick="PublishAsync">
+            @(_saving ? "A publicar…" : "Publicar")
+        </button>
+    </section>
+</div>
+
+@code {
+    /// <summary>Lado maior das fotografias que saem do browser. A API ainda as reduz.</summary>
+    private const int UploadSide = 2048;
+
+    private readonly List<PhotoDto> _photos = [];
+    private readonly List<string> _photoErrors = [];
+    private IReadOnlyList<VacationSummaryDto> _trips = [];
+    private AccountDto? _me;
+    private string _caption = "";
+    private string _tripId = "";
+    private string? _uploading;
+    private bool _saving;
+    private string? _error;
+    private int _input;
+
+    private bool CanChoose => _uploading is null && !_saving && _photos.Count < PostRules.MaxPhotos;
+
+    /// <summary>A conta e as viagens só completam o formulário: sem elas também se publica.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _me = await Api.GetMeAsync();
+            _trips = (await Api.GetVacationsAsync()).OrderByDescending(t => t.StartDate).ToList();
+        }
+        catch (Exception)
+        {
+            // sem a lista de viagens
+        }
+    }
+
+    /// <summary>As fotografias seguem uma a uma, para o servidor e o telemóvel não ficarem sem memória.</summary>
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        _photoErrors.Clear();
+        var room = PostRules.MaxPhotos - _photos.Count;
+        var files = e.GetMultipleFiles(Math.Max(e.FileCount, 1)).Take(room).ToList();
+        if (e.FileCount > room)
+            _photoErrors.Add($"Uma publicação leva até {PostRules.MaxPhotos} fotografias: ficaram de fora {e.FileCount - room}.");
+
+        for (var i = 0; i < files.Count; i++)
+        {
+            _uploading = files.Count == 1 ? "A enviar…" : $"A enviar {i + 1} de {files.Count}…";
+            StateHasChanged();
+            try
+            {
+                var file = await BrowserImage.ShrinkAsync(files[i], UploadSide);
+                if (file.Size > PostRules.MaxPhotoBytes)
+                    throw new ApiException(PostRules.PhotoTooLarge);
+                await using var stream = file.OpenReadStream(PostRules.MaxPhotoBytes);
+                _photos.Add(await Api.UploadPhotoAsync(stream));
+            }
+            catch (Exception ex)
+            {
+                _photoErrors.Add($"{files[i].Name}: {(ex is ApiException ? ex.Message : "não foi possível enviar esta fotografia. Tenta outra vez.")}");
+            }
+        }
+
+        _uploading = null;
+        _input++; // um campo novo: assim dá para voltar a escolher o mesmo ficheiro
+    }
+
+    private void Move(int index, int step) => (_photos[index], _photos[index + step]) = (_photos[index + step], _photos[index]);
+
+    private async Task RemoveAsync(PhotoDto photo)
+    {
+        _photos.Remove(photo);
+        try
+        {
+            await Api.DeletePhotoDraftAsync(photo.Id);
+        }
+        catch (Exception)
+        {
+            // O servidor apaga sozinho as fotografias que não chegam a ser publicadas
+        }
+    }
+
+    private async Task PublishAsync()
+    {
+        _saving = true;
+        _error = null;
+        try
+        {
+            await Api.CreatePostAsync(new CreatePostRequest(
+                _caption, Guid.TryParse(_tripId, out var trip) ? trip : null, _photos.Select(p => p.Id).ToList()));
+            Navigation.NavigateTo("feed");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

@@ -7,11 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Triply.Infrastructure.Services;
 
-internal sealed class FeedService(TriplyDbContext db, TripAccess access) : IFeedService
+internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostService posts) : IFeedService
 {
     public const int PageSize = 10;
 
-    /// <summary>Newest comments shown under each trip on the feed (the rest open on request).</summary>
+    /// <summary>Comentários mais recentes que aparecem em cada entrada do feed (os outros abrem a pedido).</summary>
     public const int LatestComments = 2;
 
     /// <summary>Places sent for each trip's map (enough to see the trip; keeps the feed light).</summary>
@@ -19,29 +19,46 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access) : IFeed
 
     public async Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, CancellationToken ct = default)
     {
-        var me = access.Me;
         var visiblePeople = access.VisiblePeople();
         var publicTrips = db.Events.IgnoreQueryFilters().AsNoTracking()
             .Where(e => e.IsPublic && e.Type == EventType.Vacation && visiblePeople.Contains(e.UserId));
+        var visiblePosts = access.VisiblePosts();
         if (username is not null)
         {
             var name = AccountValidator.NormaliseUsername(username).ToUpperInvariant();
             publicTrips = publicTrips.Where(e => db.Users.Any(u => u.Id == e.UserId && u.NormalizedUserName == name));
+            visiblePosts = visiblePosts.Where(p => db.Users.Any(u => u.Id == p.UserId && u.NormalizedUserName == name));
         }
 
-        var trips = await publicTrips
-            .OrderByDescending(e => e.PublishedAtUtc ?? e.CreatedAtUtc)
-            .ThenByDescending(e => e.Id)
+        // Primeiro só os ids e as datas, com as viagens e as publicações misturadas; depois carrega-se
+        // o conteúdo das que cabem nesta página
+        var page = await publicTrips.Select(e => new { e.Id, At = e.PublishedAtUtc ?? e.CreatedAtUtc, IsPost = false })
+            .Concat(visiblePosts.Select(p => new { p.Id, At = p.CreatedAtUtc, IsPost = true }))
+            .OrderByDescending(x => x.At)
+            .ThenByDescending(x => x.Id)
             .Skip(Math.Max(skip, 0))
-            .Take(PageSize + 1) // one more: tells whether there is another page
+            .Take(PageSize + 1) // mais uma: diz se há outra página
             .ToListAsync(ct);
 
-        var hasMore = trips.Count > PageSize;
-        trips = trips.Take(PageSize).ToList();
-        if (trips.Count == 0)
-            return new FeedPageDto([], false);
+        var hasMore = page.Count > PageSize;
+        page = page.Take(PageSize).ToList();
 
-        var ids = trips.Select(e => e.Id).ToList();
+        var trips = await LoadTripsAsync(page.Where(x => !x.IsPost).Select(x => x.Id).ToList(), ct);
+        var loadedPosts = await posts.LoadAsync(page.Where(x => x.IsPost).Select(x => x.Id).ToList(), ct);
+
+        return new FeedPageDto(page
+            .Select(x => new FeedItemDto(trips.GetValueOrDefault(x.Id), loadedPosts.GetValueOrDefault(x.Id)))
+            .Where(i => i.Trip is not null || i.Post is not null) // apagada entretanto
+            .ToList(), hasMore);
+    }
+
+    private async Task<Dictionary<Guid, FeedTripDto>> LoadTripsAsync(List<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0)
+            return [];
+
+        var me = access.Me;
+        var trips = await db.Events.IgnoreQueryFilters().AsNoTracking().Where(e => ids.Contains(e.Id)).ToListAsync(ct);
         var plans = await db.VacationPlans.IgnoreQueryFilters().AsNoTracking()
             .Where(p => ids.Contains(p.EventId))
             .ToDictionaryAsync(p => p.EventId, p => p.Content, ct);
@@ -58,7 +75,7 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access) : IFeed
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
-        // The newest comments of each trip (a few small queries: only trips that have comments)
+        // Os comentários mais recentes de cada viagem (poucas consultas pequenas: só as que têm comentários)
         var latest = new Dictionary<Guid, List<TripComment>>();
         foreach (var id in ids.Where(commentCounts.ContainsKey))
         {
@@ -67,14 +84,14 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access) : IFeed
                 .OrderByDescending(c => c.CreatedAtUtc)
                 .Take(LatestComments)
                 .ToListAsync(ct);
-            newest.Reverse(); // oldest first, like a conversation
+            newest.Reverse(); // do mais antigo para o mais recente, como uma conversa
             latest[id] = newest;
         }
 
         var people = await access.PeopleAsync(
             trips.Select(e => e.UserId).Concat(latest.Values.SelectMany(list => list).Select(c => c.UserId)), ct);
 
-        return new FeedPageDto(trips.Select(e =>
+        return trips.Select(e =>
         {
             var plan = plans.TryGetValue(e.Id, out var content) ? VacationPlanService.Deserialize(content) : new VacationPlanDto();
             var like = likes.GetValueOrDefault(e.Id);
@@ -92,7 +109,7 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access) : IFeed
                 like?.Mine ?? false,
                 commentCounts.GetValueOrDefault(e.Id),
                 latest.GetValueOrDefault(e.Id)?.Select(c => ToDto(c, e.UserId, people)).ToList() ?? []);
-        }).ToList(), hasMore);
+        }).ToDictionary(t => t.Id);
     }
 
     /// <summary>What the map needs (no notes or links: the feed only shows the map).</summary>
@@ -111,7 +128,7 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access) : IFeed
         })
         .ToList();
 
-    public async Task<TripLikesDto?> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default)
+    public async Task<LikesDto?> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default)
     {
         var (ev, _) = await access.FindAsync(eventId, ct);
         if (ev is null)
@@ -139,12 +156,12 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access) : IFeed
             await db.TripLikes.Where(l => l.EventId == eventId && l.UserId == me).ExecuteDeleteAsync(ct);
         }
 
-        return new TripLikesDto(
+        return new LikesDto(
             await db.TripLikes.CountAsync(l => l.EventId == eventId, ct),
             like);
     }
 
-    public async Task<IReadOnlyList<TripCommentDto>?> GetCommentsAsync(Guid eventId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<CommentDto>?> GetCommentsAsync(Guid eventId, CancellationToken ct = default)
     {
         var (ev, _) = await access.FindAsync(eventId, ct);
         if (ev is null)
@@ -164,7 +181,7 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access) : IFeed
         if (ev is null)
             return CommentResult.NotFound;
 
-        if (TripCommentValidator.Validate(text) is { } error)
+        if (CommentValidator.Validate(text) is { } error)
             return new CommentResult(SharingStatus.Invalid, Error: error);
         if (!await access.CanPublishAsync(ct))
             return new CommentResult(SharingStatus.Forbidden, Error: TripAccess.ConfirmEmailFirst);
@@ -195,7 +212,7 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access) : IFeed
         return new CommentResult(SharingStatus.Ok);
     }
 
-    private TripCommentDto ToDto(TripComment comment, Guid tripOwnerId, Dictionary<Guid, PersonDto> people) => new(
+    private CommentDto ToDto(TripComment comment, Guid tripOwnerId, Dictionary<Guid, PersonDto> people) => new(
         comment.Id,
         people.GetValueOrDefault(comment.UserId) ?? TripAccess.Unknown,
         comment.Text,

@@ -55,7 +55,7 @@ public static class AccountEndpoints
         // PUT /api/me/avatar — a fotografia vai no corpo do pedido, tal como está (sem multipart)
         group.MapPut("/avatar", async (HttpRequest request, ClaimsPrincipal user, IAccountService accounts, CancellationToken ct) =>
             UserId(user) is not { } id ? Results.NotFound()
-            : await ReadBodyAsync(request, AvatarRules.MaxBytes, ct) is { } file
+            : await UploadBody.ReadAsync(request, AvatarRules.MaxBytes, ct) is { } file
                 ? ToResult(await accounts.SetAvatarAsync(id, file, ct), "Avatar")
                 : Results.Problem(title: AvatarRules.TooLarge, statusCode: StatusCodes.Status413PayloadTooLarge))
         .RequireRateLimiting(AuthenticationSetup.UploadPolicy);
@@ -119,24 +119,6 @@ public static class AccountEndpoints
         });
 
         return api;
-    }
-
-    /// <summary>O corpo do pedido, ou null se passar do máximo (para de ler assim que o ultrapassa).</summary>
-    private static async Task<byte[]?> ReadBodyAsync(HttpRequest request, int maxBytes, CancellationToken ct)
-    {
-        if (request.ContentLength > maxBytes)
-            return null;
-
-        using var body = new MemoryStream();
-        var buffer = new byte[81920];
-        int read;
-        while ((read = await request.Body.ReadAsync(buffer, ct)) > 0)
-        {
-            if (body.Length + read > maxBytes)
-                return null;
-            body.Write(buffer, 0, read);
-        }
-        return body.ToArray();
     }
 
     private static IResult ToResult(AccountResult result, string field) =>
