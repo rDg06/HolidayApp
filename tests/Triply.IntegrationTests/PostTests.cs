@@ -59,7 +59,7 @@ public sealed class PostTests : IAsyncLifetime
             new SaveCalendarEventRequest(title, new DateOnly(2027, 8, 3), new DateOnly(2027, 8, 7), EventType.Vacation, null));
         var id = (await response.Content.ReadFromJsonAsync<CalendarEventDto>())!.Id;
         if (isPublic)
-            (await client.PutAsJsonAsync($"api/events/{id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
+            (await client.PutAsJsonAsync($"api/trips/{id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
         return id;
     }
 
@@ -161,7 +161,7 @@ public sealed class PostTests : IAsyncLifetime
 
         // Quem a Ana adiciona a uma viagem passa a ver
         var trip = await TripAsync(_ana, "Juntos");
-        (await _ana.PostAsJsonAsync($"api/events/{trip}/sharing/members", new AddTripMemberRequest("rui", false))).EnsureSuccessStatusCode();
+        (await _ana.PostAsJsonAsync($"api/trips/{trip}/sharing/members", new AddTripMemberRequest("rui", false))).EnsureSuccessStatusCode();
         Assert.Single((await FeedAsync(_rui)).Posts);
         Assert.Equal(HttpStatusCode.OK, (await _rui.GetAsync(post.Photos[0].Url)).StatusCode);
     }
@@ -174,7 +174,7 @@ public sealed class PostTests : IAsyncLifetime
         Assert.Equal(new PostTripDto(trip, "Surpresa", true), post.Trip);
         Assert.Null((await _rui.GetFromJsonAsync<PostDto>($"api/posts/{post.Id}"))!.Trip);
 
-        (await _ana.PutAsJsonAsync($"api/events/{trip}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
+        (await _ana.PutAsJsonAsync($"api/trips/{trip}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
         Assert.Equal(new PostTripDto(trip, "Surpresa", false), (await _rui.GetFromJsonAsync<PostDto>($"api/posts/{post.Id}"))!.Trip);
 
         // Uma viagem pública de outra pessoa não se pode associar

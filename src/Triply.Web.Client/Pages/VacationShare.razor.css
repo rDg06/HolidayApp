@@ -96,3 +96,5 @@
 
 /* Whose trip it is (for people who did not create it) */
 .share-owner { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.share-description { white-space: pre-line; overflow-wrap: anywhere; }

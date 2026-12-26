@@ -1,0 +1,14 @@
+@* Criar uma viagem. Depois abre o planeador. *@
+@page "/trips/new"
+@inject NavigationManager Navigation
+
+<PageTitle>Nova viagem · Triply</PageTitle>
+
+<div class="new-trip">
+    <a class="back-link" href="trips">← Viagens</a>
+    <header>
+        <h1>Nova viagem</h1>
+        <p class="muted">Fica privada até escolheres "Pública". Aparece no calendário, e os dias úteis descontam nos teus dias de férias.</p>
+    </header>
+    <TripForm OnSaved="@(trip => Navigation.NavigateTo($"trips/{trip.Id}/edit?from=trips"))" />
+</div>

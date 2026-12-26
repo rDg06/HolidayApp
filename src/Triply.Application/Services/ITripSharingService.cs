@@ -8,22 +8,22 @@ namespace Triply.Application.Services;
 public interface ITripSharingService
 {
     /// <summary>Who sees the trip (null if I cannot see it).</summary>
-    Task<TripSharingDto?> GetAsync(Guid eventId, CancellationToken ct = default);
+    Task<TripSharingDto?> GetAsync(Guid tripId, CancellationToken ct = default);
 
     /// <summary>Public or private (owner only).</summary>
-    Task<SharingResult> SetPublicAsync(Guid eventId, bool isPublic, CancellationToken ct = default);
+    Task<SharingResult> SetPublicAsync(Guid tripId, bool isPublic, CancellationToken ct = default);
 
     /// <summary>Adds someone by email or user name (owner only).</summary>
-    Task<SharingResult> AddMemberAsync(Guid eventId, string? person, bool canEdit, CancellationToken ct = default);
+    Task<SharingResult> AddMemberAsync(Guid tripId, string? person, bool canEdit, CancellationToken ct = default);
 
     /// <summary>"Can edit" or "view only" (owner only).</summary>
-    Task<SharingResult> SetMemberAsync(Guid eventId, string username, bool canEdit, CancellationToken ct = default);
+    Task<SharingResult> SetMemberAsync(Guid tripId, string username, bool canEdit, CancellationToken ct = default);
 
     /// <summary>The owner removes someone, or someone leaves the trip (their own user name).</summary>
-    Task<SharingResult> RemoveMemberAsync(Guid eventId, string username, CancellationToken ct = default);
+    Task<SharingResult> RemoveMemberAsync(Guid tripId, string username, CancellationToken ct = default);
 }
 
-public enum SharingStatus { Ok, NotFound, Forbidden, Invalid }
+public enum SharingStatus { Ok, NotFound, Forbidden, Invalid, Conflict }
 
 /// <summary>Result of a change: the new state, or why it was not done (message ready to show).</summary>
 public sealed record SharingResult(SharingStatus Status, TripSharingDto? Sharing = null, string? Error = null)

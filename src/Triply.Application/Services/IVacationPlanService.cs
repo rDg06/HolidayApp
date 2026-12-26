@@ -2,17 +2,17 @@ using Triply.Application;
 
 namespace Triply.Application.Services;
 
-/// <summary>Plan of each vacation entry.</summary>
+/// <summary>O plano de cada viagem.</summary>
 public interface IVacationPlanService
 {
-    /// <summary>Every vacation entry, with a summary of each one's plan.</summary>
+    /// <summary>As minhas viagens e aquelas a que me adicionaram, com o resumo do plano de cada uma.</summary>
     Task<IReadOnlyList<VacationSummaryDto>> GetVacationsAsync(CancellationToken ct = default);
 
-    /// <summary>Returns the plan (empty if there is none yet) or null if the entry does not exist.</summary>
-    Task<VacationPlanDto?> GetPlanAsync(Guid eventId, CancellationToken ct = default);
+    /// <summary>O plano (vazio, se ainda não houver), ou null se a viagem não existir ou não a puder ver.</summary>
+    Task<VacationPlanDto?> GetPlanAsync(Guid tripId, CancellationToken ct = default);
 
-    /// <summary>Validates (including the days against the entry dates) and saves the plan.</summary>
-    Task<SavePlanResult> SavePlanAsync(Guid eventId, VacationPlanDto plan, CancellationToken ct = default);
+    /// <summary>Valida (incluindo os dias, contra as datas da viagem) e guarda o plano.</summary>
+    Task<SavePlanResult> SavePlanAsync(Guid tripId, VacationPlanDto plan, CancellationToken ct = default);
 }
 
 /// <summary>Result of saving a plan: not found, invalid or saved.</summary>

@@ -1,12 +1,11 @@
 namespace Triply.Domain.Entities;
 
-/// <summary>Someone liked a trip (the heart on the feed). One per person and trip.</summary>
+/// <summary>Um gosto numa viagem (o coração no feed). Um por pessoa e viagem.</summary>
 public sealed class TripLike
 {
-    /// <summary>The trip (vacation entry).</summary>
-    public Guid EventId { get; set; }
+    public Guid TripId { get; set; }
 
-    /// <summary>Who liked it (their account's user id).</summary>
+    /// <summary>Quem gostou.</summary>
     public Guid UserId { get; set; }
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;

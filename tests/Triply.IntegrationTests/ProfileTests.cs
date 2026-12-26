@@ -20,7 +20,7 @@ public sealed class ProfileTests : IAsyncLifetime
             new SaveCalendarEventRequest(title, new DateOnly(2026, 8, 3), new DateOnly(2026, 8, 7), EventType.Vacation, null));
         var id = (await response.Content.ReadFromJsonAsync<CalendarEventDto>())!.Id;
         if (isPublic)
-            (await client.PutAsJsonAsync($"api/events/{id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
+            (await client.PutAsJsonAsync($"api/trips/{id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
     }
 
     private static Task<HttpResponseMessage> ChangeAsync(HttpClient client, string email, string password = AppFactory.Password) =>

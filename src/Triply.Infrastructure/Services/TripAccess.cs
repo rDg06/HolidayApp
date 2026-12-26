@@ -18,7 +18,7 @@ namespace Triply.Infrastructure.Services;
 /// <item>Adicionado com "só ver": vê. Quando a viagem é pública, qualquer conta também vê, exceto
 /// se o perfil do dono for privado: aí, só os seguidores que aceitou e as pessoas de confiança dele.</item>
 /// </list>
-/// Só as férias são viagens: as outras entradas nunca são partilhadas.
+/// As outras entradas do calendário não são viagens e nunca são partilhadas.
 /// Esta classe é a proteção contra IDOR: nenhum serviço lê uma viagem de outra pessoa sem passar por aqui.
 /// </summary>
 internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser, IOptions<EmailOptions> email, IFileStorageService storage)
@@ -29,23 +29,20 @@ internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser, I
     /// A viagem e o que posso fazer com ela. Uma viagem que não posso ver devolve (null, None),
     /// tal como uma que não existe, para não revelar as viagens dos outros.
     /// </summary>
-    public async Task<(CalendarEvent? Event, TripRole Role)> FindAsync(Guid eventId, CancellationToken ct)
+    public async Task<(Trip? Trip, TripRole Role)> FindAsync(Guid tripId, CancellationToken ct)
     {
-        var ev = await db.Events.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(e => e.Id == eventId, ct);
-        if (ev is null)
+        var trip = await db.Trips.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(t => t.Id == tripId, ct);
+        if (trip is null)
             return (null, TripRole.None);
 
-        if (ev.UserId == Me)
-            return (ev, TripRole.Owner);
+        if (trip.UserId == Me)
+            return (trip, TripRole.Owner);
 
-        if (ev.Type != EventType.Vacation)
-            return (null, TripRole.None);
-
-        var member = await db.TripMembers.AsNoTracking().FirstOrDefaultAsync(m => m.EventId == eventId && m.UserId == Me, ct);
+        var member = await db.TripMembers.AsNoTracking().FirstOrDefaultAsync(m => m.TripId == tripId && m.UserId == Me, ct);
         if (member is not null)
-            return (ev, member.CanEdit ? TripRole.Editor : TripRole.Viewer);
+            return (trip, member.CanEdit ? TripRole.Editor : TripRole.Viewer);
 
-        return ev.IsPublic && await CanSeeProfileAsync(ev.UserId, ct) ? (ev, TripRole.PublicViewer) : (null, TripRole.None);
+        return trip.IsPublic && await CanSeeProfileAsync(trip.UserId, ct) ? (trip, TripRole.PublicViewer) : (null, TripRole.None);
     }
 
     /// <summary>
@@ -54,7 +51,7 @@ internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser, I
     /// </summary>
     private IQueryable<Guid> PeopleWhoTrustMe() =>
         from member in db.TripMembers
-        join trip in db.Events.IgnoreQueryFilters() on member.EventId equals trip.Id
+        join trip in db.Trips.IgnoreQueryFilters() on member.TripId equals trip.Id
         where member.UserId == Me
         select trip.UserId;
 
@@ -94,13 +91,12 @@ internal sealed class TripAccess(TriplyDbContext db, ICurrentUser currentUser, I
     }
 
     /// <summary>As viagens que posso ver, com as mesmas regras de <see cref="FindAsync"/>.</summary>
-    public IQueryable<CalendarEvent> VisibleTrips()
+    public IQueryable<Trip> VisibleTrips()
     {
         var people = VisiblePeople();
-        return db.Events.IgnoreQueryFilters().Where(e => e.Type == EventType.Vacation
-            && (e.UserId == Me
-                || db.TripMembers.Any(m => m.EventId == e.Id && m.UserId == Me)
-                || (e.IsPublic && people.Contains(e.UserId))));
+        return db.Trips.IgnoreQueryFilters().Where(t => t.UserId == Me
+            || db.TripMembers.Any(m => m.TripId == t.Id && m.UserId == Me)
+            || (t.IsPublic && people.Contains(t.UserId)));
     }
 
     public Task<bool> CanSeeProfileAsync(Guid userId, CancellationToken ct) => VisiblePeople().AnyAsync(id => id == userId, ct);

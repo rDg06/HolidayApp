@@ -40,7 +40,7 @@
                            maxlength="@VacationPlanValidator.ReferenceMaxLength" @bind="b.Reference" @bind:after="ChangedAsync" />
                     <span class="money-field">
                         <input class="input amount" type="number" min="0" step="0.01" placeholder="Custo" aria-label="Custo (€)"
-                               title="Custo (€) — conta no orçamento" @bind="b.Cost" @bind:after="ChangedAsync" />
+                               title="@($"Custo ({Currencies.SymbolOf(Currency)}): conta no orçamento")" @bind="b.Cost" @bind:after="ChangedAsync" />
                     </span>
                     <div class="link-field">
                         <input class="input" type="url" placeholder="https://…" aria-label="Link"
@@ -73,6 +73,9 @@
     [Parameter] public DateOnly TripEnd { get; set; }
 
     /// <summary>Avisa a página de que algo mudou (aviso "por guardar", orçamento e plano).</summary>
+    /// <summary>Moeda da viagem (código ISO 4217).</summary>
+    [Parameter] public string Currency { get; set; } = Currencies.Default;
+
     [Parameter] public EventCallback OnChanged { get; set; }
 
     /// <summary>Os locais do mapa: para saber se o alojamento da reserva já lá está.</summary>

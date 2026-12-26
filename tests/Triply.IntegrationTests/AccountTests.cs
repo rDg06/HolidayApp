@@ -216,7 +216,7 @@ public sealed class AccountTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("api/me")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await otherDevice.GetAsync("api/me")).StatusCode);
-        Assert.Equal(0, await _factory.WithDbAsync(db => db.Events.IgnoreQueryFilters().CountAsync()));
+        Assert.Equal(0, await _factory.WithDbAsync(db => db.Trips.IgnoreQueryFilters().CountAsync()));
         Assert.Equal(0, await _factory.WithDbAsync(db => db.Users.CountAsync()));
     }
 

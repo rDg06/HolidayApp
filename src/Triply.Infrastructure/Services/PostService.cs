@@ -84,7 +84,7 @@ internal sealed class PostService(TriplyDbContext db, TripAccess access, IFileSt
         {
             UserId = access.Me,
             Caption = string.IsNullOrWhiteSpace(request.Caption) ? null : request.Caption.Trim(),
-            EventId = request.TripId,
+            TripId = request.TripId,
         };
         db.Posts.Add(post);
         foreach (var photo in photos)
@@ -160,7 +160,7 @@ internal sealed class PostService(TriplyDbContext db, TripAccess access, IFileSt
         }
 
         // O nome de uma viagem privada não aparece a quem não a pode ver
-        var tripIds = posts.Where(p => p.EventId is not null).Select(p => p.EventId!.Value).Distinct().ToList();
+        var tripIds = posts.Where(p => p.TripId is not null).Select(p => p.TripId!.Value).Distinct().ToList();
         var trips = tripIds.Count == 0
             ? []
             : await access.VisibleTrips().Where(e => tripIds.Contains(e.Id))
@@ -186,7 +186,7 @@ internal sealed class PostService(TriplyDbContext db, TripAccess access, IFileSt
                 post.UserId == me,
                 post.Caption,
                 urls,
-                post.EventId is { } tripId ? trips.GetValueOrDefault(tripId) : null,
+                post.TripId is { } tripId ? trips.GetValueOrDefault(tripId) : null,
                 DateTime.SpecifyKind(post.CreatedAtUtc, DateTimeKind.Utc),
                 like?.Count ?? 0,
                 like?.Mine ?? false,

@@ -42,6 +42,7 @@ var api = app.MapGroup("/api").RequireAuthorization();
 api.MapAuthEndpoints();
 api.MapAccountEndpoints();
 api.MapEventEndpoints();
+api.MapTripEndpoints();
 api.MapPlanEndpoints();
 api.MapCalendarEndpoints();
 api.MapSettingsEndpoints();

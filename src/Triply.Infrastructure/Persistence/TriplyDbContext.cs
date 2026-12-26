@@ -24,7 +24,9 @@ public sealed class TriplyDbContext(DbContextOptions<TriplyDbContext> options, I
     /// <summary>Usado pelos filtros globais: cada utilizador só vê os seus dados.</summary>
     public Guid CurrentUserId => currentUser.UserId;
 
+    /// <summary>Entradas do calendário que não são viagens.</summary>
     public DbSet<CalendarEvent> Events => Set<CalendarEvent>();
+    public DbSet<Trip> Trips => Set<Trip>();
     public DbSet<UserSettings> UserSettings => Set<UserSettings>();
     public DbSet<VacationPlan> VacationPlans => Set<VacationPlan>();
     public DbSet<VisitedPlace> VisitedPlaces => Set<VisitedPlace>();
@@ -66,6 +68,7 @@ public sealed class TriplyDbContext(DbContextOptions<TriplyDbContext> options, I
 
         // Isolamento por utilizador, aplicado automaticamente a todas as consultas
         modelBuilder.Entity<CalendarEvent>().HasQueryFilter(e => e.UserId == CurrentUserId);
+        modelBuilder.Entity<Trip>().HasQueryFilter(t => t.UserId == CurrentUserId);
         modelBuilder.Entity<UserSettings>().HasQueryFilter(s => s.UserId == CurrentUserId);
         modelBuilder.Entity<VacationPlan>().HasQueryFilter(p => p.UserId == CurrentUserId);
         modelBuilder.Entity<VisitedPlace>().HasQueryFilter(p => p.UserId == CurrentUserId);

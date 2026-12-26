@@ -127,9 +127,18 @@ public static class Display
         NumberGroupSizes = [3],
     };
 
-    /// <summary>Valor em euros (1234.5 → "1 234,50 €"). A gestão de várias moedas chega na fase financeira.</summary>
-    public static string Money(decimal value) =>
-        (value < 0 ? "-" : "") + Math.Abs(value).ToString("#,0.00", Portuguese) + " €";
+    /// <summary>Valor na moeda da viagem (1234.5 → "1 234,50 €").</summary>
+    public static string Money(decimal value, string currency = Currencies.Default) =>
+        (value < 0 ? "-" : "") + Math.Abs(value).ToString("#,0.00", Portuguese) + " " + Currencies.SymbolOf(currency);
+
+    /// <summary>Destino e país ("Roma, Itália"), ou só o que houver. Null se não houver nenhum.</summary>
+    public static string? Place(string? destination, string? countryCode)
+    {
+        var country = Countries.NameOf(countryCode);
+        if (string.IsNullOrWhiteSpace(destination))
+            return country;
+        return country is null || destination.Contains(country, StringComparison.CurrentCultureIgnoreCase) ? destination : $"{destination}, {country}";
+    }
 
     /// <summary>Distância: "850 m" abaixo de 1 km, depois "1,2 km" (ou "35 km" a partir de 10 km).</summary>
     public static string Km(double km) => km switch

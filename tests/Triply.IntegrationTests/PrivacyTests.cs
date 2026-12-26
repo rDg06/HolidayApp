@@ -27,7 +27,7 @@ public sealed class PrivacyTests : IAsyncLifetime
             new SaveCalendarEventRequest(title, new DateOnly(2027, 8, 3), new DateOnly(2027, 8, 7), EventType.Vacation, null));
         var id = (await response.Content.ReadFromJsonAsync<CalendarEventDto>())!.Id;
         if (isPublic)
-            (await client.PutAsJsonAsync($"api/events/{id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
+            (await client.PutAsJsonAsync($"api/trips/{id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
         return id;
     }
 
@@ -35,7 +35,7 @@ public sealed class PrivacyTests : IAsyncLifetime
         (await client.PutAsJsonAsync("api/me/privacy", privacy)).EnsureSuccessStatusCode();
 
     private static Task<HttpResponseMessage> AddAsync(HttpClient client, Guid trip, string person) =>
-        client.PostAsJsonAsync($"api/events/{trip}/sharing/members", new AddTripMemberRequest(person, false));
+        client.PostAsJsonAsync($"api/trips/{trip}/sharing/members", new AddTripMemberRequest(person, false));
 
     private static async Task<string[]> FeedAsync(HttpClient client, string query = "") =>
         [.. (await client.GetFromJsonAsync<FeedPageDto>($"api/feed{query}"))!.Trips.Select(t => t.Title)];
@@ -60,10 +60,10 @@ public sealed class PrivacyTests : IAsyncLifetime
 
         // Nem com o endereço direto da viagem
         foreach (var url in new[] { "", "/plan", "/sharing", "/comments" })
-            Assert.Equal(HttpStatusCode.NotFound, (await _rui.GetAsync($"api/events/{trip}{url}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await _rui.PutAsync($"api/events/{trip}/like", null)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await _rui.GetAsync($"api/trips/{trip}{url}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _rui.PutAsync($"api/trips/{trip}/like", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,
-            (await _rui.PostAsJsonAsync($"api/events/{trip}/comments", new AddCommentRequest("Olá"))).StatusCode);
+            (await _rui.PostAsJsonAsync($"api/trips/{trip}/comments", new AddCommentRequest("Olá"))).StatusCode);
 
         // A própria continua a ver tudo
         Assert.Equal(["Roma", "Açores"], await FeedAsync(_ana));
@@ -84,11 +84,11 @@ public sealed class PrivacyTests : IAsyncLifetime
 
         Assert.Equal(["Açores"], await FeedAsync(_rui));
         Assert.False((await ProfileAsync(_rui, "ana")).IsHidden);
-        var sharing = (await _rui.GetFromJsonAsync<TripSharingDto>($"api/events/{open}/sharing"))!;
+        var sharing = (await _rui.GetFromJsonAsync<TripSharingDto>($"api/trips/{open}/sharing"))!;
         Assert.Equal((TripRole.PublicViewer, true), (sharing.MyRole, sharing.OwnerIsPrivate));
 
         // Tirada da viagem, deixa de ver
-        (await _ana.DeleteAsync($"api/events/{together}/sharing/members/rui")).EnsureSuccessStatusCode();
+        (await _ana.DeleteAsync($"api/trips/{together}/sharing/members/rui")).EnsureSuccessStatusCode();
         Assert.Empty(await FeedAsync(_rui));
         Assert.True((await ProfileAsync(_rui, "ana")).IsHidden);
     }

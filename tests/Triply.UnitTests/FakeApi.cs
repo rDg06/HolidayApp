@@ -5,13 +5,34 @@ namespace Triply.UnitTests;
 /// <summary>Fake API with a trip to Rome (2–4 nov 2026), for the page tests.</summary>
 public sealed class FakeApi(Guid tripId) : ICalendarApi
 {
-    public Task<CalendarEventDto> GetEventAsync(Guid id, CancellationToken ct = default) =>
-        Task.FromResult(new CalendarEventDto(tripId, "Roma", Nov(2), Nov(4), EventType.Vacation, null));
+    /// <summary>Os dados da viagem (os testes podem mudá-los).</summary>
+    public TripDto Trip { get; set; } = new(tripId, "Roma", Nov(2), Nov(4), "Roma", "IT", "EUR", null, null, TripRole.Owner, 0);
 
-    public Task<VacationPlanDto> GetPlanAsync(Guid eventId, CancellationToken ct = default) =>
+    /// <summary>O último pedido para criar ou mudar uma viagem.</summary>
+    public SaveTripRequest? LastTrip { get; private set; }
+    public bool TripDeleted { get; private set; }
+
+    public Task<TripDto> GetTripAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Trip);
+
+    public Task<TripDto> CreateTripAsync(SaveTripRequest request, CancellationToken ct = default) => UpdateTripAsync(tripId, request, ct);
+
+    public Task<TripDto> UpdateTripAsync(Guid id, SaveTripRequest request, CancellationToken ct = default)
+    {
+        LastTrip = request;
+        Trip = new(id, request.Title, request.StartDate, request.EndDate, request.Destination, request.CountryCode, request.Currency,
+            request.Description, request.Notes, Trip.Role, Trip.Version + 1);
+        return Task.FromResult(Trip);
+    }
+
+    public Task DeleteTripAsync(Guid id, CancellationToken ct = default)
+    {
+        TripDeleted = true;
+        return Task.CompletedTask;
+    }
+
+    public Task<VacationPlanDto> GetPlanAsync(Guid tripId, CancellationToken ct = default) =>
         Task.FromResult(new VacationPlanDto
         {
-            Destination = "Roma",
             Bookings =
             [
                 new PlanBookingDto { Type = BookingType.Flight, Name = "Lisbon-Rome", Date = Nov(2), Reference = "TP832", Cost = 189.90m },
@@ -39,7 +60,7 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
             new VacationSummaryDto(tripId, "Roma", Nov(2), Nov(6), 4, "Roma", 2, 3, 1, 2, 1, 500m, 557.90m),
             .. MoreVacations,
         ]);
-    public Task<VacationPlanDto> SavePlanAsync(Guid eventId, VacationPlanDto plan, CancellationToken ct = default) => throw new NotSupportedException();
+    public Task<VacationPlanDto> SavePlanAsync(Guid tripId, VacationPlanDto plan, CancellationToken ct = default) => throw new NotSupportedException();
     public Task<UserSettingsDto> GetSettingsAsync(CancellationToken ct = default) => throw new NotSupportedException();
     public Task<UserSettingsDto> SaveSettingsAsync(UserSettingsDto settings, CancellationToken ct = default) => throw new NotSupportedException();
 
@@ -71,15 +92,15 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
     /// <summary>Extra trips on "Vacations" (e.g. ones friends added me to).</summary>
     public List<VacationSummaryDto> MoreVacations { get; } = [];
 
-    public Task<TripSharingDto> GetSharingAsync(Guid eventId, CancellationToken ct = default) => Task.FromResult(Sharing);
+    public Task<TripSharingDto> GetSharingAsync(Guid tripId, CancellationToken ct = default) => Task.FromResult(Sharing);
 
-    public Task<TripSharingDto> SetTripPublicAsync(Guid eventId, bool isPublic, CancellationToken ct = default)
+    public Task<TripSharingDto> SetTripPublicAsync(Guid tripId, bool isPublic, CancellationToken ct = default)
     {
         Sharing = Sharing with { IsPublic = isPublic };
         return Task.FromResult(Sharing);
     }
 
-    public Task<TripSharingDto> AddTripMemberAsync(Guid eventId, string person, bool canEdit, CancellationToken ct = default)
+    public Task<TripSharingDto> AddTripMemberAsync(Guid tripId, string person, bool canEdit, CancellationToken ct = default)
     {
         if (person.Contains("nobody"))
             throw new ApiException("Não há nenhuma conta com esse email ou nome de utilizador.");
@@ -88,13 +109,13 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
         return Task.FromResult(Sharing);
     }
 
-    public Task<TripSharingDto> SetTripMemberAsync(Guid eventId, string username, bool canEdit, CancellationToken ct = default)
+    public Task<TripSharingDto> SetTripMemberAsync(Guid tripId, string username, bool canEdit, CancellationToken ct = default)
     {
         Sharing = Sharing with { Members = Sharing.Members.Select(m => m.Username == username ? m with { CanEdit = canEdit } : m).ToList() };
         return Task.FromResult(Sharing);
     }
 
-    public Task RemoveTripMemberAsync(Guid eventId, string username, CancellationToken ct = default)
+    public Task RemoveTripMemberAsync(Guid tripId, string username, CancellationToken ct = default)
     {
         Sharing = Sharing with { Members = Sharing.Members.Where(m => m.Username != username).ToList() };
         return Task.CompletedTask;
@@ -212,31 +233,31 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
         return Task.CompletedTask;
     }
 
-    public Task<LikesDto> SetLikeAsync(FeedKind kind, Guid eventId, bool like, CancellationToken ct = default)
+    public Task<LikesDto> SetLikeAsync(FeedKind kind, Guid tripId, bool like, CancellationToken ct = default)
     {
         if (FailLikes)
             throw new ApiException("Sem ligação.");
-        LastLike = (eventId, like);
+        LastLike = (tripId, like);
         var (likes, mine) = kind == FeedKind.Post
-            ? Posts.Where(p => p.Id == eventId).Select(p => (p.Likes, p.LikedByMe)).Single()
-            : FeedTrips.Where(t => t.Id == eventId).Select(t => (t.Likes, t.LikedByMe)).Single();
+            ? Posts.Where(p => p.Id == tripId).Select(p => (p.Likes, p.LikedByMe)).Single()
+            : FeedTrips.Where(t => t.Id == tripId).Select(t => (t.Likes, t.LikedByMe)).Single();
         var others = likes - (mine ? 1 : 0);
         return Task.FromResult(new LikesDto(others + (like ? 1 : 0), like));
     }
 
-    public Task<IReadOnlyList<CommentDto>> GetCommentsAsync(FeedKind kind, Guid eventId, CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<CommentDto>>(Comments.GetValueOrDefault(eventId)?.ToList() ?? []);
+    public Task<IReadOnlyList<CommentDto>> GetCommentsAsync(FeedKind kind, Guid tripId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<CommentDto>>(Comments.GetValueOrDefault(tripId)?.ToList() ?? []);
 
-    public Task<CommentDto> AddCommentAsync(FeedKind kind, Guid eventId, string text, CancellationToken ct = default)
+    public Task<CommentDto> AddCommentAsync(FeedKind kind, Guid tripId, string text, CancellationToken ct = default)
     {
         var comment = new CommentDto(Guid.NewGuid(), new PersonDto("ana", "Ana"), text, DateTime.UtcNow, true);
-        (Comments.TryGetValue(eventId, out var list) ? list : Comments[eventId] = []).Add(comment);
+        (Comments.TryGetValue(tripId, out var list) ? list : Comments[tripId] = []).Add(comment);
         return Task.FromResult(comment);
     }
 
-    public Task DeleteCommentAsync(FeedKind kind, Guid eventId, Guid commentId, CancellationToken ct = default)
+    public Task DeleteCommentAsync(FeedKind kind, Guid tripId, Guid commentId, CancellationToken ct = default)
     {
-        Comments.GetValueOrDefault(eventId)?.RemoveAll(c => c.Id == commentId);
+        Comments.GetValueOrDefault(tripId)?.RemoveAll(c => c.Id == commentId);
         return Task.CompletedTask;
     }
 

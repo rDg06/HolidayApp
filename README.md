@@ -57,7 +57,8 @@ Browser ──► Triply.Web (Blazor Web App, Interactive Auto) ──/api──
   - Migrations geradas pelo EF Core.
   - Foreign keys para `AspNetUsers`, com cascade: apagar a conta apaga os dados (RGPD).
   - Check constraints e índices nas pesquisas frequentes.
-  - O plano de cada viagem é guardado em `jsonb`.
+  - Cada viagem é uma linha em `Trips`. O plano dela (reservas, dias, tarefas, despesas e locais) ainda
+    é guardado em `jsonb` e passa a tabelas próprias nas fases 4 e 5.
   - As chaves que cifram os cookies (Data Protection) também ficam na base de dados.
 - **Fotografias fora da base de dados.** A base de dados só guarda a chave do ficheiro. Os bytes
   passam pelo `IFileStorageService`, hoje com uma pasta do servidor (`LocalFileStorage`).
@@ -241,6 +242,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 - **Termos de utilização e política de privacidade** (`/terms`, `/privacy`). Descrevem o que a
   aplicação faz hoje; convém um jurista revê-los antes do lançamento.
 - **Viagens** (`/trips`), cada uma com:
+  - título, datas, destino, país, moeda, descrição e notas (`/trips/new` ou "Detalhes" no planeador);
   - o resumo (`/trips/{id}`);
   - o planeador (`/trips/{id}/edit`), com locais no mapa, reservas, tarefas, orçamento e plano
     dia a dia;
@@ -267,6 +269,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | `/feed` | Feed |
 | `/explore` | Explorar (em construção: fase 6) |
 | `/trips` | As minhas viagens |
+| `/trips/new` | Criar uma viagem |
 | `/trips/{id}` | Resumo da viagem (só de leitura e PDF) |
 | `/trips/{id}/edit` | Planear a viagem |
 | `/map` | Onde já estive |
@@ -303,20 +306,21 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | GET | `/api/me/follow-requests` | Os pedidos para me seguirem |
 | PUT / DELETE | `/api/me/followers/{username}` | Aceitar um pedido / recusá-lo ou tirar um seguidor |
 | GET | `/api/me/export` | Descarregar os meus dados (JSON) |
-| GET | `/api/events?year=2026` | Entradas do ano |
+| GET | `/api/events?year=2026` | Entradas do ano (as viagens aparecem como férias) |
 | GET / POST / PUT / DELETE | `/api/events/{id}` | Uma entrada |
-| GET / PUT | `/api/events/{id}/plan` | Plano da viagem |
-| GET | `/api/vacations` | Todas as viagens com o resumo do plano |
+| GET / PUT | `/api/trips/{id}/plan` | Plano da viagem |
+| GET / POST | `/api/trips` | As minhas viagens, com o resumo do plano / criar uma |
+| GET / PUT / DELETE | `/api/trips/{id}` | Os dados de uma viagem / mudá-los (dono e quem pode editar) / apagá-la (dono) |
 | GET | `/api/calendar/{year}/holidays` | Feriados do ano |
 | GET | `/api/calendar/{year}/summary` | Saldo de férias e pontes |
 | GET / PUT | `/api/settings` | Definições |
-| GET / PUT | `/api/events/{id}/sharing` | Quem vê a viagem / pública ou privada (dono) |
-| POST | `/api/events/{id}/sharing/members` | Adicionar alguém por email ou nome de utilizador (dono) |
-| PUT / DELETE | `/api/events/{id}/sharing/members/{username}` | Pode editar ou só ver (dono) / tirar alguém ou sair |
+| GET / PUT | `/api/trips/{id}/sharing` | Quem vê a viagem / pública ou privada (dono) |
+| POST | `/api/trips/{id}/sharing/members` | Adicionar alguém por email ou nome de utilizador (dono) |
+| PUT / DELETE | `/api/trips/{id}/sharing/members/{username}` | Pode editar ou só ver (dono) / tirar alguém ou sair |
 | GET | `/api/feed?skip=0&user=ana` | O feed: publicações e viagens públicas, 10 de cada vez (`user`: só as de uma pessoa; `following=true`: só de quem sigo) |
-| PUT / DELETE | `/api/events/{id}/like` | Gostar / deixar de gostar |
-| GET / POST | `/api/events/{id}/comments` | Comentários / escrever um |
-| DELETE | `/api/events/{id}/comments/{commentId}` | Apagar um comentário (o autor ou o dono da viagem) |
+| PUT / DELETE | `/api/trips/{id}/like` | Gostar / deixar de gostar |
+| GET / POST | `/api/trips/{id}/comments` | Comentários / escrever um |
+| DELETE | `/api/trips/{id}/comments/{commentId}` | Apagar um comentário (o autor ou o dono da viagem) |
 | POST | `/api/posts/photos` | Enviar uma fotografia para uma publicação (o ficheiro vai no corpo do pedido, até 10 MB) |
 | DELETE | `/api/posts/photos/{id}` | Desistir de uma fotografia ainda não publicada |
 | POST | `/api/posts` | Publicar as fotografias enviadas, com legenda e viagem opcionais |
@@ -324,7 +328,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | … | `/api/posts/{id}/like`, `/api/posts/{id}/comments` | Gostos e comentários, como nas viagens |
 | GET | `/api/files/posts/{nome}` | Uma fotografia de uma publicação (só quem a pode ver) |
 | GET | `/api/saved?skip=0` | O que guardei, 10 de cada vez |
-| PUT / DELETE | `/api/events/{id}/save`, `/api/posts/{id}/save` | Guardar / deixar de guardar |
+| PUT / DELETE | `/api/trips/{id}/save`, `/api/posts/{id}/save` | Guardar / deixar de guardar |
 | GET / POST / DELETE | `/api/visited` | Sítios onde já estive (acrescentados à mão) |
 
 ## Roadmap
@@ -336,6 +340,6 @@ As fases estão descritas na secção 16 da especificação.
 | 1. Fundação | **Concluída**: solução Triply, PostgreSQL, Identity, Blazor Web App (Interactive Auto), BFF, layout, Docker e CI. |
 | 2. Utilizadores | **Concluída**: confirmação de email, recuperação de password, mudança de email, perfis, avatar, privacidade e páginas legais. |
 | 3. Rede social | **Concluída**: publicações com fotografias, gostos, comentários, seguidores e guardados. |
-| 4. Viagens | Entidade `Trip` própria (a substituir as entradas de férias), destinos, itinerário por dias e participantes. |
+| 4. Viagens | **Em curso**: entidade `Trip` própria, com destino, país e moeda, já feita. Faltam a fotografia de capa e o itinerário (dias, atividades e alojamento) em tabelas. |
 | 5. Gestão financeira | `Expense` e `Budget` em tabelas próprias, várias moedas e partilha de custos. |
 | 6–8 | Descoberta, comunidade e lançamento. |

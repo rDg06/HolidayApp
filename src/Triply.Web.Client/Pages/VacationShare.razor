@@ -8,25 +8,25 @@
    (onde se escolhe "Guardar como PDF"). Os valores, as referências e as notas só aparecem se forem escolhidos.
    É também assim que quem só pode ver uma viagem (adicionado com "só ver", ou numa viagem pública) a vê. *@
 
-<PageTitle>@(_event is null ? "Viagem · Triply" : $"{_event.Title} · {Display.Range(_event.StartDate, _event.EndDate)} · Triply")</PageTitle>
+<PageTitle>@(_trip is null ? "Viagem · Triply" : $"{_trip.Title} · {Display.Range(_trip.StartDate, _trip.EndDate)} · Triply")</PageTitle>
 
 <div class="share-page">
     <div class="share-toolbar no-print">
         <a class="back-link" href="@BackLink.Href">@BackLink.Label</a>
 
-        @if (_event is not null && _plan is not null)
+        @if (_trip is not null && _plan is not null)
         {
             <fieldset class="share-options">
                 <legend class="visually-hidden">O que mostrar no PDF</legend>
                 <label class="check small"><input type="checkbox" @bind="_showNotes" /> Notas</label>
-                <label class="check small"><input type="checkbox" @bind="_showMoney" /> Valores (€)</label>
+                <label class="check small"><input type="checkbox" @bind="_showMoney" /> Valores</label>
                 <label class="check small"><input type="checkbox" @bind="_showCodes" /> Referências e links das reservas</label>
             </fieldset>
             <button type="button" class="btn primary" @onclick="PrintAsync">Guardar PDF</button>
         }
     </div>
 
-    @if (_event is null || _plan is null)
+    @if (_trip is null || _plan is null)
     {
         if (_loadError is not null)
         {
@@ -54,7 +54,7 @@
         @if (_sharing is { MyRole: TripRole.Viewer })
         {
             <div class="no-print">
-                <TripSharing EventId="Id" @bind-Sharing="_sharing" MyUsername="@_myUsername" OnLeft="Left" />
+                <TripSharing TripId="Id" @bind-Sharing="_sharing" MyUsername="@_myUsername" OnLeft="Left" />
             </div>
         }
 
@@ -65,14 +65,18 @@
 
         <article class="share-doc">
             <header class="share-header">
-                <h1>@_event.Title</h1>
+                <h1>@_trip.Title</h1>
                 <p>
-                    @Display.Range(_event.StartDate, _event.EndDate) · @Display.Days(DayCount)
-                    @if (!string.IsNullOrWhiteSpace(_plan.Destination))
+                    @Display.Range(_trip.StartDate, _trip.EndDate) · @Display.Days(DayCount)
+                    @if (Display.Place(_trip.Destination, _trip.CountryCode) is { } where)
                     {
-                        <span> · @_plan.Destination</span>
+                        <span> · @where</span>
                     }
                 </p>
+                @if (!string.IsNullOrWhiteSpace(_trip.Description))
+                {
+                    <p class="share-description">@_trip.Description</p>
+                }
             </header>
 
             @if (_plan.Places.Count > 0)
@@ -94,7 +98,7 @@
             <section class="share-section">
                 <h2>Dia a dia</h2>
                 <ol class="plain-list share-days">
-                    @for (var day = _event.StartDate; day <= _event.EndDate; day = day.AddDays(1))
+                    @for (var day = _trip.StartDate; day <= _trip.EndDate; day = day.AddDays(1))
                     {
                         var d = day;
                         var route = PlaceRoute.ForDay(_plan.Places, d);
@@ -104,7 +108,7 @@
 
                         <li class="share-day">
                             <h3>
-                                <span>Day @(d.DayNumber - _event.StartDate.DayNumber + 1)</span>
+                                <span>Dia @(d.DayNumber - _trip.StartDate.DayNumber + 1)</span>
                                 <span class="muted">@Display.Long(d)</span>
                                 @if (routed is not null)
                                 {
@@ -231,11 +235,11 @@
                         <tbody>
                             @foreach (var c in spent.OrderByDescending(c => c.Amount))
                             {
-                                <tr><th scope="row">@Display.Label(c.Category)</th><td>@Display.Money(c.Amount)</td></tr>
+                                <tr><th scope="row">@Display.Label(c.Category)</th><td>@Display.Money(c.Amount, _trip.Currency)</td></tr>
                             }
                         </tbody>
                         <tfoot>
-                            <tr><th scope="row">Total</th><td>@Display.Money(spent.Sum(c => c.Amount))</td></tr>
+                            <tr><th scope="row">Total</th><td>@Display.Money(spent.Sum(c => c.Amount), _trip.Currency)</td></tr>
                         </tfoot>
                     </table>
                 </section>
@@ -249,7 +253,7 @@
 @code {
     [Parameter] public Guid Id { get; set; }
 
-    private CalendarEventDto? _event;
+    private TripDto? _trip;
     private VacationPlanDto? _plan;
     private string? _loadError;
 
@@ -284,17 +288,17 @@
 
     private void Left() => Navigation.NavigateTo(From is "feed" or "explore" ? "" : "trips");
 
-    private int DayCount => _event is null ? 0 : _event.EndDate.DayNumber - _event.StartDate.DayNumber + 1;
+    private int DayCount => _trip is null ? 0 : _trip.EndDate.DayNumber - _trip.StartDate.DayNumber + 1;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            var eventTask = Api.GetEventAsync(Id);
+            var tripTask = Api.GetTripAsync(Id);
             var planTask = Api.GetPlanAsync(Id);
             var sharingTask = Api.GetSharingAsync(Id);
             var meTask = Api.GetMeAsync();
-            _event = await eventTask;
+            _trip = await tripTask;
             _plan = await planTask;
             _sharing = await sharingTask;
             _myUsername = (await meTask)?.Username;
@@ -333,10 +337,10 @@
     /// <summary>Asks for the street route of each day with two or more places (one day at a time).</summary>
     private async Task LoadRoutesAsync()
     {
-        if (_module is null || _event is null || _plan is null)
+        if (_module is null || _trip is null || _plan is null)
             return;
 
-        for (var day = _event.StartDate; day <= _event.EndDate; day = day.AddDays(1))
+        for (var day = _trip.StartDate; day <= _trip.EndDate; day = day.AddDays(1))
         {
             var stops = PlaceRoute.ForDay(_plan.Places, day).Select(s => s.Place).ToList();
             if (stops.Count < 2)
@@ -368,7 +372,7 @@
         }
         if (_showMoney && b.Cost is > 0)
         {
-            <span class="muted small"> · @Display.Money(b.Cost.Value)</span>
+            <span class="muted small"> · @Display.Money(b.Cost.Value, _trip!.Currency)</span>
         }
         if (_showCodes && VacationPlanValidator.IsSafeUrl(b.Url))
         {

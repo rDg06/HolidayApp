@@ -31,23 +31,23 @@ public sealed class SharingTests : IAsyncLifetime
     }
 
     private static Task<HttpResponseMessage> AddAsync(HttpClient client, Guid trip, string person, bool canEdit) =>
-        client.PostAsJsonAsync($"api/events/{trip}/sharing/members", new AddTripMemberRequest(person, canEdit));
+        client.PostAsJsonAsync($"api/trips/{trip}/sharing/members", new AddTripMemberRequest(person, canEdit));
 
     private static async Task<List<VacationSummaryDto>> VacationsAsync(HttpClient client) =>
-        (await client.GetFromJsonAsync<List<VacationSummaryDto>>("api/vacations"))!;
+        (await client.GetFromJsonAsync<List<VacationSummaryDto>>("api/trips"))!;
 
     [Fact]
     public async Task A_new_trip_is_private_only_the_owner_sees_it()
     {
         var trip = await CreateTripAsync(_ana);
 
-        Assert.Equal(HttpStatusCode.NotFound, (await _rui.GetAsync($"api/events/{trip.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await _rui.GetAsync($"api/events/{trip.Id}/plan")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await _rui.GetAsync($"api/events/{trip.Id}/sharing")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _rui.GetAsync($"api/trips/{trip.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _rui.GetAsync($"api/trips/{trip.Id}/plan")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _rui.GetAsync($"api/trips/{trip.Id}/sharing")).StatusCode);
         Assert.Empty(await VacationsAsync(_rui));
         Assert.Empty((await _rui.GetFromJsonAsync<FeedPageDto>("api/feed"))!.Trips);
 
-        var sharing = (await _ana.GetFromJsonAsync<TripSharingDto>($"api/events/{trip.Id}/sharing"))!;
+        var sharing = (await _ana.GetFromJsonAsync<TripSharingDto>($"api/trips/{trip.Id}/sharing"))!;
         Assert.Equal(TripRole.Owner, sharing.MyRole);
         Assert.False(sharing.IsPublic);
     }
@@ -69,7 +69,7 @@ public sealed class SharingTests : IAsyncLifetime
         Assert.Equal(TripRole.Viewer, evaTrip.Role);
         Assert.Equal(2, Assert.Single(await VacationsAsync(_ana)).People);
 
-        Assert.Equal("Rome", (await _eva.GetFromJsonAsync<CalendarEventDto>($"api/events/{trip.Id}"))!.Title);
+        Assert.Equal("Rome", (await _eva.GetFromJsonAsync<TripDto>($"api/trips/{trip.Id}"))!.Title);
     }
 
     [Fact]
@@ -79,13 +79,13 @@ public sealed class SharingTests : IAsyncLifetime
         await AddAsync(_ana, trip.Id, "rui", canEdit: true);
         await AddAsync(_ana, trip.Id, "eva", canEdit: false);
 
-        var byRui = await _rui.PutAsJsonAsync($"api/events/{trip.Id}/plan", new VacationPlanDto { Destination = "Rome" });
-        var byEva = await _eva.PutAsJsonAsync($"api/events/{trip.Id}/plan", new VacationPlanDto { Destination = "Paris" });
+        var byRui = await _rui.PutAsJsonAsync($"api/trips/{trip.Id}/plan", new VacationPlanDto { Tasks = [new PlanTaskDto { Text = "Rome" }] });
+        var byEva = await _eva.PutAsJsonAsync($"api/trips/{trip.Id}/plan", new VacationPlanDto { Tasks = [new PlanTaskDto { Text = "Paris" }] });
 
         byRui.EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Forbidden, byEva.StatusCode);
-        Assert.Equal("Rome", (await _ana.GetFromJsonAsync<VacationPlanDto>($"api/events/{trip.Id}/plan"))!.Destination);
-        Assert.Equal("Rome", (await _eva.GetFromJsonAsync<VacationPlanDto>($"api/events/{trip.Id}/plan"))!.Destination);
+        Assert.Equal("Rome", (await _ana.GetFromJsonAsync<VacationPlanDto>($"api/trips/{trip.Id}/plan"))!.Tasks[0].Text);
+        Assert.Equal("Rome", (await _eva.GetFromJsonAsync<VacationPlanDto>($"api/trips/{trip.Id}/plan"))!.Tasks[0].Text);
 
         // The plan saved by a friend still belongs to the owner (goes away with the owner's trip)
         var owner = await _factory.WithDbAsync(db => db.VacationPlans.IgnoreQueryFilters().Select(p => p.UserId).SingleAsync());
@@ -103,8 +103,8 @@ public sealed class SharingTests : IAsyncLifetime
             new SaveCalendarEventRequest("Mine now", trip.StartDate, trip.EndDate, EventType.Vacation, null));
         var delete = await _rui.DeleteAsync($"api/events/{trip.Id}");
         var add = await AddAsync(_rui, trip.Id, "eva", canEdit: true);
-        var makePublic = await _rui.PutAsJsonAsync($"api/events/{trip.Id}/sharing", new SetTripVisibilityRequest(true));
-        var promote = await _rui.PutAsJsonAsync($"api/events/{trip.Id}/sharing/members/rui", new SetTripMemberRequest(true));
+        var makePublic = await _rui.PutAsJsonAsync($"api/trips/{trip.Id}/sharing", new SetTripVisibilityRequest(true));
+        var promote = await _rui.PutAsJsonAsync($"api/trips/{trip.Id}/sharing/members/rui", new SetTripMemberRequest(true));
 
         Assert.Equal(HttpStatusCode.NotFound, rename.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, delete.StatusCode);
@@ -120,12 +120,12 @@ public sealed class SharingTests : IAsyncLifetime
         var trip = await CreateTripAsync(_ana);
         await AddAsync(_ana, trip.Id, "rui", canEdit: false);
 
-        (await _ana.PutAsJsonAsync($"api/events/{trip.Id}/sharing/members/rui", new SetTripMemberRequest(true))).EnsureSuccessStatusCode();
+        (await _ana.PutAsJsonAsync($"api/trips/{trip.Id}/sharing/members/rui", new SetTripMemberRequest(true))).EnsureSuccessStatusCode();
         Assert.Equal(TripRole.Editor, Assert.Single(await VacationsAsync(_rui)).Role);
 
-        (await _ana.DeleteAsync($"api/events/{trip.Id}/sharing/members/rui")).EnsureSuccessStatusCode();
+        (await _ana.DeleteAsync($"api/trips/{trip.Id}/sharing/members/rui")).EnsureSuccessStatusCode();
         Assert.Empty(await VacationsAsync(_rui));
-        Assert.Equal(HttpStatusCode.NotFound, (await _rui.GetAsync($"api/events/{trip.Id}/plan")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _rui.GetAsync($"api/trips/{trip.Id}/plan")).StatusCode);
     }
 
     [Fact]
@@ -135,8 +135,8 @@ public sealed class SharingTests : IAsyncLifetime
         await AddAsync(_ana, trip.Id, "rui", canEdit: true);
         await AddAsync(_ana, trip.Id, "eva", canEdit: true);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await _rui.DeleteAsync($"api/events/{trip.Id}/sharing/members/eva")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await _rui.DeleteAsync($"api/events/{trip.Id}/sharing/members/rui")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _rui.DeleteAsync($"api/trips/{trip.Id}/sharing/members/eva")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await _rui.DeleteAsync($"api/trips/{trip.Id}/sharing/members/rui")).StatusCode);
 
         Assert.Empty(await VacationsAsync(_rui));
         Assert.Single(await VacationsAsync(_eva));
@@ -163,37 +163,37 @@ public sealed class SharingTests : IAsyncLifetime
     {
         var dentist = await CreateTripAsync(_ana, "Dentist", EventType.Personal);
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(_ana, dentist.Id, "rui", canEdit: false)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest,
-            (await _ana.PutAsJsonAsync($"api/events/{dentist.Id}/sharing", new SetTripVisibilityRequest(true))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await AddAsync(_ana, dentist.Id, "rui", canEdit: false)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await _ana.PutAsJsonAsync($"api/trips/{dentist.Id}/sharing", new SetTripVisibilityRequest(true))).StatusCode);
     }
 
     [Fact]
     public async Task A_public_trip_is_seen_by_everyone_read_only_without_the_people()
     {
         var trip = await CreateTripAsync(_ana);
-        await _ana.PutAsJsonAsync($"api/events/{trip.Id}/plan", new VacationPlanDto { Destination = "Rome" });
+        await _ana.PutAsJsonAsync($"api/trips/{trip.Id}/plan", new VacationPlanDto { Tasks = [new PlanTaskDto { Text = "Rome" }] });
         await AddAsync(_ana, trip.Id, "rui", canEdit: true);
 
-        (await _ana.PutAsJsonAsync($"api/events/{trip.Id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
+        (await _ana.PutAsJsonAsync($"api/trips/{trip.Id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
 
         var feed = Assert.Single((await _eva.GetFromJsonAsync<FeedPageDto>("api/feed"))!.Trips);
-        Assert.Equal(("Rome", "Rome", "ana", false), (feed.Title, feed.Destination, feed.Owner.Username, feed.IsMine));
+        Assert.Equal(("Rome", "ana", false), (feed.Title, feed.Owner.Username, feed.IsMine));
         Assert.True(Assert.Single((await _ana.GetFromJsonAsync<FeedPageDto>("api/feed"))!.Trips).IsMine);
 
-        var sharing = (await _eva.GetFromJsonAsync<TripSharingDto>($"api/events/{trip.Id}/sharing"))!;
+        var sharing = (await _eva.GetFromJsonAsync<TripSharingDto>($"api/trips/{trip.Id}/sharing"))!;
         Assert.Equal(TripRole.PublicViewer, sharing.MyRole);
         Assert.Empty(sharing.Members);
-        Assert.Equal("Rome", (await _eva.GetFromJsonAsync<VacationPlanDto>($"api/events/{trip.Id}/plan"))!.Destination);
+        Assert.Equal("Rome", (await _eva.GetFromJsonAsync<VacationPlanDto>($"api/trips/{trip.Id}/plan"))!.Tasks[0].Text);
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await _eva.PutAsJsonAsync($"api/events/{trip.Id}/plan", new VacationPlanDto { Destination = "Mine" })).StatusCode);
+            (await _eva.PutAsJsonAsync($"api/trips/{trip.Id}/plan", new VacationPlanDto { Tasks = [new PlanTaskDto { Text = "Mine" }] })).StatusCode);
 
         // Public trips are not added to my own list or calendar
         Assert.Empty(await VacationsAsync(_eva));
 
-        (await _ana.PutAsJsonAsync($"api/events/{trip.Id}/sharing", new SetTripVisibilityRequest(false))).EnsureSuccessStatusCode();
+        (await _ana.PutAsJsonAsync($"api/trips/{trip.Id}/sharing", new SetTripVisibilityRequest(false))).EnsureSuccessStatusCode();
         Assert.Empty((await _eva.GetFromJsonAsync<FeedPageDto>("api/feed"))!.Trips);
-        Assert.Equal(HttpStatusCode.NotFound, (await _eva.GetAsync($"api/events/{trip.Id}/plan")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _eva.GetAsync($"api/trips/{trip.Id}/plan")).StatusCode);
     }
 
     [Fact]
@@ -204,12 +204,12 @@ public sealed class SharingTests : IAsyncLifetime
         {
             Bookings = [new PlanBookingDto { Name = "Flight to Rome", Date = new DateOnly(2026, 8, 3), Reference = "ABC123" }],
         };
-        (await _ana.PutAsJsonAsync($"api/events/{trip.Id}/plan", plan)).EnsureSuccessStatusCode();
+        (await _ana.PutAsJsonAsync($"api/trips/{trip.Id}/plan", plan)).EnsureSuccessStatusCode();
         await AddAsync(_ana, trip.Id, "rui", canEdit: false);
-        (await _ana.PutAsJsonAsync($"api/events/{trip.Id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
+        (await _ana.PutAsJsonAsync($"api/trips/{trip.Id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
 
         async Task<string?> CodeSeenBy(HttpClient client) =>
-            Assert.Single((await client.GetFromJsonAsync<VacationPlanDto>($"api/events/{trip.Id}/plan"))!.Bookings).Reference;
+            Assert.Single((await client.GetFromJsonAsync<VacationPlanDto>($"api/trips/{trip.Id}/plan"))!.Bookings).Reference;
 
         Assert.Equal("ABC123", await CodeSeenBy(_ana));
         Assert.Equal("ABC123", await CodeSeenBy(_rui)); // added to the trip: a friend

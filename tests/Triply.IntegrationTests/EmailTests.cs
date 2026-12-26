@@ -60,11 +60,11 @@ public sealed class EmailTests : IAsyncLifetime
         var rui = await _factory.SignedInAsync("rui@example.com", "Rui", "rui");
         var mine = await TripAsync(ana);
         var his = await TripAsync(rui);
-        (await rui.PutAsJsonAsync($"api/events/{his}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
+        (await rui.PutAsJsonAsync($"api/trips/{his}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
 
-        var publish = await ana.PutAsJsonAsync($"api/events/{mine}/sharing", new SetTripVisibilityRequest(true));
-        var comment = await ana.PostAsJsonAsync($"api/events/{his}/comments", new AddCommentRequest("Olá"));
-        var plan = await ana.PutAsJsonAsync($"api/events/{mine}/plan", new VacationPlanDto { Destination = "Roma" });
+        var publish = await ana.PutAsJsonAsync($"api/trips/{mine}/sharing", new SetTripVisibilityRequest(true));
+        var comment = await ana.PostAsJsonAsync($"api/trips/{his}/comments", new AddCommentRequest("Olá"));
+        var plan = await ana.PutAsJsonAsync($"api/trips/{mine}/plan", new VacationPlanDto { Tasks = [new PlanTaskDto { Text = "Roma" }] });
 
         Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), (publish.StatusCode, comment.StatusCode));
         Assert.Contains("Confirma primeiro", await publish.Content.ReadAsStringAsync());
@@ -78,7 +78,7 @@ public sealed class EmailTests : IAsyncLifetime
         var rui = await _factory.SignedInAsync("rui@example.com", "Rui", "rui");
         var trip = await TripAsync(rui);
 
-        var response = await rui.PostAsJsonAsync($"api/events/{trip}/sharing/members", new AddTripMemberRequest("friend@example.com", false));
+        var response = await rui.PostAsJsonAsync($"api/trips/{trip}/sharing/members", new AddTripMemberRequest("friend@example.com", false));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(0, await _factory.WithDbAsync(db => db.TripMembers.CountAsync()));
@@ -195,7 +195,7 @@ public sealed class NoEmailTests : IAsyncLifetime
             new SaveCalendarEventRequest("Roma", new DateOnly(2026, 8, 3), new DateOnly(2026, 8, 7), EventType.Vacation, null));
         var trip = (await created.Content.ReadFromJsonAsync<CalendarEventDto>())!.Id;
 
-        var publish = await client.PutAsJsonAsync($"api/events/{trip}/sharing", new SetTripVisibilityRequest(true));
+        var publish = await client.PutAsJsonAsync($"api/trips/{trip}/sharing", new SetTripVisibilityRequest(true));
         var forgot = await client.PostAsJsonAsync("api/auth/forgot-password", new ForgotPasswordRequest("ana@example.com"));
 
         Assert.Equal(HttpStatusCode.OK, publish.StatusCode);

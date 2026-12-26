@@ -12,75 +12,125 @@ namespace Triply.Infrastructure.Services;
 internal sealed class CalendarService(
     TriplyDbContext db,
     ICurrentUser currentUser,
-    IHolidayProvider holidayProvider,
-    TripAccess access) : ICalendarService
+    IHolidayProvider holidayProvider) : ICalendarService
 {
-    // ---------- Entries ----------
+    // ---------- Entradas ----------
+    //
+    // Para quem usa o calendário, uma viagem é uma entrada do tipo "férias". Guardam-se à parte
+    // (Trips e Events) e juntam-se aqui.
 
     public async Task<IReadOnlyList<CalendarEventDto>> GetEventsAsync(int year, CancellationToken ct = default)
     {
-        var events = await EventsOverlappingYear(year)
-            .OrderBy(e => e.StartDate)
-            .ToListAsync(ct);
+        var (yearStart, yearEnd) = YearLimits(year);
+        var events = await db.Events.AsNoTracking().Where(e => e.StartDate <= yearEnd && e.EndDate >= yearStart).ToListAsync(ct);
+        var trips = await TripsOverlappingYear(year).ToListAsync(ct);
 
-        return events.Select(e => e.ToDto()).ToList();
+        return events.Select(e => e.ToDto()).Concat(trips.Select(t => t.ToDto())).OrderBy(e => e.StartDate).ToList();
     }
 
     public async Task<CalendarEventDto?> GetEventAsync(Guid id, CancellationToken ct = default)
     {
-        // Also trips I was added to and public trips (to open them); changing is owner only
-        var (entity, _) = await access.FindAsync(id, ct);
-        return entity?.ToDto();
+        // O calendário é só meu: as viagens dos outros abrem-se em /api/trips
+        if (await db.Trips.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct) is { } trip)
+            return trip.ToDto();
+        return (await db.Events.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, ct))?.ToDto();
     }
 
     public async Task<CalendarEventDto> CreateEventAsync(SaveCalendarEventRequest request, CancellationToken ct = default)
     {
-        var entity = new CalendarEvent
+        CalendarEventDto created;
+        if (request.Type == EventType.Vacation)
         {
-            UserId = currentUser.UserId,
-            Title = request.Title.Trim(),
-        };
-        Apply(entity, request);
-
-        db.Events.Add(entity);
-        await db.SaveChangesAsync(ct);
-        return entity.ToDto();
-    }
-
-    public async Task<CalendarEventDto?> UpdateEventAsync(Guid id, SaveCalendarEventRequest request, CancellationToken ct = default)
-    {
-        var entity = await db.Events.FirstOrDefaultAsync(e => e.Id == id, ct);
-        if (entity is null)
-            return null;
-
-        var datesChanged = entity.StartDate != request.StartDate || entity.EndDate != request.EndDate;
-        Apply(entity, request);
-        entity.UpdatedAtUtc = DateTime.UtcNow;
-
-        // New dates: the trip's plan follows them (see VacationPlanService.FitToDates)
-        if (datesChanged && await db.VacationPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.EventId == id, ct) is { } plan
-            && VacationPlanService.FitToDates(plan.Content, entity.StartDate, entity.EndDate) is { } fitted)
+            var trip = new Trip { UserId = currentUser.UserId, Title = "" };
+            Apply(trip, request);
+            db.Trips.Add(trip);
+            created = trip.ToDto();
+        }
+        else
         {
-            plan.Content = fitted;
-            plan.UpdatedAtUtc = entity.UpdatedAtUtc.Value; // new version: whoever has the plan open reloads it
+            var entity = new CalendarEvent { UserId = currentUser.UserId, Title = "" };
+            Apply(entity, request);
+            db.Events.Add(entity);
+            created = entity.ToDto();
         }
 
         await db.SaveChangesAsync(ct);
-        return entity.ToDto();
+        return created;
+    }
+
+    public async Task<ServiceResult<CalendarEventDto>> UpdateEventAsync(Guid id, SaveCalendarEventRequest request, CancellationToken ct = default)
+    {
+        if (await db.Trips.FirstOrDefaultAsync(t => t.Id == id, ct) is { } trip)
+            return request.Type == EventType.Vacation ? await UpdateTripAsync(trip, request, ct) : await ToEventAsync(trip, request, ct);
+
+        var entity = await db.Events.FirstOrDefaultAsync(e => e.Id == id, ct);
+        if (entity is null)
+            return ServiceResult<CalendarEventDto>.NotFound;
+
+        if (request.Type == EventType.Vacation)
+        {
+            // Passa a ser uma viagem, com o mesmo id
+            var newTrip = new Trip { Id = id, UserId = entity.UserId, Title = "", CreatedAtUtc = entity.CreatedAtUtc };
+            Apply(newTrip, request);
+            db.Events.Remove(entity);
+            db.Trips.Add(newTrip);
+            await db.SaveChangesAsync(ct);
+            return ServiceResult<CalendarEventDto>.Ok(newTrip.ToDto());
+        }
+
+        Apply(entity, request);
+        entity.UpdatedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return ServiceResult<CalendarEventDto>.Ok(entity.ToDto());
+    }
+
+    private async Task<ServiceResult<CalendarEventDto>> UpdateTripAsync(Trip trip, SaveCalendarEventRequest request, CancellationToken ct)
+    {
+        var datesChanged = trip.StartDate != request.StartDate || trip.EndDate != request.EndDate;
+        Apply(trip, request);
+        trip.UpdatedAtUtc = DateTime.UtcNow;
+        if (datesChanged)
+            await VacationPlanService.FitPlanAsync(db, trip, ct);
+
+        await db.SaveChangesAsync(ct);
+        return ServiceResult<CalendarEventDto>.Ok(trip.ToDto());
+    }
+
+    /// <summary>
+    /// Umas férias marcadas por engano passam a outro tipo de entrada. Se a viagem já tiver alguma
+    /// coisa, recusa: mudar o tipo apagava o plano e as pessoas sem avisar.
+    /// </summary>
+    private async Task<ServiceResult<CalendarEventDto>> ToEventAsync(Trip trip, SaveCalendarEventRequest request, CancellationToken ct)
+    {
+        var inUse = trip.IsPublic || trip.Destination is not null || trip.Description is not null
+            || await db.VacationPlans.AnyAsync(p => p.TripId == trip.Id, ct)
+            || await db.TripMembers.AnyAsync(m => m.TripId == trip.Id, ct);
+        if (inUse)
+            return ServiceResult<CalendarEventDto>.Invalid(
+                "Esta viagem já tem um plano ou pessoas, por isso não pode mudar de tipo. Se não a queres, apaga-a e cria outra entrada.");
+
+        var entity = new CalendarEvent { Id = trip.Id, UserId = trip.UserId, Title = "", CreatedAtUtc = trip.CreatedAtUtc };
+        Apply(entity, request);
+        db.Trips.Remove(trip);
+        db.Events.Add(entity);
+        await db.SaveChangesAsync(ct);
+        return ServiceResult<CalendarEventDto>.Ok(entity.ToDto());
     }
 
     public async Task<bool> DeleteEventAsync(Guid id, CancellationToken ct = default)
     {
-        var entity = await db.Events.FirstOrDefaultAsync(e => e.Id == id, ct);
-        if (entity is null)
+        if (await db.Trips.FirstOrDefaultAsync(t => t.Id == id, ct) is { } trip)
+            db.Trips.Remove(trip);
+        else if (await db.Events.FirstOrDefaultAsync(e => e.Id == id, ct) is { } entity)
+            db.Events.Remove(entity);
+        else
             return false;
 
-        db.Events.Remove(entity);
         await db.SaveChangesAsync(ct);
         return true;
     }
 
-    // ---------- Holidays and summary ----------
+    // ---------- Feriados e resumo ----------
 
     public async Task<IReadOnlyList<HolidayDto>> GetHolidaysAsync(int year, CancellationToken ct = default)
     {
@@ -97,19 +147,16 @@ internal sealed class CalendarService(
         var holidays = holidayProvider.GetHolidays(year, settings.ToHolidayOptions());
         var holidayDates = holidays.Select(h => h.Date).ToHashSet();
 
-        var vacations = await EventsOverlappingYear(year)
-            .Where(e => e.Type == EventType.Vacation)
-            .ToListAsync(ct);
+        var trips = await TripsOverlappingYear(year).ToListAsync(ct);
 
-        // Set of working vacation days (overlapping entries do not count twice).
-        var yearStart = new DateOnly(year, 1, 1);
-        var yearEnd = new DateOnly(year, 12, 31);
+        // Os dias úteis de férias (as viagens sobrepostas não contam duas vezes)
+        var (yearStart, yearEnd) = YearLimits(year);
         var vacationDays = new HashSet<DateOnly>();
 
-        foreach (var vacation in vacations)
+        foreach (var trip in trips)
         {
-            var from = vacation.StartDate < yearStart ? yearStart : vacation.StartDate;
-            var to = vacation.EndDate > yearEnd ? yearEnd : vacation.EndDate;
+            var from = trip.StartDate < yearStart ? yearStart : trip.StartDate;
+            var to = trip.EndDate > yearEnd ? yearEnd : trip.EndDate;
 
             for (var day = from; day <= to; day = day.AddDays(1))
             {
@@ -131,7 +178,7 @@ internal sealed class CalendarService(
         return new YearSummaryDto(year, settings.AnnualVacationDays, used, settings.AnnualVacationDays - used, bridges);
     }
 
-    // ---------- Settings ----------
+    // ---------- Definições ----------
 
     public async Task<UserSettingsDto> GetSettingsAsync(CancellationToken ct = default) =>
         (await db.GetSettingsOrDefaultAsync(ct)).ToDto();
@@ -161,13 +208,24 @@ internal sealed class CalendarService(
         return (await db.GetSettingsOrDefaultAsync(ct)).ToDto();
     }
 
-    // ---------- Helpers ----------
+    // ---------- Auxiliares ----------
 
-    private IQueryable<CalendarEvent> EventsOverlappingYear(int year)
+    private static (DateOnly Start, DateOnly End) YearLimits(int year) => (new(year, 1, 1), new(year, 12, 31));
+
+    /// <summary>As minhas viagens com algum dia neste ano.</summary>
+    private IQueryable<Trip> TripsOverlappingYear(int year)
     {
-        var yearStart = new DateOnly(year, 1, 1);
-        var yearEnd = new DateOnly(year, 12, 31);
-        return db.Events.Where(e => e.StartDate <= yearEnd && e.EndDate >= yearStart);
+        var (yearStart, yearEnd) = YearLimits(year);
+        return db.Trips.AsNoTracking().Where(t => t.StartDate <= yearEnd && t.EndDate >= yearStart);
+    }
+
+    /// <summary>Só o que o calendário mostra: o destino, a moeda e a descrição ficam como estavam.</summary>
+    private static void Apply(Trip trip, SaveCalendarEventRequest request)
+    {
+        trip.Title = request.Title.Trim();
+        trip.StartDate = request.StartDate;
+        trip.EndDate = request.EndDate;
+        trip.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
     }
 
     private static void Apply(CalendarEvent entity, SaveCalendarEventRequest request)
@@ -184,6 +242,9 @@ internal static class MappingExtensions
 {
     public static CalendarEventDto ToDto(this CalendarEvent e) =>
         new(e.Id, e.Title, e.StartDate, e.EndDate, e.Type, e.Notes);
+
+    public static CalendarEventDto ToDto(this Trip t) =>
+        new(t.Id, t.Title, t.StartDate, t.EndDate, EventType.Vacation, t.Notes);
 
     public static UserSettingsDto ToDto(this UserSettings s) => new()
     {

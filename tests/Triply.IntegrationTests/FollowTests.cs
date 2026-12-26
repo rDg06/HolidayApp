@@ -27,7 +27,7 @@ public sealed class FollowTests : IAsyncLifetime
         var response = await client.PostAsJsonAsync("api/events",
             new SaveCalendarEventRequest(title, new DateOnly(2027, 8, 3), new DateOnly(2027, 8, 7), EventType.Vacation, null));
         var id = (await response.Content.ReadFromJsonAsync<CalendarEventDto>())!.Id;
-        (await client.PutAsJsonAsync($"api/events/{id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"api/trips/{id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
         return id;
     }
 
@@ -96,7 +96,7 @@ public sealed class FollowTests : IAsyncLifetime
         Assert.Equal((true, FollowState.Requested, 0), (waiting.IsHidden, waiting.Follow, waiting.Followers));
         Assert.Empty(await FeedAsync(_rui));
         Assert.Empty(await FeedAsync(_rui, "?following=true"));
-        foreach (var url in new[] { $"api/events/{trip}", "api/profiles/ana/followers", "api/profiles/ana/following" })
+        foreach (var url in new[] { $"api/trips/{trip}", "api/profiles/ana/followers", "api/profiles/ana/following" })
             Assert.Equal(HttpStatusCode.NotFound, (await _rui.GetAsync(url)).StatusCode);
 
         // Um pedido não conta como seguidor
@@ -109,7 +109,7 @@ public sealed class FollowTests : IAsyncLifetime
 
         Assert.Equal((false, FollowState.Following, 1), await ProfileAsync(_rui, "ana") is var p ? (p.IsHidden, p.Follow, p.Followers) : default);
         Assert.Equal(["Açores"], await FeedAsync(_rui, "?following=true"));
-        Assert.Equal(HttpStatusCode.OK, (await _rui.GetAsync($"api/events/{trip}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _rui.GetAsync($"api/trips/{trip}")).StatusCode);
         Assert.Equal(0, await RequestsAsync(_ana));
         Assert.Empty(await FeedAsync(_eva));
 
@@ -164,7 +164,7 @@ public sealed class FollowTests : IAsyncLifetime
         await FollowAsync(_rui, "ana");
         var trip = await PublicTripAsync(_rui, "Do Rui");
 
-        var refused = await _rui.PostAsJsonAsync($"api/events/{trip}/sharing/members", new AddTripMemberRequest("ana", false));
+        var refused = await _rui.PostAsJsonAsync($"api/trips/{trip}/sharing/members", new AddTripMemberRequest("ana", false));
 
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
     }

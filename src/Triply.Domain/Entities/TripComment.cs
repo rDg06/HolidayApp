@@ -1,17 +1,13 @@
 namespace Triply.Domain.Entities;
 
-/// <summary>
-/// A comment on a trip. Whoever wrote it can delete it, and so can the trip's owner (it is
-/// their trip).
-/// </summary>
+/// <summary>Um comentário numa viagem. Pode apagá-lo quem o escreveu e o dono da viagem.</summary>
 public sealed class TripComment
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
 
-    /// <summary>The trip (vacation entry).</summary>
-    public Guid EventId { get; set; }
+    public Guid TripId { get; set; }
 
-    /// <summary>Who wrote it (their account's user id).</summary>
+    /// <summary>Quem o escreveu.</summary>
     public Guid UserId { get; set; }
 
     public required string Text { get; set; }

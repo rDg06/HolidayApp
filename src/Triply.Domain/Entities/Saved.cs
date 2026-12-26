@@ -13,7 +13,6 @@ public sealed class SavedTrip
 {
     public Guid UserId { get; set; }
 
-    /// <summary>A viagem (entrada de férias).</summary>
-    public Guid EventId { get; set; }
+    public Guid TripId { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

@@ -39,7 +39,7 @@ public sealed class AvatarTests : IAsyncLifetime
         var created = await ana.PostAsJsonAsync("api/events",
             new SaveCalendarEventRequest("Açores", new DateOnly(2027, 8, 3), new DateOnly(2027, 8, 7), EventType.Vacation, null));
         var id = (await created.Content.ReadFromJsonAsync<CalendarEventDto>())!.Id;
-        (await ana.PutAsJsonAsync($"api/events/{id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
+        (await ana.PutAsJsonAsync($"api/trips/{id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
 
         var url = await UploadedUrlAsync(ana);
 

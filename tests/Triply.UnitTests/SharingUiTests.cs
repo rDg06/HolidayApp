@@ -21,7 +21,7 @@ public sealed class SharingUiTests : BunitContext
 
     private IRenderedComponent<TripSharing> RenderSharing() =>
         Render<TripSharing>(p => p
-            .Add(x => x.EventId, TripId)
+            .Add(x => x.TripId, TripId)
             .Add(x => x.Sharing, _api.Sharing)
             .Add(x => x.MyUsername, _api.Me!.Username));
 
@@ -75,7 +75,7 @@ public sealed class SharingUiTests : BunitContext
         _api.Sharing = new TripSharingDto(TripRole.Editor, false, new PersonDto("rui", "Rui"), [new TripMemberDto("ana", "Ana", true)]);
         var left = false;
         var cut = Render<TripSharing>(p => p
-            .Add(x => x.EventId, TripId)
+            .Add(x => x.TripId, TripId)
             .Add(x => x.Sharing, _api.Sharing)
             .Add(x => x.MyUsername, "ana")
             .Add(x => x.OnLeft, () => left = true));

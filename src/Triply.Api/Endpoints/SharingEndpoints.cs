@@ -7,25 +7,25 @@ public static class SharingEndpoints
 {
     public static RouteGroupBuilder MapSharingEndpoints(this RouteGroupBuilder api)
     {
-        var group = api.MapGroup("/events/{id:guid}/sharing").WithTags("Sharing");
+        var group = api.MapGroup("/trips/{id:guid}/sharing").WithTags("Sharing");
 
-        // GET /api/events/{id}/sharing — who sees the trip and what I can do
+        // GET /api/trips/{id}/sharing — who sees the trip and what I can do
         group.MapGet("/", async (Guid id, ITripSharingService service, CancellationToken ct) =>
             await service.GetAsync(id, ct) is { } sharing ? Results.Ok(sharing) : Results.NotFound());
 
-        // PUT /api/events/{id}/sharing — public or private (owner)
+        // PUT /api/trips/{id}/sharing — public or private (owner)
         group.MapPut("/", async (Guid id, SetTripVisibilityRequest request, ITripSharingService service, CancellationToken ct) =>
             ToResult(await service.SetPublicAsync(id, request.IsPublic, ct)));
 
-        // POST /api/events/{id}/sharing/members — adds someone by email or user name (owner)
+        // POST /api/trips/{id}/sharing/members — adds someone by email or user name (owner)
         group.MapPost("/members", async (Guid id, AddTripMemberRequest request, ITripSharingService service, CancellationToken ct) =>
             ToResult(await service.AddMemberAsync(id, request.Person, request.CanEdit, ct)));
 
-        // PUT /api/events/{id}/sharing/members/{username} — "can edit" or "view only" (owner)
+        // PUT /api/trips/{id}/sharing/members/{username} — "can edit" or "view only" (owner)
         group.MapPut("/members/{username}", async (Guid id, string username, SetTripMemberRequest request, ITripSharingService service, CancellationToken ct) =>
             ToResult(await service.SetMemberAsync(id, username, request.CanEdit, ct)));
 
-        // DELETE /api/events/{id}/sharing/members/{username} — the owner removes someone, or I leave
+        // DELETE /api/trips/{id}/sharing/members/{username} — the owner removes someone, or I leave
         group.MapDelete("/members/{username}", async (Guid id, string username, ITripSharingService service, CancellationToken ct) =>
             ToResult(await service.RemoveMemberAsync(id, username, ct)));
 

@@ -28,7 +28,6 @@ public sealed class PlanApiTests : IAsyncLifetime
         var ev = await CreateVacationAsync();
         var plan = new VacationPlanDto
         {
-            Destination = "  Algarve  ",
             Days =
             [
                 new PlanDayDto { Date = new DateOnly(2026, 8, 3), Place = " Faro " },
@@ -38,12 +37,10 @@ public sealed class PlanApiTests : IAsyncLifetime
             RouteMode = RouteMode.Car,
         };
 
-        var saved = await (await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", plan)).Content.ReadFromJsonAsync<VacationPlanDto>();
-        var reloaded = await _client.GetFromJsonAsync<VacationPlanDto>($"api/events/{ev.Id}/plan");
+        var saved = await (await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", plan)).Content.ReadFromJsonAsync<VacationPlanDto>();
+        var reloaded = await _client.GetFromJsonAsync<VacationPlanDto>($"api/trips/{ev.Id}/plan");
 
-        Assert.Equal("Algarve", saved!.Destination);
-        Assert.Equal("Algarve", reloaded!.Destination);
-        Assert.Equal("Faro", Assert.Single(reloaded.Days).Place);
+        Assert.Equal("Faro", Assert.Single(reloaded!.Days).Place);
         Assert.Equal("Suitcases", Assert.Single(reloaded.Tasks).Text);
         Assert.Equal(RouteMode.Car, reloaded.RouteMode);
     }
@@ -55,7 +52,7 @@ public sealed class PlanApiTests : IAsyncLifetime
     {
         var ev = await CreateVacationAsync();
 
-        var response = await _client.PutAsync($"api/events/{ev.Id}/plan",
+        var response = await _client.PutAsync($"api/trips/{ev.Id}/plan",
             new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -94,12 +91,12 @@ public sealed class PlanApiTests : IAsyncLifetime
             ],
             Days = [new PlanDayDto { Date = new DateOnly(2026, 8, 13), Place = "Lagos" }],
         };
-        (await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", plan)).EnsureSuccessStatusCode();
+        (await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", plan)).EnsureSuccessStatusCode();
 
         // Now 3 to 7 August
         (await _client.PutAsJsonAsync($"api/events/{ev.Id}",
             new SaveCalendarEventRequest("Algarve", new DateOnly(2026, 8, 3), new DateOnly(2026, 8, 7), EventType.Vacation, null))).EnsureSuccessStatusCode();
-        var fitted = (await _client.GetFromJsonAsync<VacationPlanDto>($"api/events/{ev.Id}/plan"))!;
+        var fitted = (await _client.GetFromJsonAsync<VacationPlanDto>($"api/trips/{ev.Id}/plan"))!;
 
         // Nothing was deleted: dates outside the trip are cleared, the overlapping lodging is cut
         Assert.Equal([new DateOnly(2026, 8, 3), null], fitted.Bookings.Select(b => b.Date));
@@ -109,7 +106,7 @@ public sealed class PlanApiTests : IAsyncLifetime
         Assert.Empty(fitted.Days);
 
         // And it can be saved again as it is
-        Assert.Equal(HttpStatusCode.OK, (await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", fitted)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", fitted)).StatusCode);
     }
 
     [Fact]
@@ -118,7 +115,7 @@ public sealed class PlanApiTests : IAsyncLifetime
         var ev = await CreateVacationAsync();
         var plan = new VacationPlanDto { Bookings = [new PlanBookingDto { Name = "Hotel", Date = new DateOnly(2026, 9, 1) }] };
 
-        var response = await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", plan);
+        var response = await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", plan);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -129,31 +126,31 @@ public sealed class PlanApiTests : IAsyncLifetime
         var ev = await CreateVacationAsync();
 
         // Two people open the same trip (no plan yet: version 0)
-        var ana = await _client.GetFromJsonAsync<VacationPlanDto>($"api/events/{ev.Id}/plan");
-        var rui = await _client.GetFromJsonAsync<VacationPlanDto>($"api/events/{ev.Id}/plan");
+        var ana = await _client.GetFromJsonAsync<VacationPlanDto>($"api/trips/{ev.Id}/plan");
+        var rui = await _client.GetFromJsonAsync<VacationPlanDto>($"api/trips/{ev.Id}/plan");
         Assert.Equal(0, ana!.Version);
 
-        ana.Destination = "Algarve";
-        var anaSaves = await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", ana);
-        rui!.Destination = "Azores";
-        var ruiSaves = await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", rui);
+        ana.Tasks = [new PlanTaskDto { Text = "Algarve" }];
+        var anaSaves = await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", ana);
+        rui!.Tasks = [new PlanTaskDto { Text = "Azores" }];
+        var ruiSaves = await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", rui);
 
         Assert.Equal(HttpStatusCode.OK, anaSaves.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, ruiSaves.StatusCode);
         Assert.Contains("Outra pessoa guardou", await ruiSaves.Content.ReadAsStringAsync());
-        Assert.Equal("Algarve", (await _client.GetFromJsonAsync<VacationPlanDto>($"api/events/{ev.Id}/plan"))!.Destination);
+        Assert.Equal("Algarve", (await _client.GetFromJsonAsync<VacationPlanDto>($"api/trips/{ev.Id}/plan"))!.Tasks[0].Text);
     }
 
     [Fact]
     public async Task Saving_with_the_returned_version_keeps_working()
     {
         var ev = await CreateVacationAsync();
-        var plan = (await _client.GetFromJsonAsync<VacationPlanDto>($"api/events/{ev.Id}/plan"))!;
+        var plan = (await _client.GetFromJsonAsync<VacationPlanDto>($"api/trips/{ev.Id}/plan"))!;
 
-        plan.Destination = "Algarve";
-        var first = (await (await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", plan)).Content.ReadFromJsonAsync<VacationPlanDto>())!;
-        first.Destination = "Lagos";
-        var second = await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", first);
+        plan.Tasks = [new PlanTaskDto { Text = "Algarve" }];
+        var first = (await (await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", plan)).Content.ReadFromJsonAsync<VacationPlanDto>())!;
+        first.Tasks = [new PlanTaskDto { Text = "Lagos" }];
+        var second = await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", first);
 
         Assert.NotEqual(0, first.Version);
         Assert.True(first.Version < 9_007_199_254_740_991); // fits in a JavaScript number without rounding
@@ -164,7 +161,7 @@ public sealed class PlanApiTests : IAsyncLifetime
     public async Task Summary_has_one_point_per_lodging_or_the_centre_of_the_places()
     {
         var byCity = await CreateVacationAsync();
-        await _client.PutAsJsonAsync($"api/events/{byCity.Id}/plan", new VacationPlanDto
+        await _client.PutAsJsonAsync($"api/trips/{byCity.Id}/plan", new VacationPlanDto
         {
             Places =
             [
@@ -174,26 +171,25 @@ public sealed class PlanApiTests : IAsyncLifetime
             ],
         });
         var placesOnly = await CreateVacationAsync("2026-09-01", "2026-09-03");
-        await _client.PutAsJsonAsync($"api/events/{placesOnly.Id}/plan", new VacationPlanDto
+        await _client.PutAsJsonAsync($"api/trips/{placesOnly.Id}/plan", new VacationPlanDto
         {
-            Destination = "Lisbon",
             Places = [new PlanPlaceDto { Name = "A", Latitude = 38.70, Longitude = -9.10 }, new PlanPlaceDto { Name = "B", Latitude = 38.72, Longitude = -9.14 }],
         });
         var nothing = await CreateVacationAsync("2026-10-01", "2026-10-02");
 
-        var summaries = (await _client.GetFromJsonAsync<List<VacationSummaryDto>>("api/vacations"))!.ToDictionary(v => v.Id);
+        var summaries = (await _client.GetFromJsonAsync<List<VacationSummaryDto>>("api/trips"))!.ToDictionary(v => v.Id);
 
         // In order of the stay: Rome, then Paris
         Assert.Equal(["Hotel Roma", "Hotel Paris"], summaries[byCity.Id].Points!.Select(p => p.Name));
         var centre = Assert.Single(summaries[placesOnly.Id].Points!);
-        Assert.Equal(("Lisbon", 38.71, -9.12), (centre.Name, Math.Round(centre.Latitude, 2), Math.Round(centre.Longitude, 2)));
+        Assert.Equal((placesOnly.Title, 38.71, -9.12), (centre.Name, Math.Round(centre.Latitude, 2), Math.Round(centre.Longitude, 2)));
         Assert.Empty(summaries[nothing.Id].Points!);
     }
 
     [Fact]
     public async Task Plan_of_a_missing_entry_returns_404()
     {
-        var response = await _client.PutAsJsonAsync($"api/events/{Guid.NewGuid()}/plan", new VacationPlanDto());
+        var response = await _client.PutAsJsonAsync($"api/trips/{Guid.NewGuid()}/plan", new VacationPlanDto());
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -204,7 +200,7 @@ public sealed class PlanApiTests : IAsyncLifetime
         var ev = await CreateVacationAsync();
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(i =>
-            _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", new VacationPlanDto { Destination = $"Destination {i}" })));
+            _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", new VacationPlanDto { Tasks = [new PlanTaskDto { Text = $"Destination {i}" }] })));
 
         Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
         Assert.Equal(1, await _factory.WithDbAsync(db => db.VacationPlans.IgnoreQueryFilters().CountAsync()));
@@ -214,7 +210,7 @@ public sealed class PlanApiTests : IAsyncLifetime
     public async Task Deleting_the_entry_deletes_the_plan()
     {
         var ev = await CreateVacationAsync();
-        await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", new VacationPlanDto { Destination = "Algarve" });
+        await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", new VacationPlanDto { Tasks = [new PlanTaskDto { Text = "Algarve" }] });
 
         (await _client.DeleteAsync($"api/events/{ev.Id}")).EnsureSuccessStatusCode();
 
@@ -226,14 +222,14 @@ public sealed class PlanApiTests : IAsyncLifetime
     {
         // 3 to 14 August 2026: 10 weekdays, no holidays
         var ev = await CreateVacationAsync();
-        await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", new VacationPlanDto
+        await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", new VacationPlanDto
         {
             Bookings = [new PlanBookingDto { Type = BookingType.Lodging, Name = "Hotel", Cost = 500 }],
             Expenses = [new PlanExpenseDto { Category = ExpenseCategory.Food, Planned = 200, Actual = 250 }],
             Tasks = [new PlanTaskDto { Text = "Suitcases", Done = true }, new PlanTaskDto { Text = "Tickets" }],
         });
 
-        var summary = Assert.Single((await _client.GetFromJsonAsync<List<VacationSummaryDto>>("api/vacations"))!);
+        var summary = Assert.Single((await _client.GetFromJsonAsync<List<VacationSummaryDto>>("api/trips"))!);
 
         Assert.Equal(10, summary.Workdays);
         Assert.Equal(700m, summary.Planned);
@@ -245,7 +241,7 @@ public sealed class PlanApiTests : IAsyncLifetime
     public async Task Lodgings_keep_the_stay_and_do_not_count_as_places_to_visit()
     {
         var ev = await CreateVacationAsync();
-        await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", new VacationPlanDto
+        await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", new VacationPlanDto
         {
             Places =
             [
@@ -256,8 +252,8 @@ public sealed class PlanApiTests : IAsyncLifetime
             ],
         });
 
-        var plan = await _client.GetFromJsonAsync<VacationPlanDto>($"api/events/{ev.Id}/plan");
-        var summary = Assert.Single((await _client.GetFromJsonAsync<List<VacationSummaryDto>>("api/vacations"))!);
+        var plan = await _client.GetFromJsonAsync<VacationPlanDto>($"api/trips/{ev.Id}/plan");
+        var summary = Assert.Single((await _client.GetFromJsonAsync<List<VacationSummaryDto>>("api/trips"))!);
 
         var (faro, lagos, beach) = (plan!.Places[0], plan.Places[1], plan.Places[2]);
         Assert.Equal((new DateOnly(2026, 8, 3), new DateOnly(2026, 8, 8)), (faro.Date, faro.EndDate));
@@ -273,11 +269,11 @@ public sealed class PlanApiTests : IAsyncLifetime
     {
         var ev = await CreateVacationAsync();
 
-        var backwards = await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", new VacationPlanDto
+        var backwards = await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", new VacationPlanDto
         {
             Places = [new PlanPlaceDto { Name = "Hotel", IsLodging = true, Date = new DateOnly(2026, 8, 6), EndDate = new DateOnly(2026, 8, 4) }],
         });
-        var outside = await _client.PutAsJsonAsync($"api/events/{ev.Id}/plan", new VacationPlanDto
+        var outside = await _client.PutAsJsonAsync($"api/trips/{ev.Id}/plan", new VacationPlanDto
         {
             Places = [new PlanPlaceDto { Name = "Hotel", IsLodging = true, Date = new DateOnly(2026, 8, 6), EndDate = new DateOnly(2026, 8, 20) }],
         });
@@ -292,7 +288,7 @@ public sealed class PlanApiTests : IAsyncLifetime
         // 11 to 15 August 2025: Monday to Friday, but 15/08 (Assumption) is a holiday → 4 working days
         await CreateVacationAsync("2025-08-11", "2025-08-15");
 
-        var summary = Assert.Single((await _client.GetFromJsonAsync<List<VacationSummaryDto>>("api/vacations"))!);
+        var summary = Assert.Single((await _client.GetFromJsonAsync<List<VacationSummaryDto>>("api/trips"))!);
 
         Assert.Equal(4, summary.Workdays);
     }

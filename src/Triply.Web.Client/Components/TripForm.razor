@@ -1,0 +1,204 @@
+@* Os dados de uma viagem: serve para criar (/trips/new) e para mudar (dentro do planeador) *@
+@inject ICalendarApi Api
+
+<form class="card trip-form" @onsubmit="SaveAsync">
+    <label class="field">
+        <span>Título</span>
+        <input class="input" aria-label="Título" maxlength="@CalendarEventValidator.TitleMaxLength" placeholder="ex.: Verão nos Açores"
+               disabled="@(!IsOwner)" @bind="_title" @bind:event="oninput" />
+    </label>
+
+    <div class="field-row">
+        <label class="field">
+            <span>De</span>
+            <input class="input" type="date" aria-label="De" disabled="@(!IsOwner)" @bind="_start" @bind:format="yyyy-MM-dd" @bind:after="OnStartChanged" />
+        </label>
+        <label class="field">
+            <span>Até</span>
+            <input class="input" type="date" aria-label="Até" disabled="@(!IsOwner)" @bind="_end" @bind:format="yyyy-MM-dd" />
+        </label>
+    </div>
+    @if (!IsOwner)
+    {
+        <p class="muted small">Só quem criou a viagem pode mudar o título e as datas.</p>
+    }
+
+    <label class="field">
+        <span>Destino</span>
+        <input class="input" aria-label="Destino" placeholder="ex.: Algarve, Roma, Açores…" maxlength="@TripValidator.DestinationMaxLength" @bind="_destination" @bind:event="oninput" />
+    </label>
+
+    <div class="field-row">
+        <label class="field">
+            <span>País</span>
+            <select class="input" aria-label="País" @bind="_country">
+                <option value="">Por escolher</option>
+                @foreach (var country in Countries.All)
+                {
+                    <option value="@country.Code">@country.Name</option>
+                }
+            </select>
+        </label>
+        <label class="field">
+            <span>Moeda</span>
+            <select class="input" aria-label="Moeda" @bind="_currency">
+                @foreach (var currency in Currencies.All)
+                {
+                    <option value="@currency.Code">@currency.Name (@currency.Code)</option>
+                }
+            </select>
+        </label>
+    </div>
+    @if (Trip is not null && _currency != Trip.Currency)
+    {
+        <p class="muted small" role="status">Os valores que já escreveste não são convertidos: passam a ser lidos em @_currency.</p>
+    }
+
+    <label class="field">
+        <span>Descrição <span class="muted">(opcional: aparece a quem vê a viagem)</span></span>
+        <textarea class="input" rows="3" aria-label="Descrição" maxlength="@TripValidator.DescriptionMaxLength" @bind="_description" @bind:event="oninput"></textarea>
+    </label>
+
+    <label class="field">
+        <span>Notas <span class="muted">(opcional: só para quem participa)</span></span>
+        <textarea class="input" rows="2" aria-label="Notas" maxlength="@CalendarEventValidator.NotesMaxLength" @bind="_notes" @bind:event="oninput"></textarea>
+    </label>
+
+    @if (_errors.Count > 0)
+    {
+        <ul class="form-errors" role="alert">
+            @foreach (var message in _errors)
+            {
+                <li>@message</li>
+            }
+        </ul>
+    }
+
+    <div class="trip-form-actions">
+        @if (Trip is not null && IsOwner)
+        {
+            <button type="button" class="btn danger" disabled="@_busy" @onclick="DeleteAsync">@(_confirmDelete ? "Confirmar: apagar tudo" : "Apagar viagem")</button>
+        }
+        <span class="spacer"></span>
+        @if (OnCancel.HasDelegate)
+        {
+            <button type="button" class="btn ghost" disabled="@_busy" @onclick="OnCancel">Cancelar</button>
+        }
+        <button type="submit" class="btn primary" disabled="@_busy">@(_busy ? "A guardar…" : Trip is null ? "Criar viagem" : "Guardar detalhes")</button>
+    </div>
+</form>
+
+@code {
+    /// <summary>A viagem a mudar, ou null para criar uma.</summary>
+    [Parameter] public TripDto? Trip { get; set; }
+
+    [Parameter] public EventCallback<TripDto> OnSaved { get; set; }
+    [Parameter] public EventCallback OnDeleted { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary>
+    /// Chamado antes de guardar. Se devolver false, não guarda. O planeador guarda aqui o plano,
+    /// porque mudar as datas muda o plano que está no servidor.
+    /// </summary>
+    [Parameter] public Func<Task<bool>>? BeforeSave { get; set; }
+
+    private string _title = "";
+    private DateOnly _start;
+    private DateOnly _end;
+    private string _destination = "";
+    private string _country = "";
+    private string _currency = Currencies.Default;
+    private string _description = "";
+    private string _notes = "";
+    private SaveTripRequest? _initial;
+    private List<string> _errors = [];
+    private bool _busy;
+    private bool _confirmDelete;
+
+    private bool IsOwner => Trip is null || Trip.Role == TripRole.Owner;
+
+    /// <summary>Há alterações por guardar.</summary>
+    public bool IsDirty => _initial is not null && Request() != _initial;
+
+    protected override void OnInitialized()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        (_start, _end) = (Trip?.StartDate ?? today, Trip?.EndDate ?? today);
+        if (Trip is not null)
+        {
+            _title = Trip.Title;
+            _destination = Trip.Destination ?? "";
+            _country = Trip.CountryCode ?? "";
+            _currency = Trip.Currency;
+            _description = Trip.Description ?? "";
+            _notes = Trip.Notes ?? "";
+        }
+        _initial = Request();
+    }
+
+    private void OnStartChanged()
+    {
+        if (_end < _start)
+            _end = _start;
+    }
+
+    private SaveTripRequest Request() =>
+        new(_title.Trim(), _start, _end, Clean(_destination), Clean(_country), _currency, Clean(_description), Clean(_notes), Trip?.Version);
+
+    private static string? Clean(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private async Task SaveAsync()
+    {
+        var request = Request();
+        _errors = TripValidator.Validate(request).SelectMany(kv => kv.Value).ToList();
+        if (_errors.Count > 0 || _busy)
+            return;
+
+        _busy = true;
+        try
+        {
+            if (BeforeSave is not null && !await BeforeSave())
+            {
+                _errors = ["O plano tem alterações que não foi possível guardar. Corrige-as primeiro."];
+                return;
+            }
+
+            var saved = Trip is null ? await Api.CreateTripAsync(request) : await Api.UpdateTripAsync(Trip.Id, request);
+            _initial = request;
+            await OnSaved.InvokeAsync(saved);
+        }
+        catch (Exception ex)
+        {
+            _errors = [ex.Message];
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (!_confirmDelete)
+        {
+            _confirmDelete = true;
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await Api.DeleteTripAsync(Trip!.Id);
+            _initial = Request();
+            await OnDeleted.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _errors = [ex.Message];
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

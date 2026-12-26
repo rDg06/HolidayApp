@@ -6,24 +6,19 @@ public static class PlanEndpoints
 {
     public static RouteGroupBuilder MapPlanEndpoints(this RouteGroupBuilder api)
     {
-        // GET /api/vacations — every vacation with its plan summary
-        api.MapGet("/vacations", async (IVacationPlanService service, CancellationToken ct) =>
-            Results.Ok(await service.GetVacationsAsync(ct)))
-            .WithTags("Plans");
+        var group = api.MapGroup("/trips/{id:guid}/plan").WithTags("Plans");
 
-        var group = api.MapGroup("/events/{id:guid}/plan").WithTags("Plans");
-
-        // GET /api/events/{id}/plan
+        // GET /api/trips/{id}/plan
         group.MapGet("/", async (Guid id, IVacationPlanService service, CancellationToken ct) =>
         {
             var plan = await service.GetPlanAsync(id, ct);
             return plan is null ? Results.NotFound() : Results.Ok(plan);
         });
 
-        // PUT /api/events/{id}/plan
+        // PUT /api/trips/{id}/plan
         group.MapPut("/", async (Guid id, VacationPlanDto plan, IVacationPlanService service, CancellationToken ct) =>
         {
-            // Lists sent as null become empty
+            // As listas enviadas a null ficam vazias
             plan.Bookings ??= [];
             plan.Days ??= [];
             plan.Tasks ??= [];

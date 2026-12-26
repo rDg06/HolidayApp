@@ -4,7 +4,7 @@
     <Info>
         @if (TotalActual > 0 || TotalPlanned > 0)
         {
-            <span class="muted small">@Display.Money(TotalActual) gastos</span>
+            <span class="muted small">@Display.Money(TotalActual, Currency) gastos</span>
         }
     </Info>
     <Actions>
@@ -25,8 +25,8 @@
                 <div class="expense-row booking-expense" title="Custo da reserva: muda-o nas Reservas">
                     <span class="tag">Reserva · @Display.Label(PlanBookingDto.BudgetCategory(booking.Type))</span>
                     <span class="booking-expense-name">@booking.Name</span>
-                    <span class="amount">@Display.Money(booking.Cost!.Value)</span>
-                    <span class="amount">@Display.Money(booking.Cost!.Value)</span>
+                    <span class="amount">@Display.Money(booking.Cost!.Value, Currency)</span>
+                    <span class="amount">@Display.Money(booking.Cost!.Value, Currency)</span>
                     <span></span>
                 </div>
             }
@@ -43,12 +43,12 @@
                     <input class="input" placeholder="Descrição (ex.: hotel, jantar…)" aria-label="Descrição"
                            maxlength="@VacationPlanValidator.ShortTextMaxLength" @bind="e.Description" @bind:after="ChangedAsync" />
                     <span class="money-field">
-                        <input class="input amount" type="number" min="0" step="0.01" placeholder="Previsto" aria-label="Previsto (€)"
-                               title="Planned (€)" @bind="e.Planned" @bind:after="ChangedAsync" />
+                        <input class="input amount" type="number" min="0" step="0.01" placeholder="Previsto" aria-label="@($"Previsto ({Currencies.SymbolOf(Currency)})")"
+                               title="@($"Previsto ({Currencies.SymbolOf(Currency)})")" @bind="e.Planned" @bind:after="ChangedAsync" />
                     </span>
                     <span class="money-field">
-                        <input class="input amount" type="number" min="0" step="0.01" placeholder="Real" aria-label="Real (€)"
-                               title="Actual (€)" @bind="e.Actual" @bind:after="ChangedAsync" />
+                        <input class="input amount" type="number" min="0" step="0.01" placeholder="Real" aria-label="@($"Real ({Currencies.SymbolOf(Currency)})")"
+                               title="@($"Real ({Currencies.SymbolOf(Currency)})")" @bind="e.Actual" @bind:after="ChangedAsync" />
                     </span>
                     <button type="button" class="btn icon ghost small" aria-label="Apagar despesa" @onclick="() => RemoveAsync(e)">✕</button>
                 </div>
@@ -56,11 +56,11 @@
         </div>
 
         <dl class="budget-totals">
-            <div><dt>Previsto</dt><dd>@Display.Money(TotalPlanned)</dd></div>
-            <div><dt>Gasto</dt><dd>@Display.Money(TotalActual)</dd></div>
+            <div><dt>Previsto</dt><dd>@Display.Money(TotalPlanned, Currency)</dd></div>
+            <div><dt>Gasto</dt><dd>@Display.Money(TotalActual, Currency)</dd></div>
             <div>
                 <dt>@(TotalActual > TotalPlanned ? "Acima do orçamento" : "Sobra")</dt>
-                <dd class="@(TotalActual > TotalPlanned ? "over" : "under")">@Display.Money(Math.Abs(TotalPlanned - TotalActual))</dd>
+                <dd class="@(TotalActual > TotalPlanned ? "over" : "under")">@Display.Money(Math.Abs(TotalPlanned - TotalActual), Currency)</dd>
             </div>
         </dl>
     }
@@ -72,6 +72,9 @@
 
     /// <summary>As reservas com custo contam no orçamento (aqui só de leitura).</summary>
     [Parameter, EditorRequired] public List<PlanBookingDto> Bookings { get; set; } = [];
+
+    /// <summary>Moeda da viagem (código ISO 4217).</summary>
+    [Parameter] public string Currency { get; set; } = Currencies.Default;
 
     [Parameter] public EventCallback OnChanged { get; set; }
 

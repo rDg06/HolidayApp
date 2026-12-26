@@ -43,8 +43,7 @@ public static class EventEndpoints
             if (errors.Count > 0)
                 return Results.ValidationProblem(errors);
 
-            var updated = await service.UpdateEventAsync(id, request, ct);
-            return updated is null ? Results.NotFound() : Results.Ok(updated);
+            return (await service.UpdateEventAsync(id, request, ct)).ToHttp(nameof(request.Type));
         });
 
         // DELETE /api/events/{id}
