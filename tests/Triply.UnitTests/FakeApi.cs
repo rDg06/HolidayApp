@@ -106,6 +106,9 @@ public sealed class FakeApi(Guid tripId) : ICalendarApi
     public Task<ProfileDto?> GetProfileAsync(string username, CancellationToken ct = default) =>
         Task.FromResult(Profiles.GetValueOrDefault(username));
 
+    public Task<AccountDto> UpdatePrivacyAsync(PrivacyDto privacy, CancellationToken ct = default) =>
+        Task.FromResult(Me = Me! with { Privacy = privacy });
+
     /// <summary>Se definido, enviar a fotografia falha com esta mensagem.</summary>
     public string? AvatarError { get; set; }
     public byte[]? UploadedAvatar { get; private set; }

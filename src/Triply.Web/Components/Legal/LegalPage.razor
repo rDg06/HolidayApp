@@ -1,0 +1,31 @@
+@* A moldura das páginas legais: título, data e quem é o responsável *@
+@inject Microsoft.Extensions.Options.IOptionsSnapshot<LegalOptions> Options
+
+<article class="legal">
+    <h1>@Title</h1>
+    <p class="muted">Em vigor desde @Updated.</p>
+
+    @if (Options.Value.IsComplete)
+    {
+        <p>
+            O responsável por este serviço é <strong>@Options.Value.ResponsibleName</strong>. Contacto:
+            <a href="mailto:@Options.Value.ContactEmail">@Options.Value.ContactEmail</a>.
+        </p>
+    }
+    else
+    {
+        <p class="legal-missing" role="note">
+            Este servidor ainda não indicou quem é o responsável nem como o contactar.
+        </p>
+    }
+
+    @ChildContent
+</article>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>Data da última alteração ao texto. Muda-a sempre que o texto mudar.</summary>
+    [Parameter, EditorRequired] public string Updated { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

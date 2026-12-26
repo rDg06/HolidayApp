@@ -1,5 +1,6 @@
 using Triply.Web.Api;
 using Triply.Web.Components;
+using Triply.Web.Components.Legal;
 using Yarp.ReverseProxy.Forwarder;
 
 // Triply.Web: a Blazor Web App (Interactive Auto). Serve as páginas e reencaminha /api para o
@@ -22,6 +23,9 @@ builder.Services.AddAuthentication(ApiSessionAuthenticationHandler.SchemeName)
         ApiSessionAuthenticationHandler.SchemeName, null);
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
+
+// Quem é o responsável por este servidor, para os termos e a política de privacidade
+builder.Services.Configure<LegalOptions>(builder.Configuration.GetSection(LegalOptions.Section));
 
 builder.Services.AddHttpForwarder();
 builder.Services.AddHealthChecks();

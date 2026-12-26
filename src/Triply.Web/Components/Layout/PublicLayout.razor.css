@@ -45,6 +45,9 @@
     border-top: 1px solid var(--border);
 }
 
+.public-links { display: flex; gap: 16px; }
+.public-links a { color: inherit; }
+
 @media (max-width: 420px) {
     .public-nav .ghost { display: none; }
 }

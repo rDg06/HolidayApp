@@ -12,6 +12,10 @@
             <div class="profile-who">
                 <h1>@_profile.Name</h1>
                 <p class="muted">@@@_profile.Username</p>
+                @if (_profile.IsPrivate)
+                {
+                    <p><span class="tag muted-tag">Perfil privado</span></p>
+                }
             </div>
             @if (_profile.IsMe)
             {
@@ -21,25 +25,37 @@
             {
                 <p class="profile-bio">@_profile.Bio</p>
             }
-            <ul class="plain-list profile-facts">
-                @if (Countries.NameOf(_profile.CountryCode) is { } country)
-                {
-                    <li>@country</li>
-                }
-                <li>@(_profile.PublicTrips == 1 ? "1 viagem pública" : $"{_profile.PublicTrips} viagens públicas")</li>
-                <li>No Triply desde @Display.Months[_profile.MemberSince.Month - 1].ToLowerInvariant() de @_profile.MemberSince.Year</li>
-            </ul>
+            @if (_profile.MemberSince is { } since)
+            {
+                <ul class="plain-list profile-facts">
+                    @if (Countries.NameOf(_profile.CountryCode) is { } country)
+                    {
+                        <li>@country</li>
+                    }
+                    <li>@(_profile.PublicTrips == 1 ? "1 viagem pública" : $"{_profile.PublicTrips} viagens públicas")</li>
+                    <li>No Triply desde @Display.Months[since.Month - 1].ToLowerInvariant() de @since.Year</li>
+                </ul>
+            }
         </header>
 
-        <TripFeed @key="_profile.Username" Username="@_profile.Username">
-            <Empty>
-                <EmptyState Title="Sem viagens públicas">
-                    <ChildContent>
-                        @(_profile.IsMe ? "As viagens que tornares públicas aparecem aqui." : $"{_profile.Name} ainda não tornou nenhuma viagem pública.")
-                    </ChildContent>
-                </EmptyState>
-            </Empty>
-        </TripFeed>
+        @if (_profile.IsHidden)
+        {
+            <EmptyState Title="Este perfil é privado">
+                <ChildContent>Só quem @_profile.Name já adicionou a uma viagem pode ver a biografia e as viagens.</ChildContent>
+            </EmptyState>
+        }
+        else
+        {
+            <TripFeed @key="_profile.Username" Username="@_profile.Username">
+                <Empty>
+                    <EmptyState Title="Sem viagens públicas">
+                        <ChildContent>
+                            @(_profile.IsMe ? "As viagens que tornares públicas aparecem aqui." : $"{_profile.Name} ainda não tornou nenhuma viagem pública.")
+                        </ChildContent>
+                    </EmptyState>
+                </Empty>
+            </TripFeed>
+        }
     }
     else if (_error is not null)
     {

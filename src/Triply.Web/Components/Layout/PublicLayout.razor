@@ -1,6 +1,6 @@
 @inherits LayoutComponentBase
 
-@* Layout das páginas públicas (início, login, registo): estático, sem interatividade *@
+@* Layout das páginas públicas (início, login, registo, termos…): estático, sem interatividade *@
 <div class="public-shell">
     <header class="public-header">
         <a class="brand" href="/">
@@ -8,8 +8,15 @@
             <span>Triply</span>
         </a>
         <nav class="public-nav" aria-label="Conta">
-            <a class="btn ghost" href="login">Entrar</a>
-            <a class="btn primary" href="register">Criar conta</a>
+            @if (HttpContext.User.Identity?.IsAuthenticated == true)
+            {
+                <a class="btn primary" href="feed">Ir para o feed</a>
+            }
+            else
+            {
+                <a class="btn ghost" href="login">Entrar</a>
+                <a class="btn primary" href="register">Criar conta</a>
+            }
         </nav>
     </header>
 
@@ -19,6 +26,15 @@
 
     <footer class="public-footer">
         <span>© @DateTime.UtcNow.Year Triply</span>
+        <nav class="public-links" aria-label="Informação legal">
+            <a href="terms">Termos</a>
+            <a href="privacy">Privacidade</a>
+        </nav>
         <span>Feito em Portugal · mapas © OpenStreetMap</span>
     </footer>
 </div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+}

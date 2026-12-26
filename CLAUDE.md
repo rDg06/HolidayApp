@@ -16,9 +16,9 @@ da secção 16.
 - Interface em PT-PT, layout com barra lateral e barra inferior, e landing page.
 - Docker, CI e README.
 
-**Fase 2 (utilizadores): em curso.**
+**Fase 2 (utilizadores): concluída.**
 
-Feito: confirmação de email, recuperação de password, mudança de email e perfis
+Confirmação de email, recuperação de password, mudança de email e perfis
 (`/profile/{username}`, com fotografia, biografia e país). Os emails passam pela `EmailQueue` e saem
 por SMTP (`Triply.Infrastructure/Email`). Publicar e comentar exigem o email confirmado
 (`TripAccess.CanPublishAsync`), e por email só se encontram contas confirmadas.
@@ -27,9 +27,14 @@ Os ficheiros enviados passam pelo `IFileStorageService` (hoje `LocalFileStorage`
 endpoint `/api/files/avatars` mostra os ficheiros a qualquer conta: as fotografias de viagens
 privadas vão precisar de verificar o acesso ou de URLs assinados.
 
-Falta:
+Privacidade: `TripAccess` (`VisiblePeople`, `TrustsMeAsync`) é a única regra de quem vê perfis e
+viagens públicas. Qualquer consulta nova a viagens ou publicações de outras pessoas tem de passar
+por aí. Os seguidores aprovados (fase 3) entram nessa mesma regra.
 
-- Privacidade.
+Os textos de `/terms` e `/privacy` (`Triply.Web/Components/Pages`) descrevem o que a app faz. Se uma
+entrega mudar os dados guardados, os cookies ou os serviços externos, atualiza o texto e a data.
+
+**Fase 3 (rede social): por começar.** Bloqueios e denúncias são da fase 7.
 
 Já existe e não deve ser duplicado:
 

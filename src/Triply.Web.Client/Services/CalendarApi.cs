@@ -102,6 +102,9 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
     public Task<AccountDto> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct = default) =>
         SendAsync<UpdateProfileRequest, AccountDto>(HttpMethod.Put, "api/me/profile", request, ct);
 
+    public Task<AccountDto> UpdatePrivacyAsync(PrivacyDto privacy, CancellationToken ct = default) =>
+        SendAsync<PrivacyDto, AccountDto>(HttpMethod.Put, "api/me/privacy", privacy, ct);
+
     public async Task<AccountDto> SetAvatarAsync(Stream image, CancellationToken ct = default)
     {
         using var content = new StreamContent(image);

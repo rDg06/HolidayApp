@@ -219,7 +219,19 @@ public sealed record VacationSummaryDto(
 
 /// <summary>A conta com sessão iniciada.</summary>
 public sealed record AccountDto(string Name, string Email, string? Username = null, bool EmailConfirmed = true,
-    string? Bio = null, string? CountryCode = null, string? AvatarUrl = null);
+    string? Bio = null, string? CountryCode = null, string? AvatarUrl = null)
+{
+    public PrivacyDto Privacy { get; init; } = new();
+}
+
+/// <summary>
+/// Opções de privacidade. "Pessoas de confiança" são as que o próprio adicionou às suas viagens. Ser
+/// adicionado por alguém não conta, porque qualquer desconhecido o pode fazer.
+/// </summary>
+/// <param name="PrivateProfile">Só as pessoas de confiança veem a biografia, o país e as viagens públicas.</param>
+/// <param name="HideFromEmailSearch">Não aparecer a quem procura pelo email.</param>
+/// <param name="OnlyTrustedCanAdd">Só as pessoas de confiança me podem adicionar a viagens.</param>
+public sealed record PrivacyDto(bool PrivateProfile = false, bool HideFromEmailSearch = false, bool OnlyTrustedCanAdd = false);
 
 /// <summary>
 /// Quem tem a sessão iniciada. O Triply.Web pergunta isto à API em cada página, para saber quem
@@ -236,16 +248,21 @@ public sealed record LoginRequest(string Login, string Password, bool RememberMe
 /// <summary>Mudar a biografia e o país do perfil (vazio: apaga).</summary>
 public sealed record UpdateProfileRequest(string? Bio, string? CountryCode);
 
-/// <summary>O perfil de alguém, como os outros o veem. Nunca inclui o email.</summary>
+/// <summary>
+/// O perfil de alguém, como quem pede o vê. Nunca inclui o email. Se <paramref name="IsHidden"/>, o
+/// perfil é privado e só traz o nome, o nome de utilizador e a fotografia.
+/// </summary>
 public sealed record ProfileDto(
     string Username,
     string Name,
     string? Bio,
     string? CountryCode,
-    DateOnly MemberSince,
+    DateOnly? MemberSince,
     int PublicTrips,
     bool IsMe,
-    string? AvatarUrl = null);
+    string? AvatarUrl = null,
+    bool IsPrivate = false,
+    bool IsHidden = false);
 
 /// <summary>Mudar de email: pede a password atual. Só muda depois de confirmado o email novo.</summary>
 public sealed record ChangeEmailRequest(string NewEmail, string Password);
@@ -284,6 +301,9 @@ public sealed record TripSharingDto(
     PersonDto Owner,
     IReadOnlyList<TripMemberDto> Members)
 {
+    /// <summary>O dono tem o perfil privado: mesmo pública, a viagem só é vista pelas pessoas de confiança dele.</summary>
+    public bool OwnerIsPrivate { get; init; }
+
     public bool IsOwner => MyRole == TripRole.Owner;
     public bool CanEdit => MyRole is TripRole.Owner or TripRole.Editor;
 }

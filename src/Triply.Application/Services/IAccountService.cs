@@ -29,8 +29,11 @@ public interface IAccountService
     /// <summary>Tira a fotografia de perfil.</summary>
     Task<AccountResult> RemoveAvatarAsync(Guid userId, CancellationToken ct = default);
 
-    /// <summary>O perfil público de alguém. Null se não existir.</summary>
-    Task<ProfileDto?> GetProfileAsync(string? username, Guid viewerId, CancellationToken ct = default);
+    /// <summary>Muda as opções de privacidade.</summary>
+    Task<AccountResult> UpdatePrivacyAsync(Guid userId, PrivacyDto privacy, CancellationToken ct = default);
+
+    /// <summary>O perfil de alguém, com o que quem tem a sessão iniciada pode ver. Null se não existir.</summary>
+    Task<ProfileDto?> GetProfileAsync(string? username, CancellationToken ct = default);
 
     /// <summary>Muda o nome de utilizador (como os outros te encontram para te adicionar a uma viagem).</summary>
     Task<AccountResult> ChangeUsernameAsync(Guid userId, string? username, CancellationToken ct = default);

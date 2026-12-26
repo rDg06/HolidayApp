@@ -66,6 +66,10 @@ Browser ──► Triply.Web (Blazor Web App, Interactive Auto) ──/api──
   - A API nunca guarda o ficheiro original: verifica o formato e as dimensões, roda, corta em
     quadrado e grava em WebP (`AvatarImage`, com o SkiaSharp). Isto tira os metadados, incluindo as
     coordenadas GPS das fotografias de telemóvel.
+- **Privacidade verificada num só sítio.** O `TripAccess` decide quem vê cada viagem e cada perfil, e
+  é usado pelo feed, pelos perfis, pelos planos e pelos comentários. Num perfil privado, as viagens
+  públicas só são vistas por quem o dono já adicionou a uma viagem dele. Ser adicionado por alguém
+  não conta: senão, qualquer desconhecido abria um perfil privado.
 - **Sem MediatR nem repositórios genéricos.** Os serviços usam o `DbContext` diretamente, com
   filtros globais por utilizador e verificação de acesso (`TripAccess`) contra IDOR.
 
@@ -124,6 +128,7 @@ projects**, com o `Triply.Api` e o `Triply.Web` em **Start**.
 | `Email:PublicUrl` | API | Endereço público da Web, usado nos links dos emails (ex.: `https://triply.pt`). |
 | `Storage:LocalPath` | API | Pasta das fotografias enviadas (por omissão, `App_Data/uploads`). No Docker é o volume `uploads`. |
 | `Storage:UploadsPerMinute` | API | Quantas fotografias cada conta pode enviar por minuto (por omissão, 10). |
+| `Legal:ResponsibleName`, `Legal:ContactEmail` | Web | Quem é o responsável por este servidor. Aparece nos termos e na política de privacidade: preenche antes de abrir o site ao público (RGPD). |
 | `Api:BaseUrl` | Web | Endereço interno da API (por omissão, `http://localhost:5181/`). |
 
 Nunca ponhas segredos nos `appsettings`. Usa variáveis de ambiente, `dotnet user-secrets`
@@ -193,6 +198,9 @@ SMTP_USERNAME=
 SMTP_PASSWORD=
 EMAIL_FROM=nao-responder@exemplo.pt
 PUBLIC_URL=https://exemplo.pt
+
+LEGAL_NAME=Nome do responsável
+LEGAL_EMAIL=privacidade@exemplo.pt
 ```
 
 As fotografias ficam no volume `uploads`. Inclui-o nos backups, junto com a base de dados.
@@ -212,11 +220,14 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
   - recuperação de password por email;
   - bloqueio após 5 tentativas erradas e limite de tentativas por IP;
   - mudar o nome, o nome de utilizador e a password (as sessões noutros dispositivos terminam);
+  - privacidade: perfil privado, não ser encontrado pelo email e limitar quem me adiciona a viagens;
   - descarregar os dados e apagar a conta (RGPD).
 - **Feed** (`/feed`): as viagens públicas da comunidade, das mais recentes para as mais antigas,
   com o mapa dos locais, gostos e comentários.
 - **Perfis** (`/profile/{username}`): quem é a pessoa e as viagens que tornou públicas. Como o feed,
   só os vê quem tem conta.
+- **Termos de utilização e política de privacidade** (`/terms`, `/privacy`). Descrevem o que a
+  aplicação faz hoje; convém um jurista revê-los antes do lançamento.
 - **Viagens** (`/trips`), cada uma com:
   - o resumo (`/trips/{id}`);
   - o planeador (`/trips/{id}/edit`), com locais no mapa, reservas, tarefas, orçamento e plano
@@ -240,6 +251,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | `/login`, `/register` | Entrar e criar conta (públicas) |
 | `/forgot-password`, `/reset-password` | Recuperar password (públicas) |
 | `/confirm-email` | Confirmar email (pública) |
+| `/terms`, `/privacy` | Termos de utilização e política de privacidade (públicas) |
 | `/feed` | Feed |
 | `/explore` | Explorar (em construção: fase 6) |
 | `/trips` | As minhas viagens |
@@ -268,6 +280,7 @@ Os health checks ficam em `/health`, tanto na API (inclui a base de dados) como 
 | POST | `/api/me/password` | Mudar a password |
 | POST | `/api/me/confirmation-email` | Voltar a enviar o link de confirmação |
 | PUT | `/api/me/profile` | Mudar a biografia e o país |
+| PUT | `/api/me/privacy` | Mudar as opções de privacidade |
 | PUT / DELETE | `/api/me/avatar` | Mudar a fotografia (o ficheiro vai no corpo do pedido, até 5 MB) / tirá-la |
 | GET | `/api/files/avatars/{nome}` | Uma fotografia de perfil (só com sessão) |
 | POST | `/api/me/email` | Pedir para mudar de email (envia um link ao endereço novo) |
@@ -297,7 +310,7 @@ As fases estão descritas na secção 16 da especificação.
 | Fase | Estado |
 | --- | --- |
 | 1. Fundação | **Concluída**: solução Triply, PostgreSQL, Identity, Blazor Web App (Interactive Auto), BFF, layout, Docker e CI. |
-| 2. Utilizadores | Em curso. Feito: confirmação de email, recuperação de password, mudança de email, perfis e avatar. Falta: privacidade. |
+| 2. Utilizadores | **Concluída**: confirmação de email, recuperação de password, mudança de email, perfis, avatar, privacidade e páginas legais. |
 | 3. Rede social | Publicações com fotografias (`Post`, `PostMedia`, `IFileStorageService`), seguidores e guardados. |
 | 4. Viagens | Entidade `Trip` própria (a substituir as entradas de férias), destinos, itinerário por dias e participantes. |
 | 5. Gestão financeira | `Expense` e `Budget` em tabelas próprias, várias moedas e partilha de custos. |

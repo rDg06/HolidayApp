@@ -79,6 +79,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       Api__BaseUrl: "http://api:8080/"
+      # Aparecem nos termos e na política de privacidade (obrigatório pelo RGPD num site público)
+      Legal__ResponsibleName: ${LEGAL_NAME:-}
+      Legal__ContactEmail: ${LEGAL_EMAIL:-}
     volumes:
       # Chaves dos tokens antiforgery: sobrevivem a reinícios do contentor
       - web-keys:/home/app/.aspnet/DataProtection-Keys

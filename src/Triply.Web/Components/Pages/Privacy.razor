@@ -1,0 +1,94 @@
+@page "/privacy"
+@attribute [ExcludeFromInteractiveRouting]
+@layout PublicLayout
+
+<PageTitle>Política de privacidade · Triply</PageTitle>
+<HeadContent>
+    <meta name="description" content="Que dados o Triply guarda, para que servem, quem os vê e como os podes descarregar ou apagar." />
+</HeadContent>
+
+@* Este texto descreve o que a aplicação faz de facto. Se mudares que dados se guardam, que
+   serviços externos se usam ou quanto tempo ficam, muda também o texto e a data. *@
+<LegalPage Title="Política de privacidade" Updated="25 de dezembro de 2026">
+    <h2>Em poucas palavras</h2>
+    <ul>
+        <li>Guardamos só o que escreves ou envias e o mínimo para a tua conta funcionar.</li>
+        <li>Não vendemos dados, não mostramos publicidade e não usamos ferramentas de análise nem de rastreio.</li>
+        <li>As tuas viagens são privadas até escolheres torná-las públicas.</li>
+        <li>Podes descarregar os teus dados ou apagar a conta quando quiseres, em <a href="settings">Perfil e definições</a>.</li>
+    </ul>
+
+    <h2>Que dados guardamos</h2>
+    <ul>
+        <li><strong>Conta:</strong> nome, nome de utilizador, email e password. Da password só guardamos um código que não permite recuperá-la.</li>
+        <li><strong>Perfil</strong> (opcional): fotografia, biografia e país. Da fotografia guardamos apenas uma versão pequena, sem os dados escondidos no ficheiro, como o local onde foi tirada.</li>
+        <li><strong>Viagens:</strong> datas, destinos, locais, reservas, tarefas, despesas, notas e as pessoas que adicionas.</li>
+        <li><strong>Mapa e calendário:</strong> os sítios onde já estiveste, as outras entradas do calendário e as tuas definições.</li>
+        <li><strong>Atividade:</strong> os teus gostos e comentários.</li>
+        <li><strong>Dados técnicos:</strong> usamos o teu endereço IP por momentos, para limitar tentativas de login. O servidor pode também guardar registos de erros.</li>
+    </ul>
+    <p>Pedimos-te que não escrevas nas notas dados sensíveis, como números de documentos ou de cartões.</p>
+
+    <h2>Para que servem e com que fundamento</h2>
+    <ul>
+        <li><strong>Prestar o serviço que pediste</strong> (contrato): a conta, as viagens, a partilha e os emails de confirmação e de recuperação.</li>
+        <li><strong>Manter o Triply seguro</strong> (interesse legítimo): limitar tentativas de login, evitar spam e corrigir erros.</li>
+        <li><strong>Mostrar o que decides preencher ou publicar</strong> (contrato): o perfil e as viagens públicas. Podes mudar ou apagar tudo quando quiseres.</li>
+    </ul>
+    <p>Não tomamos decisões automáticas sobre ti nem criamos perfis publicitários.</p>
+
+    <h2>Quem vê o quê</h2>
+    <ul>
+        <li><strong>Viagens privadas:</strong> só tu e as pessoas que adicionares.</li>
+        <li><strong>Viagens públicas e perfil:</strong> qualquer pessoa com conta no Triply. Se ativares o perfil privado, só quem já adicionaste a uma viagem tua. O teu nome, o nome de utilizador e a fotografia continuam visíveis para quem tem conta.</li>
+        <li><strong>Comentários:</strong> quem pode ver a viagem em que comentaste.</li>
+        <li><strong>O teu email:</strong> nunca é mostrado a outros utilizadores. Quem já o souber pode usá-lo para te adicionar a uma viagem, a não ser que desligues essa opção.</li>
+        <li><strong>Quem gere este servidor</strong> tem acesso técnico à base de dados, e só o deve usar para manter o serviço.</li>
+    </ul>
+
+    <h2>Serviços externos</h2>
+    <ul>
+        <li>
+            <strong>OpenStreetMap:</strong> os mapas, a pesquisa de locais e os percursos vêm de serviços da comunidade
+            OpenStreetMap. O teu browser fala diretamente com eles, que recebem o teu endereço IP, a zona do mapa que estás
+            a ver, o texto que pesquisas e as coordenadas dos locais. Não recebem o teu nome nem o teu email. Podem ter
+            servidores fora da União Europeia. Vê a
+            <a href="https://osmfoundation.org/wiki/Privacy_Policy" rel="noopener noreferrer">política de privacidade da OpenStreetMap Foundation</a>.
+        </li>
+        <li><strong>Envio de emails:</strong> os emails da conta passam pelo serviço de email deste servidor, que recebe o teu endereço, o teu nome e o conteúdo da mensagem.</li>
+        <li><strong>Alojamento:</strong> os dados ficam no servidor onde o Triply está instalado.</li>
+    </ul>
+    <p>Fora isto, só entregamos dados se a lei nos obrigar.</p>
+
+    <h2 id="cookies">Cookies</h2>
+    <p>Só usamos o que é indispensável para o Triply funcionar. Por isso não te pedimos consentimento:</p>
+    <ul>
+        <li><strong>Sessão</strong> (<code>triply.session</code>): mantém-te com a sessão iniciada. Dura até 30 dias sem usares o Triply ou até saíres.</li>
+        <li><strong>Segurança dos formulários</strong> (<code>.AspNetCore.Antiforgery</code>): impede que outros sites enviem formulários em teu nome. Desaparece quando fechas o browser.</li>
+        <li><strong>Memória do browser:</strong> guarda os países já encontrados no teu mapa e uma indicação técnica da versão da aplicação, para abrir mais depressa.</li>
+    </ul>
+
+    <h2>Quanto tempo guardamos</h2>
+    <p>
+        Enquanto tiveres conta. Quando a apagas, eliminamos logo os teus dados: perfil, fotografia, viagens, gostos e
+        comentários. Podem ainda existir em cópias de segurança durante algum tempo, até estas serem substituídas.
+    </p>
+
+    <h2>Os teus direitos</h2>
+    <ul>
+        <li><strong>Aceder e levar os dados contigo:</strong> botão "Descarregar os meus dados", em <a href="settings">Perfil e definições</a>.</li>
+        <li><strong>Corrigir:</strong> podes editar a conta, o perfil e as viagens.</li>
+        <li><strong>Apagar:</strong> botão "Apagar a minha conta".</li>
+        <li><strong>Opor-te ou limitar o tratamento:</strong> fala com o responsável por este serviço.</li>
+    </ul>
+    <p>
+        Se achares que não tratámos bem os teus dados, podes apresentar queixa à
+        <a href="https://www.cnpd.pt" rel="noopener noreferrer">Comissão Nacional de Proteção de Dados</a> (CNPD).
+    </p>
+
+    <h2>Menores</h2>
+    <p>O Triply é para pessoas com 13 anos ou mais. Se soubermos de uma conta de alguém mais novo, apagamo-la.</p>
+
+    <h2>Alterações</h2>
+    <p>Se mudarmos algo importante nesta política, avisamos-te antes, na aplicação ou por email. A data no topo diz quando foi a última alteração.</p>
+</LegalPage>
