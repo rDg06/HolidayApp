@@ -119,13 +119,15 @@ internal sealed class VacationPlanService(
 
         // Com a referência de uma reserva (voo, hotel) dá para a mudar ou cancelar: quem só vê a
         // viagem por ser pública não a recebe, nem a morada do alojamento, nem quem
-        // pagou.
+        // pagou ou quem faz cada tarefa.
         if (role == TripRole.PublicViewer)
         {
             foreach (var booking in plan.Bookings)
                 (booking.Reference, booking.PaidBy, booking.SplitBetween) = (null, null, []);
             foreach (var lodging in plan.Lodgings)
                 (lodging.Reference, lodging.Address, lodging.PaidBy, lodging.SplitBetween) = (null, null, null, []);
+            foreach (var task in plan.Tasks)
+                task.AssignedTo = null;
         }
 
         return plan;
@@ -162,6 +164,12 @@ internal sealed class VacationPlanService(
             .Concat(clean.Lodgings.SelectMany(l => l.SplitBetween.Append(l.PaidBy)));
         if (named.Any(name => name is not null && !people.ContainsKey(name)))
             return SavePlanResult.Invalid(new Dictionary<string, string[]> { [nameof(plan.Bookings)] = ["Quem pagou uma reserva e quem a divide têm de ser pessoas da viagem."] });
+
+        // Só quem está na viagem faz tarefas. Quem saiu entretanto deixa-as sem responsável, em vez de impedir de guardar
+        var participants = (await TripPeople.ParticipantsAsync(db, trip, ct)).ToHashSet();
+        foreach (var task in clean.Tasks)
+            if (task.AssignedTo is not null && !(people.TryGetValue(task.AssignedTo, out var id) && participants.Contains(id)))
+                task.AssignedTo = null;
 
         var now = DateTime.UtcNow;
         await TripPlans.StoreAsync(db, trip, clean, people, now, ct);
@@ -206,7 +214,7 @@ internal sealed class VacationPlanService(
             .OrderBy(d => d.Date)
             .ToList(),
         Tasks = plan.Tasks
-            .Select(t => new PlanTaskDto { Text = t.Text.Trim(), Done = t.Done })
+            .Select(t => new PlanTaskDto { Id = t.Id, Text = t.Text.Trim(), Done = t.Done, DueDate = t.DueDate, AssignedTo = Clean(t.AssignedTo) })
             .ToList(),
         Places = plan.Places
             .OrderBy(p => p.IsLodging ? 0 : 1) // o alojamento primeiro, tal como é lido; o resto fica pela ordem em que está

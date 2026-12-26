@@ -5,3 +5,19 @@
 .task-text { height: 34px; border-color: transparent; background: transparent; }
 .task-text:hover { border-color: var(--border); }
 .task.done .task-text { color: var(--muted); text-decoration: line-through; }
+.task-text { flex: 1; min-width: 0; }
+.task-details { display: flex; gap: 8px; flex: none; }
+.task-details .input { height: 34px; width: auto; font-size: 0.88rem; }
+.task-details .task-person { max-width: 160px; }
+.task.done .task-details { opacity: 0.6; }
+.late { color: var(--c-danger); }
+.input.late { border-color: var(--c-danger); }
+
+/* No telemóvel, o prazo e a pessoa passam para baixo do texto */
+@media (max-width: 720px) {
+    .task { flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .task:last-child { border-bottom: 0; }
+    .task-text { flex: 1 1 calc(100% - 80px); }
+    .task-details { order: 1; width: 100%; padding-left: 26px; }
+    .task-details .input { flex: 1; min-width: 0; max-width: none; }
+}

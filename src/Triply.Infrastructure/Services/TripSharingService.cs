@@ -109,6 +109,10 @@ internal sealed class TripSharingService(TriplyDbContext db, TripAccess access, 
         if (!removed)
             return SharingResult.Invalid("Essa pessoa não está nesta viagem.");
 
+        // As tarefas que eram dela ficam sem responsável
+        await db.TripTasks.Where(t => t.TripId == tripId && t.AssignedToId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.AssignedToId, (Guid?)null), ct);
+
         // Quem saiu só a continua a ver se for pública
         var (_, newRole) = await access.FindAsync(tripId, ct);
         return new(SharingStatus.Ok, newRole == TripRole.None ? null : await BuildAsync(trip, newRole, ct));

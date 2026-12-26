@@ -196,6 +196,8 @@ public static class VacationPlanValidator
                 Add(nameof(plan.Tasks), "As tarefas não podem estar vazias.");
             else if (task.Text.Trim().Length > TaskMaxLength)
                 Add(nameof(plan.Tasks), $"Cada tarefa não pode ter mais de {TaskMaxLength} caracteres.");
+            if (task.DueDate is { Year: < 2000 or > 2100 })
+                Add(nameof(plan.Tasks), "O prazo de uma tarefa não é uma data válida.");
         }
 
         if (plan.Places.Count > MaxPlaces)

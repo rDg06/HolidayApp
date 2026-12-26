@@ -116,10 +116,12 @@ internal sealed class CalendarService(
     {
         var inUse = trip.IsPublic || trip.Destination is not null || trip.Description is not null || trip.CoverKey is not null
             || await db.VacationPlans.AnyAsync(p => p.TripId == trip.Id, ct)
+            || await db.TripExpenses.AnyAsync(e => e.TripId == trip.Id, ct)
+            || await db.TripBudgets.AnyAsync(b => b.TripId == trip.Id, ct)
             || await db.TripMembers.AnyAsync(m => m.TripId == trip.Id, ct);
         if (inUse)
             return ServiceResult<CalendarEventDto>.Invalid(
-                "Esta viagem já tem um plano ou pessoas, por isso não pode mudar de tipo. Se não a queres, apaga-a e cria outra entrada.");
+                "Esta viagem já tem um plano, despesas ou pessoas, por isso não pode mudar de tipo. Se não a queres, apaga-a e cria outra entrada.");
 
         var entity = new CalendarEvent { Id = trip.Id, UserId = trip.UserId, Title = "", CreatedAtUtc = trip.CreatedAtUtc };
         Apply(entity, request);

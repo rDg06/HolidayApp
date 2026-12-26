@@ -82,7 +82,7 @@
         @if (_showSharing && _sharing is not null)
         {
             <div id="trip-sharing">
-                <TripSharing TripId="Id" @bind-Sharing="_sharing" MyUsername="@_myUsername" OnLeft="Left" />
+                <TripSharing TripId="Id" Sharing="_sharing" SharingChanged="SharingChangedAsync" MyUsername="@_myUsername" OnLeft="Left" />
             </div>
         }
 
@@ -138,7 +138,7 @@
                     break;
 
                 case PlanTab.Tasks:
-                    <PlanTasks Tasks="_plan.Tasks" OnChanged="StateHasChanged" />
+                    <PlanTasks Tasks="_plan.Tasks" People="_money.People" MyUsername="@_myUsername" OnChanged="StateHasChanged" />
                     break;
 
                 case PlanTab.Budget:
@@ -386,6 +386,22 @@
             // Sem o plano ajustado às datas e à moeda novas, o que está no ecrã já não serve
             _trip = null;
             _loadError = $"Os detalhes ficaram guardados, mas não foi possível carregar o plano. {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Entrou ou saiu alguém: atualiza quem se pode escolher nas despesas, nas reservas e nas tarefas.
+    /// </summary>
+    private async Task SharingChangedAsync(TripSharingDto sharing)
+    {
+        _sharing = sharing;
+        try
+        {
+            _money = await Api.GetExpensesAsync(Id);
+        }
+        catch (Exception)
+        {
+            // A partilha já ficou guardada. A lista de pessoas atualiza-se da próxima vez que se gravar ou abrir.
         }
     }
 

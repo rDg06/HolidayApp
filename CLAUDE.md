@@ -43,11 +43,12 @@ entrega mudar os dados guardados, os cookies ou os serviços externos, atualiza 
 própria pessoa vê. Ficaram por fazer, da secção 4.1: editar publicações, vídeos, localização e partilhas.
 Bloqueios e denúncias são da fase 7.
 
-**Fase 4 (viagens): em curso, por partes** (decisão do utilizador). Feita a entidade `Trip` (`TripService`,
+**Fase 4 (viagens): concluída**, por partes (decisão do utilizador). Feita a entidade `Trip` (`TripService`,
 `/api/trips`), que substituiu as entradas de férias, e a fotografia de capa (`/api/trips/{id}/cover`). Os dias e as
 atividades já estão em tabelas (`TripDay`, `TripActivity`). O alojamento também: uma tabela só
 (`TripAccommodation`) que junta a reserva e o ponto no mapa do mesmo hotel (decisão do utilizador). As outras
-reservas estão em `TripBooking`. As tarefas continuam em JSON.
+reservas estão em `TripBooking`. As tarefas estão em `TripTask`, com prazo e
+responsável opcionais. Já não há JSON no plano.
 
 **Fase 5 (despesas): em curso.** Feitas as despesas (`TripExpense`) e o orçamento por categoria (`TripBudget`), no
 `TripExpenseService` (`/api/trips/{id}/expenses` e `/budget/{category}`). Decisões do utilizador: cada despesa
@@ -58,8 +59,10 @@ de câmbio automáticas.
 
 Já existe e não deve ser duplicado:
 
-- `Trip` tem os dados da viagem. O plano lê-se e guarda-se só pelo `TripPlans`, que junta as tabelas do
-  itinerário com o JSON de `VacationPlan` (tarefas) num `VacationPlanDto`.
+- `Trip` tem os dados da viagem. O plano lê-se e guarda-se só pelo `TripPlans`, que junta as tabelas
+  num `VacationPlanDto`. `VacationPlan` só tem a forma de deslocação e a data de que sai a versão.
+- Só quem está na viagem pode ficar com uma tarefa (`TripTask.AssignedToId`). Quem sai ou apaga a conta deixa-as sem
+  responsável; ao guardar, um responsável que já não está na viagem é ignorado, sem erro.
 - O gasto total é `TripExpensesDto.SpentByCategory(plan)`: despesas, reservas e alojamento. Não copies custos de
   reservas para despesas. Uma despesa noutra moeda e sem taxa não conta (`TripExpense.AmountIn`), e mudar a moeda
   da viagem apaga as taxas. Quem só vê a viagem por ser pública não recebe descrições, dias nem quem pagou.
