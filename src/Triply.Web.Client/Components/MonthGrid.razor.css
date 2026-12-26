@@ -1,17 +1,14 @@
 /* One month: days, holidays, entries (continuous bar), today and selection. */
 .month {
-    padding: 14px 12px 12px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
+    padding-top: 10px;
+    border-top: 2px solid var(--text);
 }
 
-.month.current { border-color: color-mix(in srgb, var(--c-primary) 45%, var(--border)); }
+.month.current { border-top: 6px solid var(--c-sun); }
 
 .month-title {
     margin: 0 4px 8px;
-    font-size: 0.95rem;
+    font-size: 1.15rem;
     font-weight: 700;
 }
 
@@ -23,7 +20,7 @@
 .weekdays span {
     padding-bottom: 4px;
     text-align: center;
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--muted);
 }
@@ -40,11 +37,11 @@
     min-height: 28px;
     padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 0.8rem;
+    font-size: 0.9rem;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
 }
@@ -73,8 +70,8 @@
 }
 
 .day.has-event:hover { background: color-mix(in srgb, var(--ev) 32%, transparent); }
-.day.has-event.range-start { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
-.day.has-event.range-end { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+.day.has-event.range-start { border-top-left-radius: var(--radius); border-bottom-left-radius: var(--radius); }
+.day.has-event.range-end { border-top-right-radius: var(--radius); border-bottom-right-radius: var(--radius); }
 .day.has-event.weekend { background: color-mix(in srgb, var(--ev) 10%, transparent); }
 
 .holiday-dot {

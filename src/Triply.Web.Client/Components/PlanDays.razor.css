@@ -3,32 +3,30 @@
     padding: 0;
     list-style: none;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 28px 24px;
 }
 
 .day-card {
     display: grid;
     gap: 8px;
     align-content: start;
-    padding: 12px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: var(--surface-2);
+    padding-top: 10px;
+    border-top: 2px solid var(--text);
 }
 
-.day-card.weekend { background: color-mix(in srgb, var(--c-vacation) 7%, var(--surface-2)); }
 .day-date { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.day-date strong { font-size: 1.1rem; }
 
 /* Bookings and places for the day */
 .day-items { gap: 4px; }
-.day-items li { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 0.85rem; }
+.day-items li { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 1rem; }
 .day-items .tag { flex: none; }
 .day-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .day-place.visited .place-number { background: var(--muted); }
 .day-place.visited .day-item-name { color: var(--muted); text-decoration: line-through; }
 .place-number.small-pin { width: 20px; height: 20px; margin: 0; border-width: 1px; font-size: 0.7rem; cursor: default; }
 .small-pin ::deep .place-icon { width: 11px; height: 11px; }
-.day-card.today { border-color: var(--c-primary); box-shadow: 0 0 0 1px var(--c-primary); }
+.day-card.today { border-top: 6px solid var(--c-sun); }
 
 .day-item-time { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }

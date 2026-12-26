@@ -14,7 +14,7 @@
 .transfers li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .transfers li:last-child { border-bottom: 0; }
 
-.payment-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.payment-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 12px; background: var(--surface-2); }
 .payment-form label { display: grid; gap: 4px; color: var(--muted); min-width: 0; }
 .form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
 .form-note { grid-column: 1 / -1; margin: 0; }

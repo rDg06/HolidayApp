@@ -38,32 +38,35 @@
     }
     else if (_vacations.Count == 0)
     {
-        <div class="card empty-state">
-            <h2>Ainda não tens viagens</h2>
-            <p class="muted">Cria a primeira e planeia-a: reservas, locais, dias e orçamento.</p>
-            <a class="btn" href="trips/new">Criar uma viagem</a>
-        </div>
+        <EmptyState Title="Ainda não tens viagens">
+            <ChildContent>Cria a primeira e planeia-a: reservas, locais, dias e orçamento.</ChildContent>
+            <Actions><a class="btn" href="trips/new">Criar uma viagem</a></Actions>
+        </EmptyState>
     }
     else
     {
         @if (Upcoming.Count > 0)
         {
             <section aria-labelledby="upcoming-title" class="vacations-section">
-                <h2 id="upcoming-title">Próximas e a decorrer</h2>
-                <div class="vacation-grid">
-                    @foreach (var v in Upcoming)
-                    {
-                        @VacationCard(v)
-                    }
-                </div>
+                <h2 id="upcoming-title" class="visually-hidden">Próximas e a decorrer</h2>
+                @NextTrip(Upcoming[0])
+                @if (Upcoming.Count > 1)
+                {
+                    <div class="vacation-wall">
+                        @foreach (var v in Upcoming.Skip(1))
+                        {
+                            @VacationCard(v)
+                        }
+                    </div>
+                }
             </section>
         }
 
         @if (Past.Count > 0)
         {
             <section aria-labelledby="past-title" class="vacations-section">
-                <h2 id="past-title">Anteriores</h2>
-                <div class="vacation-grid">
+                <h2 id="past-title">Já lá estive</h2>
+                <div class="vacation-wall">
                     @foreach (var v in Past)
                     {
                         @VacationCard(v)
@@ -109,92 +112,115 @@
         }
     }
 
-    private const string Finished = "Terminada";
-    private const string Ongoing = "A decorrer";
-
-    private string Status(VacationSummaryDto v)
-    {
-        if (v.EndDate < _today)
-            return Finished;
-        if (v.StartDate <= _today)
-            return Ongoing;
-
-        var days = v.StartDate.DayNumber - _today.DayNumber;
-        return days == 1 ? "Amanhã" : $"Daqui a {days} dias";
-    }
-
     private static string Years(VacationSummaryDto v) =>
         v.StartDate.Year == v.EndDate.Year ? $"{v.StartDate.Year}" : $"{v.StartDate.Year}–{v.EndDate.Year}";
 
+    private static string Count(int count, string one, string many) => count == 1 ? $"1 {one}" : $"{count} {many}";
+
+    /// <summary>
+    /// O que há na viagem, uma frase por assunto. Os dias são os da viagem inteira (com fins de semana
+    /// e feriados) e, a seguir, os dias úteis gastos. O que ainda não existe não aparece.
+    /// </summary>
+    private static IEnumerable<string> Facts(VacationSummaryDto v)
+    {
+        yield return $"{Display.Days(v.EndDate.DayNumber - v.StartDate.DayNumber + 1)}, {Count(v.Workdays, "útil", "úteis")}";
+        if (v.Bookings > 0)
+            yield return Count(v.Bookings, "reserva", "reservas");
+        if (v.Places > 0)
+            yield return Count(v.Places, "local", "locais") + (v.PlacesVisited > 0 ? $", {Count(v.PlacesVisited, "visitado", "visitados")}" : "");
+        if (v.Tasks > 0)
+            yield return v.TasksDone == v.Tasks ? "Tarefas todas feitas" : $"{Count(v.Tasks - v.TasksDone, "tarefa", "tarefas")} por fazer";
+    }
+
+    private static string? Money(VacationSummaryDto v) => (v.Planned, v.Spent) switch
+    {
+        (0, 0) => null,
+        (0, _) => $"{Amount(v.Spent, v.Currency)} gastos",
+        (_, 0) => $"Orçamento de {Amount(v.Planned, v.Currency)}",
+        _ => $"{Amount(v.Spent, v.Currency)} gastos de {Amount(v.Planned, v.Currency)}"
+    };
+
+    /// <summary>Com espaços que não se partem: "1 620,50 €" fica sempre na mesma linha.</summary>
+    private static string Amount(decimal value, string currency) => Display.Money(value, currency).Replace(' ', '\u00a0');
+
+    /// <summary>De quem é a viagem e quem a vê.</summary>
+    private RenderFragment Sharing(VacationSummaryDto v) => __builder =>
+    {
+        <span class="vacation-sharing">
+            @if (v.IsShared)
+            {
+                <span class="tag shared-tag">Viagem de @(v.Owner?.Name ?? "alguém")</span>
+                <span class="muted">@(v.CanEdit ? "podes editar" : "só ver")</span>
+            }
+            else
+            {
+                <span class="@(v.IsPublic ? "tag" : "tag muted-tag")">@(v.IsPublic ? "Pública" : "Privada")</span>
+                @if (v.People > 0)
+                {
+                    <span class="muted">@People(v.People)</span>
+                }
+            }
+        </span>
+    };
+
+    private static RenderFragment MoneyLine(VacationSummaryDto v) => __builder =>
+    {
+        if (Money(v) is { } money)
+        {
+            <span class="@(v.Planned > 0 && v.Spent > v.Planned ? "over" : null)">@money</span>
+        }
+    };
+
+    /// <summary>A próxima viagem (ou a que está a decorrer): grande, com a contagem dos dias.</summary>
+    private RenderFragment NextTrip(VacationSummaryDto v) => __builder =>
+    {
+        var toGo = v.StartDate.DayNumber - _today.DayNumber;
+        <a class="vacation-card next" href="@Href(v)">
+            <TripPoster Cover="v.Cover" Landscape="v.Landscape" Title="@v.Title" Destination="@v.Destination" CountryCode="@v.CountryCode"
+                        Large="true" Decorative="true" Class="vacation-cover" />
+            <span class="next-text">
+                <span class="countdown">
+                    @if (toGo > 0)
+                    {
+                        <strong>@toGo</strong>
+                        <span>@(toGo == 1 ? "dia para partir" : "dias para partir")</span>
+                    }
+                    else
+                    {
+                        <strong>Dia @(1 - toGo)</strong>
+                        <span>de @(v.EndDate.DayNumber - v.StartDate.DayNumber + 1)</span>
+                    }
+                </span>
+                <strong class="vacation-title">@v.Title</strong>
+                <span>@Display.Range(v.StartDate, v.EndDate) de @Years(v)</span>
+                @if (!string.IsNullOrWhiteSpace(v.Destination))
+                {
+                    <span>@v.Destination</span>
+                }
+                @Sharing(v)
+                <span class="vacation-facts">
+                    @foreach (var fact in Facts(v))
+                    {
+                        <span>@fact</span>
+                    }
+                    @MoneyLine(v)
+                </span>
+            </span>
+        </a>
+    };
+
     private RenderFragment VacationCard(VacationSummaryDto v) => __builder =>
     {
-        var status = Status(v);
-        <a class="card vacation-card @(status == Ongoing ? "current" : null)" href="@Href(v)">
-            @if (v.Cover is not null)
-            {
-                <img class="vacation-cover" src="@v.Cover.ThumbnailUrl" alt="" loading="lazy" />
-            }
-            <div class="vacation-top">
-                <div class="vacation-title">
-                    <strong>@v.Title</strong>
-                    <span class="muted small">@Display.Range(v.StartDate, v.EndDate) @Years(v)</span>
-                </div>
-                <span class="@(status == Finished ? "tag muted-tag" : "tag")">@status</span>
-            </div>
-
-            @if (!string.IsNullOrWhiteSpace(v.Destination))
-            {
-                <p class="vacation-destination">@v.Destination</p>
-            }
-
-            @* De quem é a viagem e quem a vê *@
-            <div class="vacation-sharing">
-                @if (v.IsShared)
-                {
-                    <span class="tag shared-tag">Viagem de @(v.Owner?.Name ?? "alguém")</span>
-                    <span class="muted small">@(v.CanEdit ? "podes editar" : "só ver")</span>
-                }
-                else
-                {
-                    <span class="@(v.IsPublic ? "tag" : "tag muted-tag")">@(v.IsPublic ? "Pública" : "Privada")</span>
-                    @if (v.People > 0)
-                    {
-                        <span class="muted small">@People(v.People)</span>
-                    }
-                }
-            </div>
-
-            <dl class="vacation-stats">
-                @* Total de dias da viagem (com fins de semana e feriados) e, por baixo, os dias úteis gastos *@
-                <div>
-                    <dt>Dias</dt>
-                    <dd>@(v.EndDate.DayNumber - v.StartDate.DayNumber + 1) <span class="stat-sub">@v.Workdays úteis</span></dd>
-                </div>
-                <div><dt>Reservas</dt><dd>@v.Bookings</dd></div>
-                <div>
-                    <dt>Locais</dt>
-                    <dd>
-                        @v.Places
-                        @if (v.PlacesVisited > 0)
-                        {
-                            <span class="stat-sub">@(v.PlacesVisited == 1 ? "1 visitado" : $"{v.PlacesVisited} visitados")</span>
-                        }
-                    </dd>
-                </div>
-                <div><dt>Tarefas</dt><dd>@(v.Tasks == 0 ? "0" : $"{v.TasksDone}/{v.Tasks}")</dd></div>
-                <div class="wide">
-                    <dt>Orçamento</dt>
-                    <dd>
-                        @(v.Planned > 0 || v.Spent == 0 ? Display.Money(v.Planned, v.Currency) : "Sem orçamento")
-                        @if (v.Spent > 0)
-                        {
-                            <span class="@(v.Planned > 0 && v.Spent > v.Planned ? "muted small over" : "muted small")"> · gasto @Display.Money(v.Spent, v.Currency)</span>
-                        }
-                    </dd>
-                </div>
-            </dl>
-
-            <span class="vacation-open">@(v.CanEdit ? "Planear →" : "Ver viagem →")</span>
+        <a class="vacation-card" href="@Href(v)">
+            <TripPoster Cover="v.Cover" Landscape="v.Landscape" Title="@v.Title" Destination="@v.Destination" CountryCode="@v.CountryCode"
+                        Decorative="true" Class="vacation-cover" />
+            <span class="vacation-text">
+                <strong class="vacation-title">@v.Title</strong>
+                <span>@Display.Range(v.StartDate, v.EndDate) de @Years(v)</span>
+                @Sharing(v)
+                <span class="muted small">@string.Join(". ", Facts(v))</span>
+                <span class="muted small">@MoneyLine(v)</span>
+            </span>
         </a>
     };
 }

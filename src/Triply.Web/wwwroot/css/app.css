@@ -2,38 +2,40 @@
    Triply — estilos globais
    ========================================================= */
 
-/* Fonte Inter (variável, alfabeto latino) servida pela própria aplicação: sem pedidos à Google */
+/* Fonte Jost (variável, alfabeto latino) servida pela própria aplicação: sem pedidos a outros sites */
 @font-face {
-    font-family: "Inter";
+    font-family: "Jost";
     font-style: normal;
     font-weight: 100 900;
     font-display: swap;
-    src: url("../lib/inter/inter-latin-wght-normal.woff2") format("woff2");
+    src: url("../lib/jost/jost-latin-wght-normal.woff2") format("woff2");
 }
 
-/* Paleta do Triply (especificação, secção 7): verde escuro, laranja suave e fundos claros.
-   As cores estão definidas como variáveis: mudá-las aqui muda a aplicação toda. */
+/* Cores dos cartazes de viagem (especificação, secção 7): azul-escuro, vermelho e amarelo sobre um
+   céu claro. Estão em variáveis: mudá-las aqui muda a aplicação toda. */
 :root {
-    --bg: #FAFAF7;
-    --surface: #FFFFFF;
-    --surface-2: #ECEEE8;
-    --border: #E2E5DD;
-    --text: #1B241F;
-    --muted: #66706A;
-    --focus: #E8794A;
+    --bg: #eaf2f6;
+    --surface: #ffffff;
+    --surface-2: #d8e5ed;
+    --border: #b4c6d4;
+    --text: #14305c;
+    --muted: #4a6285;
+    --focus: #c8371f;
 
-    --c-primary: #273D32;
-    --c-primary-text: #FFFFFF;
-    --c-accent: #E8794A;
-    --c-accent-text: #FFFFFF;
+    /* Escolhido, ligações e marcadores; o vermelho (accent) é dos botões principais */
+    --c-primary: #14305c;
+    --c-primary-text: #ffffff;
+    --c-accent: #c8371f;
+    --c-accent-text: #ffffff;
+    --c-sun: #f6b419;
 
-    --c-vacation: #2F7A57;
-    --c-personal: #6A5ACD;
-    --c-other: #C98A00;
-    --c-holiday: #D9534F;
-    --c-danger: #C8323A;
-    --c-lodging: #C2410C;
-    --c-transport: #2557C4;
+    --c-vacation: #1f6b4c;
+    --c-personal: #3f62b5;
+    --c-other: #b97a00;
+    --c-holiday: #c8371f;
+    --c-danger: #b3271a;
+    --c-lodging: #b4530f;
+    --c-transport: #2c5fb0;
 
     /* Categorias do orçamento (paleta categórica verificada para daltonismo, ordem fixa) */
     --cat-1: #2a78d6;
@@ -44,9 +46,8 @@
     --cat-6: #008300;
     --cat-7: #4a3aa7;
 
-    --radius: 16px;
-    --shadow: 0 1px 2px rgb(39 61 50 / 0.05), 0 8px 24px rgb(39 61 50 / 0.06);
-    --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --radius: 3px;
+    --font: "Jost", "Futura", "Century Gothic", system-ui, sans-serif;
 
     /* Altura da barra de navegação inferior (telemóvel) */
     --bottom-nav: 64px;
@@ -54,40 +55,36 @@
     color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --bg: #121714;
-        --surface: #1A211D;
-        --surface-2: #232C27;
-        --border: #2F3A34;
-        --text: #E9EEE9;
-        --muted: #9AA59F;
-        --focus: #F0956C;
+/* Escuro: só para quem o liga nas Definições (ver App.razor e js/theme.js) */
+:root[data-theme="dark"] {
+    --bg: #0f2447;
+    --surface: #17315d;
+    --surface-2: #1e3c70;
+    --border: #3b5a8c;
+    --text: #f6efdc;
+    --muted: #b3c3dc;
+    --focus: #f6b419;
 
-        --c-primary: #8CC5A6;
-        --c-primary-text: #0F1A14;
-        --c-accent: #F0956C;
-        --c-accent-text: #1F120B;
+    --c-primary: #f6b419;
+    --c-primary-text: #0f2447;
 
-        --c-vacation: #5FB78C;
-        --c-personal: #9d85ff;
-        --c-other: #f0b429;
-        --c-holiday: #ff6b6f;
-        --c-danger: #ff6b6f;
-        --c-lodging: #d9541a;
-        --c-transport: #3b6fe0;
+    --c-vacation: #6fcba0;
+    --c-personal: #9db8f5;
+    --c-other: #f6b419;
+    --c-holiday: #ff9583;
+    --c-danger: #ff9583;
+    --c-lodging: #d9641f;
+    --c-transport: #4a7fe0;
 
-        --cat-1: #3987e5;
-        --cat-2: #d95926;
-        --cat-3: #199e70;
-        --cat-4: #c98500;
-        --cat-5: #d55181;
-        --cat-6: #008300;
-        --cat-7: #9085e9;
+    --cat-1: #3987e5;
+    --cat-2: #d95926;
+    --cat-3: #199e70;
+    --cat-4: #c98500;
+    --cat-5: #d55181;
+    --cat-6: #2f9e2f;
+    --cat-7: #9085e9;
 
-        --shadow: none;
-        color-scheme: dark;
-    }
+    color-scheme: dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -97,12 +94,15 @@ html, body {
     background: var(--bg);
     color: var(--text);
     font-family: var(--font);
-    font-size: 15px;
+    font-size: 17px;
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3 { margin: 0; line-height: 1.2; }
+h1, h2, h3 { margin: 0; line-height: 1.15; }
+h1 { font-size: 2.1rem; font-weight: 800; }
+h2 { font-size: 1.35rem; font-weight: 700; }
+h3 { font-size: 1.1rem; font-weight: 700; }
 a { color: inherit; }
 
 :focus-visible {
@@ -115,7 +115,7 @@ a { color: inherit; }
 /* "← Calendar / ← Vacations" link at the top of the pages */
 .back-link { width: fit-content; color: var(--muted); font-weight: 500; text-decoration: none; }
 .back-link:hover { color: var(--text); }
-.small { font-size: 0.85rem; }
+.small { font-size: 0.9rem; }
 
 
 /* ---------- Buttons and fields ---------- */
@@ -125,48 +125,49 @@ a { color: inherit; }
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 36px;
-    padding: 0 14px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--surface);
+    height: 40px;
+    padding: 0 16px;
+    border: 1.5px solid var(--text);
+    border-radius: var(--radius);
+    background: transparent;
     color: var(--text);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    transition: background 0.15s;
 }
 
 .btn:hover { background: var(--surface-2); }
-.btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-.btn.primary { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-primary-text); }
-.btn.primary:hover { background: color-mix(in srgb, var(--c-primary) 88%, black); }
-.btn.danger { color: var(--c-danger); border-color: color-mix(in srgb, var(--c-danger) 40%, var(--border)); }
+.btn.primary { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-accent-text); }
+.btn.primary:hover { background: color-mix(in srgb, var(--c-accent) 86%, black); }
+.btn.danger { color: var(--c-danger); border-color: currentColor; }
 .btn.danger:hover { background: color-mix(in srgb, var(--c-danger) 10%, var(--surface)); }
 .btn.ghost { background: transparent; border-color: transparent; }
 .btn.ghost:hover { background: var(--surface-2); }
-.btn.icon { width: 36px; padding: 0; font-size: 1.2rem; }
-.btn.small { height: 30px; padding: 0 10px; font-size: 0.85rem; }
+.btn.icon { width: 40px; padding: 0; border-color: transparent; font-size: 1.2rem; }
+.btn.small { height: 32px; padding: 0 11px; font-size: 0.9rem; }
+.btn.icon.small { width: 32px; padding: 0; }
 
 .input {
     width: 100%;
-    height: 38px;
+    height: 42px;
     padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--text) 45%, var(--surface));
+    border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
     font: inherit;
 }
 
+.input + .btn.small, .field + .btn.small { height: 42px; }
 textarea.input { height: auto; padding: 8px 12px; resize: vertical; }
 .input.narrow { max-width: 120px; }
 .input:focus { outline: 2px solid var(--focus); outline-offset: -1px; border-color: transparent; }
 
 .field { display: grid; gap: 6px; font-weight: 500; }
-.field > span { font-size: 0.85rem; }
+.field > span { font-size: 0.95rem; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
 .check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
@@ -176,17 +177,16 @@ textarea.input { height: auto; padding: 8px 12px; resize: vertical; }
     display: grid;
     gap: 12px;
     margin: 0;
-    padding: 16px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
+    padding: 0;
+    border: 0;
 }
 
-.fieldset legend { padding: 0 6px; font-weight: 600; }
+.fieldset legend { margin-bottom: 8px; padding: 0; font-weight: 700; }
 
 .form-errors {
     margin: 0;
     padding: 10px 14px 10px 30px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: color-mix(in srgb, var(--c-danger) 10%, var(--surface));
     color: var(--c-danger);
     font-size: 0.9rem;
@@ -199,20 +199,14 @@ textarea.input { height: auto; padding: 8px 12px; resize: vertical; }
     gap: 12px;
     margin-bottom: 16px;
     padding: 10px 14px;
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: color-mix(in srgb, var(--c-danger) 10%, var(--surface));
     color: var(--c-danger);
 }
 
-.card {
-    padding: 16px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-}
-
-.card h3 { font-size: 0.95rem; margin-bottom: 10px; }
+/* Uma parte da página: separa-se das outras por um traço em cima, não por uma caixa */
+.card { padding-top: 14px; border-top: 2px solid var(--text); }
+.card h3 { margin-bottom: 10px; }
 
 /* Entry colours (calendar, legends and editor) */
 .ev-vacation { --ev: var(--c-vacation); }
@@ -224,21 +218,16 @@ textarea.input { height: auto; padding: 8px 12px; resize: vertical; }
     flex: none;
     width: 12px;
     height: 12px;
-    border-radius: 4px;
     background: var(--ev, var(--muted));
 }
 
 
 .plain-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 
-.tag {
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--c-vacation) 18%, transparent);
-    color: var(--c-vacation);
-    font-size: 0.75rem;
-    font-weight: 600;
-}
+/* Uma informação curta ao lado do texto ("Pública", "Voo") */
+.tag { color: var(--c-vacation); font-size: 0.9rem; font-weight: 700; }
+.tag.muted-tag { color: var(--muted); font-weight: 500; }
+.tag.shared-tag { color: var(--c-personal); }
 
 .saved { color: var(--c-vacation); font-weight: 600; }
 .btn { text-decoration: none; white-space: nowrap; }
@@ -248,7 +237,6 @@ textarea.input { height: auto; padding: 8px 12px; resize: vertical; }
 .plan-wide { grid-column: 1 / -1; }
 
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.section-head h2 { font-size: 1.05rem; }
 
 .input.amount { text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -304,7 +292,7 @@ textarea.input { height: auto; padding: 8px 12px; resize: vertical; }
 /* "Where I've been" map: past and upcoming trips */
 .map-pin.trip-past { background: var(--c-vacation); color: #fff; }
 .map-pin.trip-next { background: var(--c-personal); color: #fff; }
-.map-pin.trip-manual { background: #fff; color: var(--c-primary); border-color: var(--c-primary); }
+.map-pin.trip-manual { background: #fff; color: #14305c; border-color: #14305c; }
 /* Line of the day's route (drawn by Leaflet) */
 .leaflet-overlay-pane .route-line { stroke: var(--c-primary); stroke-opacity: 0.85; fill: none; }
 .leaflet-overlay-pane .route-line.exact { stroke-opacity: 0.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -351,18 +339,18 @@ textarea.input { height: auto; padding: 8px 12px; resize: vertical; }
 
 @media print {
     /* Always light, with the marker colours (house, numbers…) */
-    :root {
+    :root, :root[data-theme="dark"] {
         --bg: #ffffff;
         --surface: #ffffff;
-        --surface-2: #f4f3ef;
-        --border: #dedad1;
-        --text: #1c1b18;
-        --muted: #6b675f;
-        --c-vacation: #0f766e;
-        --c-primary: #0f766e;
+        --surface-2: #eaf2f6;
+        --border: #b4c6d4;
+        --text: #14305c;
+        --muted: #4a6285;
+        --c-vacation: #1f6b4c;
+        --c-primary: #14305c;
         --c-primary-text: #ffffff;
-        --c-lodging: #c2410c;
-        --c-transport: #2557c4;
+        --c-lodging: #b4530f;
+        --c-transport: #2c5fb0;
         color-scheme: light;
     }
 
@@ -379,23 +367,24 @@ textarea.input { height: auto; padding: 8px 12px; resize: vertical; }
 
 /* ---------- Botões grandes e páginas de autenticação ---------- */
 
-.btn.large { height: 46px; padding: 0 22px; border-radius: 12px; font-size: 1rem; font-weight: 600; }
-.btn.accent { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-accent-text); }
-.btn.accent:hover { background: color-mix(in srgb, var(--c-accent) 88%, black); }
+.btn.large { height: 50px; padding: 0 24px; font-size: 1.1rem; }
 
-.auth-page { display: grid; place-items: center; padding: 48px 16px 64px; }
-.auth-card { width: 100%; max-width: 420px; display: grid; gap: 14px; padding: 28px; }
-.auth-card h1 { font-size: 1.6rem; letter-spacing: -0.02em; color: var(--c-primary); }
+/* No computador, o cartaz ocupa a metade esquerda; no telemóvel é uma faixa por cima */
+.auth-page { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-height: 100%; }
+.auth-page::before { content: ""; height: 190px; background: #f6b419 url("../posters/island.svg") center bottom / cover no-repeat; }
+.auth-card { width: 100%; max-width: 420px; display: grid; gap: 16px; margin: 0 auto; padding: 32px 20px 48px; border: 0; }
 .auth-card p { margin: 0; }
-.auth-card .input { height: 44px; }
-.auth-switch { text-align: center; font-size: 0.9rem; }
-.auth-switch a { color: var(--c-accent); font-weight: 600; }
-.auth-forgot { font-size: 0.9rem; }
-.auth-forgot a { color: var(--c-accent); font-weight: 600; }
-.form-error { margin: 0; padding: 10px 12px; border-radius: 10px; color: var(--c-danger); background: color-mix(in srgb, var(--c-danger) 9%, var(--surface)); font-weight: 500; }
+.auth-card .input { height: 46px; }
+.auth-switch a, .auth-forgot a { font-weight: 600; }
+
+@media (min-width: 900px) {
+    .auth-page { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: calc(100vh - 140px); }
+    .auth-page::before { height: 100%; }
+}
+
+.form-error { margin: 0; padding: 10px 12px; border-radius: var(--radius); color: var(--c-danger); background: color-mix(in srgb, var(--c-danger) 9%, var(--surface)); font-weight: 500; }
 
 /* ---------- Estado vazio e "brevemente" ---------- */
 
-.empty-state { display: grid; justify-items: center; gap: 10px; padding: 40px 20px; text-align: center; }
-.empty-state h2 { font-size: 1.2rem; }
-.empty-state p { margin: 0; max-width: 46ch; color: var(--muted); }
+.empty-state { display: grid; justify-items: start; gap: 10px; padding-bottom: 24px; }
+.empty-state p { margin: 0; max-width: 52ch; color: var(--muted); }

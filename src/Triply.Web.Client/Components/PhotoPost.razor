@@ -3,9 +3,7 @@
 @inject ICalendarApi Api
 @inject IJSRuntime JS
 
-<article class="card photo-post" aria-label="@($"Publicação de {Post.Author.Name}")">
-    <PostHeader Author="Post.Author" IsMine="Post.IsMine" AtUtc="Post.CreatedAtUtc" Href="@($"posts/{Post.Id}")" />
-
+<article class="photo-post" aria-label="@($"Publicação de {Post.Author.Name}")">
     <div class="photos" style="aspect-ratio: @Ratio">
         <div class="photo-strip" @ref="_strip" tabindex="@(Post.Photos.Count > 1 ? 0 : -1)" role="group"
              aria-label="@(Post.Photos.Count == 1 ? "1 fotografia" : $"{Post.Photos.Count} fotografias")">
@@ -33,6 +31,8 @@
         </div>
     </div>
 
+    <PostHeader Author="Post.Author" IsMine="Post.IsMine" AtUtc="Post.CreatedAtUtc" Href="@($"posts/{Post.Id}")" />
+
     <PostReactions Kind="FeedKind.Post" Id="Post.Id" Likes="Post.Likes" LikedByMe="Post.LikedByMe" SavedByMe="Post.SavedByMe" SavedChanged="SavedChanged"
                    CommentCount="Post.CommentCount" LatestComments="Post.LatestComments">
         <Actions>
@@ -54,7 +54,7 @@
             }
             @if (Post.Trip is { } trip)
             {
-                <a class="photo-trip" href="@(trip.IsMine ? $"trips/{trip.Id}/edit?from=feed" : $"trips/{trip.Id}?from=feed")">Viagem: @trip.Title →</a>
+                <a class="photo-trip" href="@(trip.IsMine ? $"trips/{trip.Id}/edit?from=feed" : $"trips/{trip.Id}?from=feed")">Viagem: @trip.Title</a>
             }
         </ChildContent>
     </PostReactions>

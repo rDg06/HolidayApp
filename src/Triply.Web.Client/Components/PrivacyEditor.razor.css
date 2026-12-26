@@ -1,5 +1,4 @@
 .privacy, .privacy-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.privacy h2 { font-size: 1.05rem; }
 .privacy p { margin: 0; }
 .privacy .check { align-items: flex-start; }
 .privacy .check input { flex: none; margin-top: 2px; }

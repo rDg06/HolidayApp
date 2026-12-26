@@ -19,6 +19,9 @@ public interface ITripService
     /// Põe ou troca a fotografia de capa. Podem fazê-lo o dono e quem pode editar. Numa viagem pública
     /// é preciso o email confirmado, como para publicar fotografias.
     /// </summary>
+    /// <summary>Muda a paisagem do cartaz (null: automática). O dono e quem pode editar.</summary>
+    Task<ServiceResult<TripDto>> SetLandscapeAsync(Guid id, Landscape? landscape, CancellationToken ct = default);
+
     Task<ServiceResult<TripDto>> SetCoverAsync(Guid id, byte[] file, CancellationToken ct = default);
 
     /// <summary>Tira a fotografia de capa. Se não houver nenhuma, não faz nada.</summary>

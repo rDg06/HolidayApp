@@ -35,6 +35,12 @@ public sealed class Trip
     /// <summary>A chave da versão pequena da capa. Existe sempre que <see cref="CoverKey"/> existe.</summary>
     public string? CoverThumbnailKey { get; set; }
 
+    /// <summary>
+    /// A paisagem do cartaz que aparece quando não há fotografia de capa. Null: escolhe-a a aplicação,
+    /// pelo destino e pelo país.
+    /// </summary>
+    public Landscape? Landscape { get; set; }
+
     /// <summary>Notas de quem participa: não aparecem a quem só vê a viagem por ser pública.</summary>
     public string? Notes { get; set; }
 

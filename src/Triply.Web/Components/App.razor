@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-PT">
+<html lang="pt-PT" data-theme="@Theme">
 
 <head>
     <meta charset="utf-8" />
@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-    <meta name="theme-color" content="#273D32" />
+    <meta name="theme-color" content="@(Theme is null ? "#eaf2f6" : "#0f2447")" />
     <meta property="og:site_name" content="Triply" />
     <meta property="og:locale" content="pt_PT" />
     <link rel="stylesheet" href="@Assets["css/app.css"]" />
@@ -34,6 +34,9 @@
 @code {
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
+
+    /// <summary>"dark" para quem ligou o fundo escuro nas Definições (js/theme.js); senão, claro.</summary>
+    private string? Theme => HttpContext.Request.Cookies["triply.theme"] == "dark" ? "dark" : null;
 
     /// <summary>
     /// As páginas públicas (início, login, registo) são estáticas: renderizadas no servidor, rápidas

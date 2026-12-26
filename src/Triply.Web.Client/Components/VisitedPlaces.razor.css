@@ -8,7 +8,7 @@
 .visited-year .input { width: 110px; }
 .visited-error { margin: 0; color: var(--c-danger); }
 
-.visited-results { gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; }
+.visited-results { gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); }
 
 .visited-result {
     display: grid;
@@ -16,7 +16,7 @@
     width: 100%;
     padding: 6px 8px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: transparent;
     color: inherit;
     font: inherit;

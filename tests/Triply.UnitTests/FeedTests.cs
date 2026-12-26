@@ -41,7 +41,7 @@ public sealed class FeedTests : BunitContext
         Assert.Contains("3 h", post.QuerySelector(".post-when")!.TextContent);
         Assert.Contains("1 local", post.TextContent);
         Assert.Equal($"trips/{_api.FeedTrips[0].Id}?from=feed", post.QuerySelector(".post-open")!.GetAttribute("href"));
-        Assert.NotNull(post.QuerySelector(".post-map"));
+        Assert.Equal("São Miguel", post.QuerySelector(".poster-name")!.TextContent); // sem capa: o cartaz do destino
     }
 
     [Fact]

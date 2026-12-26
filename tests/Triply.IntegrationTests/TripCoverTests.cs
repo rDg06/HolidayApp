@@ -42,6 +42,36 @@ public sealed class TripCoverTests : IAsyncLifetime
         Directory.Exists(_factory.StoragePath) ? Directory.GetFiles(_factory.StoragePath, "*", SearchOption.AllDirectories) : [];
 
     [Fact]
+    public async Task The_landscape_is_automatic_until_someone_who_can_edit_chooses_one()
+    {
+        async Task<VacationSummaryDto> Card(HttpClient client) =>
+            (await client.GetFromJsonAsync<List<VacationSummaryDto>>("api/trips"))!.Single(t => t.Id == _trip);
+        Task<HttpResponseMessage> Choose(HttpClient client, Landscape? landscape) =>
+            client.PutAsJsonAsync($"api/trips/{_trip}/landscape", new SetLandscapeRequest(landscape));
+
+        await _ana.PutAsJsonAsync($"api/trips/{_trip}", new SaveTripRequest("Verão", new(2027, 8, 2), new(2027, 8, 6), "Açores"));
+        Assert.Equal(Landscape.Island, (await Card(_ana)).Landscape);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Choose(_rui, Landscape.Snow)).StatusCode);
+        await AddRuiAsync(canEdit: false);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Choose(_rui, Landscape.Snow)).StatusCode);
+
+        var version = (await _ana.GetFromJsonAsync<TripDto>($"api/trips/{_trip}"))!.Version;
+        var chosen = await (await Choose(_ana, Landscape.Forest)).Content.ReadFromJsonAsync<TripDto>();
+        Assert.Equal((Landscape.Forest, version), (chosen!.Landscape, chosen.Version)); // não estraga detalhes abertos
+        Assert.Equal(Landscape.Forest, (await Card(_rui)).Landscape);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await _ana.PutAsJsonAsync($"api/trips/{_trip}/landscape", new { landscape = 99 })).StatusCode);
+
+        await PublishAsync();
+        var feed = await _rui.GetFromJsonAsync<FeedPageDto>("api/feed");
+        Assert.Equal(Landscape.Forest, feed!.Items.Single().Trip!.Landscape);
+
+        (await Choose(_ana, null)).EnsureSuccessStatusCode();
+        Assert.Equal(Landscape.Island, (await Card(_ana)).Landscape);
+    }
+
+    [Fact]
     public async Task Only_who_can_see_the_trip_can_open_the_cover()
     {
         var cover = await CoverAsync();

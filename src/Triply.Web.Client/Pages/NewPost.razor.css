@@ -1,10 +1,9 @@
 .new-post { max-width: 620px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
-.new-post h1 { font-size: 1.8rem; letter-spacing: -0.02em; }
 .new-post-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 
 .photo-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
 .photo-grid li { display: grid; gap: 6px; }
-.photo-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--surface-2); }
+.photo-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); background: var(--surface-2); }
 .photo-tools { display: flex; justify-content: space-between; }
 
 .photo-choose { display: grid; justify-items: start; gap: 8px; }

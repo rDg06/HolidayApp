@@ -6,8 +6,8 @@
     height: var(--avatar-size);
     overflow: hidden;
     border-radius: 50%;
-    background: color-mix(in srgb, var(--c-vacation) 18%, var(--surface));
-    color: var(--c-vacation);
+    background: var(--c-sun);
+    color: #14305c;
     font-size: calc(var(--avatar-size) * 0.42);
     font-weight: 700;
 }

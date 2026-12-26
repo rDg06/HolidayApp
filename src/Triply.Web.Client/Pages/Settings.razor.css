@@ -1,5 +1,4 @@
-.settings-page { max-width: 560px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.settings-page h1 { font-size: 1.8rem; }
-.settings-form { display: grid; gap: 18px; padding: 20px; }
+.settings-page { max-width: 560px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.settings-form { display: grid; gap: 18px; }
 .form-actions { display: flex; align-items: center; gap: 12px; }
-.settings-title { margin-top: 12px; font-size: 1.15rem; }
+.settings-title { margin: 12px 0 -20px; font-size: 1.6rem; font-weight: 800; }

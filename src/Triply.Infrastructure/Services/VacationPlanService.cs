@@ -83,7 +83,9 @@ internal sealed class VacationPlanService(
                 peopleCount.GetValueOrDefault(e.Id),
                 e.IsPublic,
                 e.Currency,
-                covers[e.Id]);
+                covers[e.Id],
+                Landscapes.For(e.Landscape, e.Destination ?? e.Title, e.CountryCode),
+                e.CountryCode);
         }).ToList();
     }
 

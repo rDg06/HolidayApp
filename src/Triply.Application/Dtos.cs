@@ -41,6 +41,7 @@ public sealed record YearSummaryDto(
 /// <summary>Os dados de uma viagem, como quem pede a vê.</summary>
 /// <param name="Notes">Só para quem participa: vem a null para quem a vê por ser pública.</param>
 /// <param name="Version">Muda sempre que os dados são guardados (0 = nunca mudaram).</param>
+/// <param name="Landscape">A paisagem que alguém escolheu para o cartaz, ou null se for automática.</param>
 public sealed record TripDto(
     Guid Id,
     string Title,
@@ -53,7 +54,11 @@ public sealed record TripDto(
     string? Notes,
     TripRole Role,
     long Version,
-    CoverDto? Cover = null);
+    CoverDto? Cover = null,
+    Landscape? Landscape = null);
+
+/// <summary>Escolher a paisagem do cartaz. Null: volta a ser automática.</summary>
+public sealed record SetLandscapeRequest(Landscape? Landscape);
 
 /// <summary>A fotografia de capa de uma viagem: a versão grande e a pequena.</summary>
 public sealed record CoverDto(string Url, string ThumbnailUrl);
@@ -384,7 +389,9 @@ public sealed record VacationSummaryDto(
     int People = 0,
     bool IsPublic = false,
     string Currency = Currencies.Default,
-    CoverDto? Cover = null)
+    CoverDto? Cover = null,
+    Landscape Landscape = Landscape.Countryside,
+    string? CountryCode = null)
 {
     /// <summary>Someone else's trip that I was added to.</summary>
     public bool IsShared => Role is TripRole.Editor or TripRole.Viewer;
@@ -528,7 +535,9 @@ public sealed record FeedTripDto(
     int CommentCount,
     IReadOnlyList<CommentDto> LatestComments,
     bool SavedByMe = false,
-    CoverDto? Cover = null)
+    CoverDto? Cover = null,
+    Landscape Landscape = Landscape.Countryside,
+    string? CountryCode = null)
 {
     /// <summary>Places to visit (the numbered ones).</summary>
     public int VisitCount => Places.Count(p => p.IsVisit);

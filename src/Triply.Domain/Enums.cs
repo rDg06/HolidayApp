@@ -95,3 +95,17 @@ public enum TripRole
     /// <summary>Created the trip: everything (dates, people, public or private, delete).</summary>
     Owner = 4,
 }
+
+/// <summary>A paisagem desenhada no cartaz de uma viagem sem fotografia de capa.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<Landscape>))]
+public enum Landscape
+{
+    Island,
+    Mountain,
+    City,
+    Desert,
+    Beach,
+    Snow,
+    Forest,
+    Countryside
+}

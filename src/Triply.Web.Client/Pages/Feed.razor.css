@@ -1,12 +1,10 @@
-.feed-page { max-width: 620px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.feed-page { max-width: 540px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 .feed-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.feed-header h1 { font-size: 1.8rem; letter-spacing: -0.02em; }
 .feed-header p { margin: 4px 0 0; }
 
-.feed-requests { color: var(--c-primary); font-weight: 600; text-decoration: none; }
-.feed-requests:hover { text-decoration: underline; }
+.feed-requests { font-weight: 600; }
 
-.feed-views { display: flex; border-bottom: 1px solid var(--border); }
-.feed-view { flex: 1; padding: 10px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; text-align: center; text-decoration: none; }
+.feed-views { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.feed-view { border-bottom: 3px solid transparent; color: var(--muted); font-size: 1.1rem; font-weight: 500; text-decoration: none; }
 .feed-view:hover { color: var(--text); }
-.feed-view[aria-current] { border-color: var(--c-primary); color: var(--text); }
+.feed-view[aria-current] { border-color: var(--c-sun); color: var(--text); font-weight: 700; }

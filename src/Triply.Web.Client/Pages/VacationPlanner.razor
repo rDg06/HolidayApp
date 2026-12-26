@@ -26,6 +26,8 @@
     else
     {
         <header class="plan-header">
+            <TripPoster Cover="_trip.Cover" Landscape="Landscapes.For(_trip.Landscape, _trip.Destination ?? _trip.Title, _trip.CountryCode)" Title="@_trip.Title"
+                        Destination="@_trip.Destination" CountryCode="@_trip.CountryCode" Decorative="true" Class="plan-poster" />
             <div class="plan-title">
                 <h1>@_trip.Title</h1>
                 <p class="muted">
@@ -36,7 +38,7 @@
                     }
                     @if (_today >= _trip.StartDate && _today <= _trip.EndDate)
                     {
-                        <span class="tag travelling">Em viagem · dia @(_today.DayNumber - _trip.StartDate.DayNumber + 1)</span>
+                        <span class="tag travelling">Em viagem, dia @(_today.DayNumber - _trip.StartDate.DayNumber + 1)</span>
                     }
                     @if (_sharing is { IsOwner: false })
                     {
@@ -74,7 +76,7 @@
         @if (_showDetails)
         {
             <div id="trip-details" class="trip-details">
-                <TripCover Trip="_trip" OnChanged="cover => _trip = _trip with { Cover = cover }" />
+                <TripCover Trip="_trip" OnChanged="trip => _trip = _trip with { Cover = trip.Cover, Landscape = trip.Landscape }" />
                 <TripForm @ref="_form" Trip="_trip" BeforeSave="SavePlanFirstAsync" OnSaved="DetailsSavedAsync" OnDeleted="Left" OnCancel="ToggleDetailsAsync" />
             </div>
         }

@@ -1,9 +1,9 @@
-.profile-page { max-width: 620px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.profile-page { max-width: 540px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
 
 .profile-card { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 
 .profile-who { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
-.profile-who h1 { font-size: 1.5rem; letter-spacing: -0.02em; }
+.profile-who h1 { font-size: 2rem; line-height: 1.05; }
 .profile-who p { margin: 2px 0 0; }
 
 /* As mudanças de linha da biografia ficam como a pessoa as escreveu */
@@ -13,5 +13,3 @@
 
 .profile-facts a { color: inherit; font-weight: 600; text-decoration: none; }
 .profile-facts a:hover { text-decoration: underline; }
-
-.tag.muted-tag { background: var(--surface-2); color: var(--muted); }

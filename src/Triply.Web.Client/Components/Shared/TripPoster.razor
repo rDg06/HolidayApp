@@ -1,0 +1,49 @@
+@* O cartaz de uma viagem: a fotografia de capa ou, sem ela, a paisagem com o nome do destino *@
+@if (Cover is not null)
+{
+    <span class="poster photo @Class"><img src="@(Large ? Cover.Url : Cover.ThumbnailUrl)" alt="@(Decorative ? "" : $"Capa de {Title}")" loading="lazy" /></span>
+}
+else
+{
+    var info = Landscapes.InfoOf(Landscape);
+    <span class="poster drawn @(info.DarkText ? "dark-text" : null) @Class" aria-hidden="true">
+        <img src="posters/@info.File" alt="" />
+        <span class="poster-name" style="font-size: @NameSize">@Name</span>
+    </span>
+}
+
+@code {
+    [Parameter] public CoverDto? Cover { get; set; }
+    [Parameter] public Landscape Landscape { get; set; } = Landscape.Countryside;
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Destination { get; set; }
+    [Parameter] public string? CountryCode { get; set; }
+
+    /// <summary>Usa a versão grande da fotografia.</summary>
+    [Parameter] public bool Large { get; set; }
+
+    /// <summary>O título da viagem já está escrito ao lado: a fotografia não precisa de descrição.</summary>
+    [Parameter] public bool Decorative { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    private string Name => Landscapes.PosterName(Destination, CountryCode, Title);
+
+    /// <summary>
+    /// O tamanho da letra, em percentagem da largura do cartaz: a palavra mais comprida cabe sempre
+    /// numa linha, e um nome comprido não passa de três ou quatro linhas.
+    /// </summary>
+    private string NameSize
+    {
+        get
+        {
+            var longest = Name.Split(' ', '-').Max(word => word.Length);
+            var size = Math.Min(20, 88 / (0.74 * Math.Max(longest, 1)));
+            if (Name.Length > 9)
+                size = Math.Min(size, 15);
+            if (Name.Length > 24)
+                size = Math.Min(size, 9);
+            return $"{size.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}cqw";
+        }
+    }
+}

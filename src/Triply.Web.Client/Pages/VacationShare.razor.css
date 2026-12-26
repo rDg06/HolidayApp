@@ -15,33 +15,35 @@
 
 /* The document: white paper in dark mode too, the same as the PDF output */
 .share-doc {
-    --text: #1c1b18;
-    --muted: #6b675f;
-    --border: #e5e2da;
+    --text: #14305c;
+    --muted: #4a6285;
+    --border: #b4c6d4;
+    --c-primary: #14305c;
+    --c-primary-text: #ffffff;
+    --c-vacation: #1f6b4c;
     display: grid;
     gap: 22px;
     padding: 32px;
-    border-radius: var(--radius);
     background: #fff;
     color: var(--text);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.08);
     color-scheme: light;
 }
 
-.share-cover { display: block; width: 100%; height: clamp(180px, 40vw, 320px); object-fit: cover; border-radius: 12px; }
-.share-header h1 { font-size: 1.9rem; letter-spacing: -0.02em; }
+.share-cover { display: block; width: 100%; height: clamp(180px, 40vw, 320px); object-fit: cover; }
+/* Sem capa, o cartaz fica ao lado do nome da viagem */
+.share-header { display: flow-root; }
+.share-header ::deep .share-poster { float: right; width: clamp(110px, 28%, 190px); margin: 0 0 8px 24px; }
+.share-header h1 { font-size: 2.6rem; line-height: 1; overflow-wrap: anywhere; }
 .share-header p { margin: 6px 0 0; color: var(--muted); }
 
 .share-section { display: grid; gap: 10px; break-inside: avoid-page; }
-.share-section h2 { font-size: 1.15rem; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.share-section h2 { padding-top: 10px; border-top: 2px solid var(--text); }
 
 .share-map {
     height: 340px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
     overflow: hidden;
     isolation: isolate;
-    background: #eef0ec;
+    background: #d8e5ed;
     break-inside: avoid;
 }
 
@@ -56,14 +58,11 @@
 .share-items { gap: 6px; font-size: 0.92rem; }
 .share-items .tag { flex: none; }
 
-.share-days { gap: 12px; }
+.share-days { gap: 20px; }
 
 .share-day {
     display: grid;
     gap: 8px;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
     break-inside: avoid;
 }
 
@@ -91,7 +90,7 @@
 
 @media print {
     .share-page { max-width: none; gap: 0; }
-    .share-doc { padding: 0; border-radius: 0; box-shadow: none; }
+    .share-doc { padding: 0; }
     .share-map { height: 300px; }
 }
 

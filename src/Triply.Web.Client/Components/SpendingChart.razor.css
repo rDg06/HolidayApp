@@ -29,7 +29,7 @@
 }
 
 /* 2px of the surface colour between slices */
-path.donut-slice { fill: var(--cat); stroke: var(--surface); stroke-width: 2; stroke-linejoin: round; }
+path.donut-slice { fill: var(--cat); stroke: var(--bg); stroke-width: 2; stroke-linejoin: round; }
 circle.donut-slice { stroke: var(--cat); }
 .donut-slice { cursor: pointer; transition: opacity 0.15s; }
 .donut-slice.dim { opacity: 0.3; }
