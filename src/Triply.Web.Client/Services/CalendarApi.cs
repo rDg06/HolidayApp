@@ -14,9 +14,6 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
     public Task<YearSummaryDto> GetSummaryAsync(int year, CancellationToken ct = default) =>
         GetAsync<YearSummaryDto>($"api/calendar/{year}/summary", ct);
 
-    public Task<CalendarEventDto> GetEventAsync(Guid id, CancellationToken ct = default) =>
-        GetAsync<CalendarEventDto>($"api/events/{id}", ct);
-
     public Task<CalendarEventDto> CreateEventAsync(SaveCalendarEventRequest request, CancellationToken ct = default) =>
         SendAsync<SaveCalendarEventRequest, CalendarEventDto>(HttpMethod.Post, "api/events", request, ct);
 
@@ -29,14 +26,29 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
         await EnsureSuccessAsync(response, ct);
     }
 
+    public Task<TripDto> GetTripAsync(Guid id, CancellationToken ct = default) =>
+        GetAsync<TripDto>($"api/trips/{id}", ct);
+
+    public Task<TripDto> CreateTripAsync(SaveTripRequest request, CancellationToken ct = default) =>
+        SendAsync<SaveTripRequest, TripDto>(HttpMethod.Post, "api/trips", request, ct);
+
+    public Task<TripDto> UpdateTripAsync(Guid id, SaveTripRequest request, CancellationToken ct = default) =>
+        SendAsync<SaveTripRequest, TripDto>(HttpMethod.Put, $"api/trips/{id}", request, ct);
+
+    public async Task DeleteTripAsync(Guid id, CancellationToken ct = default)
+    {
+        using var response = await http.DeleteAsync($"api/trips/{id}", ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
     public async Task<IReadOnlyList<VacationSummaryDto>> GetVacationsAsync(CancellationToken ct = default) =>
-        await GetAsync<List<VacationSummaryDto>>("api/vacations", ct);
+        await GetAsync<List<VacationSummaryDto>>("api/trips", ct);
 
-    public Task<VacationPlanDto> GetPlanAsync(Guid eventId, CancellationToken ct = default) =>
-        GetAsync<VacationPlanDto>($"api/events/{eventId}/plan", ct);
+    public Task<VacationPlanDto> GetPlanAsync(Guid tripId, CancellationToken ct = default) =>
+        GetAsync<VacationPlanDto>($"api/trips/{tripId}/plan", ct);
 
-    public Task<VacationPlanDto> SavePlanAsync(Guid eventId, VacationPlanDto plan, CancellationToken ct = default) =>
-        SendAsync<VacationPlanDto, VacationPlanDto>(HttpMethod.Put, $"api/events/{eventId}/plan", plan, ct);
+    public Task<VacationPlanDto> SavePlanAsync(Guid tripId, VacationPlanDto plan, CancellationToken ct = default) =>
+        SendAsync<VacationPlanDto, VacationPlanDto>(HttpMethod.Put, $"api/trips/{tripId}/plan", plan, ct);
 
     public Task<UserSettingsDto> GetSettingsAsync(CancellationToken ct = default) =>
         GetAsync<UserSettingsDto>("api/settings", ct);
@@ -68,22 +80,22 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
     public Task<AccountDto> ChangeUsernameAsync(string username, CancellationToken ct = default) =>
         SendAsync<ChangeUsernameRequest, AccountDto>(HttpMethod.Put, "api/me/username", new ChangeUsernameRequest(username), ct);
 
-    public Task<TripSharingDto> GetSharingAsync(Guid eventId, CancellationToken ct = default) =>
-        GetAsync<TripSharingDto>($"api/events/{eventId}/sharing", ct);
+    public Task<TripSharingDto> GetSharingAsync(Guid tripId, CancellationToken ct = default) =>
+        GetAsync<TripSharingDto>($"api/trips/{tripId}/sharing", ct);
 
-    public Task<TripSharingDto> SetTripPublicAsync(Guid eventId, bool isPublic, CancellationToken ct = default) =>
-        SendAsync<SetTripVisibilityRequest, TripSharingDto>(HttpMethod.Put, $"api/events/{eventId}/sharing", new SetTripVisibilityRequest(isPublic), ct);
+    public Task<TripSharingDto> SetTripPublicAsync(Guid tripId, bool isPublic, CancellationToken ct = default) =>
+        SendAsync<SetTripVisibilityRequest, TripSharingDto>(HttpMethod.Put, $"api/trips/{tripId}/sharing", new SetTripVisibilityRequest(isPublic), ct);
 
-    public Task<TripSharingDto> AddTripMemberAsync(Guid eventId, string person, bool canEdit, CancellationToken ct = default) =>
-        SendAsync<AddTripMemberRequest, TripSharingDto>(HttpMethod.Post, $"api/events/{eventId}/sharing/members", new AddTripMemberRequest(person, canEdit), ct);
+    public Task<TripSharingDto> AddTripMemberAsync(Guid tripId, string person, bool canEdit, CancellationToken ct = default) =>
+        SendAsync<AddTripMemberRequest, TripSharingDto>(HttpMethod.Post, $"api/trips/{tripId}/sharing/members", new AddTripMemberRequest(person, canEdit), ct);
 
-    public Task<TripSharingDto> SetTripMemberAsync(Guid eventId, string username, bool canEdit, CancellationToken ct = default) =>
+    public Task<TripSharingDto> SetTripMemberAsync(Guid tripId, string username, bool canEdit, CancellationToken ct = default) =>
         SendAsync<SetTripMemberRequest, TripSharingDto>(HttpMethod.Put,
-            $"api/events/{eventId}/sharing/members/{Uri.EscapeDataString(username)}", new SetTripMemberRequest(canEdit), ct);
+            $"api/trips/{tripId}/sharing/members/{Uri.EscapeDataString(username)}", new SetTripMemberRequest(canEdit), ct);
 
-    public async Task RemoveTripMemberAsync(Guid eventId, string username, CancellationToken ct = default)
+    public async Task RemoveTripMemberAsync(Guid tripId, string username, CancellationToken ct = default)
     {
-        using var response = await http.DeleteAsync($"api/events/{eventId}/sharing/members/{Uri.EscapeDataString(username)}", ct);
+        using var response = await http.DeleteAsync($"api/trips/{tripId}/sharing/members/{Uri.EscapeDataString(username)}", ct);
         await EnsureSuccessAsync(response, ct);
     }
 
@@ -148,7 +160,7 @@ public sealed class CalendarApi(HttpClient http) : ICalendarApi
     }
 
     /// <summary>As viagens e as publicações têm as mesmas rotas para gostos e comentários.</summary>
-    private static string FeedUrl(FeedKind kind, Guid id) => kind == FeedKind.Post ? $"api/posts/{id}" : $"api/events/{id}";
+    private static string FeedUrl(FeedKind kind, Guid id) => kind == FeedKind.Post ? $"api/posts/{id}" : $"api/trips/{id}";
 
     public Task<FeedPageDto> GetSavedAsync(int skip, CancellationToken ct = default) =>
         GetAsync<FeedPageDto>($"api/saved?skip={skip}", ct);

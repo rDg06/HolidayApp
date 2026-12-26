@@ -30,13 +30,13 @@ public sealed class VacationPlannerTests : BunitContext
         cut.Find("[role=tab][aria-selected=true]").TextContent;
 
     [Fact]
-    public void Opens_on_the_Places_tab_with_the_destination_and_the_map()
+    public void Opens_on_the_Places_tab_with_the_map_and_the_destination_in_the_header()
     {
         var cut = RenderPlanner();
 
         Assert.Contains("Locais", SelectedTab(cut));
         Assert.NotEmpty(cut.FindAll(".place-map"));
-        Assert.Equal("Roma", cut.Find("input[placeholder^='ex.: Algarve']").GetAttribute("value"));
+        Assert.Contains("Roma, Itália", cut.Find(".plan-title").TextContent);
         Assert.Empty(cut.FindAll(".booking-list"));
     }
 

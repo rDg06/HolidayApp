@@ -30,7 +30,7 @@ public sealed class SavedTests : IAsyncLifetime
     }
 
     private static async Task VisibilityAsync(HttpClient client, Guid trip, bool isPublic) =>
-        (await client.PutAsJsonAsync($"api/events/{trip}/sharing", new SetTripVisibilityRequest(isPublic))).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"api/trips/{trip}/sharing", new SetTripVisibilityRequest(isPublic))).EnsureSuccessStatusCode();
 
     private static async Task<Guid> PostAsync(HttpClient client, string caption)
     {
@@ -53,9 +53,9 @@ public sealed class SavedTests : IAsyncLifetime
         var trip = await TripAsync(_ana, "Açores");
         await TripAsync(_ana, "Roma");
 
-        Assert.Equal(HttpStatusCode.NoContent, await SaveAsync(_rui, $"events/{trip}"));
+        Assert.Equal(HttpStatusCode.NoContent, await SaveAsync(_rui, $"trips/{trip}"));
         Assert.Equal(HttpStatusCode.NoContent, await SaveAsync(_rui, $"posts/{post}"));
-        Assert.Equal(HttpStatusCode.NoContent, await SaveAsync(_rui, $"events/{trip}")); // repetir não muda a ordem
+        Assert.Equal(HttpStatusCode.NoContent, await SaveAsync(_rui, $"trips/{trip}")); // repetir não muda a ordem
 
         Assert.Equal(["Praia", "Açores"], await SavedAsync(_rui));
         Assert.Equal(["Açores"], await SavedAsync(_rui, skip: 1));
@@ -66,7 +66,7 @@ public sealed class SavedTests : IAsyncLifetime
         Assert.Equal("False True True", await Marks(_rui)); // Roma, Açores, Praia
         Assert.Equal("False False False", await Marks(_ana));
 
-        await _rui.DeleteAsync($"api/events/{trip}/save");
+        await _rui.DeleteAsync($"api/trips/{trip}/save");
         await _rui.DeleteAsync($"api/posts/{post}/save");
         Assert.Empty(await SavedAsync(_rui));
     }
@@ -76,7 +76,7 @@ public sealed class SavedTests : IAsyncLifetime
     {
         var trip = await TripAsync(_ana, "Açores");
         var post = await PostAsync(_ana, "Praia");
-        await SaveAsync(_rui, $"events/{trip}");
+        await SaveAsync(_rui, $"trips/{trip}");
         await SaveAsync(_rui, $"posts/{post}");
 
         await VisibilityAsync(_ana, trip, false);
@@ -102,14 +102,14 @@ public sealed class SavedTests : IAsyncLifetime
     {
         var trip = await TripAsync(_ana, "Segredo", isPublic: false);
 
-        Assert.Equal(HttpStatusCode.NotFound, await SaveAsync(_rui, $"events/{trip}"));
+        Assert.Equal(HttpStatusCode.NotFound, await SaveAsync(_rui, $"trips/{trip}"));
         Assert.Equal(HttpStatusCode.NotFound, await SaveAsync(_rui, $"posts/{Guid.NewGuid()}"));
-        Assert.Equal(HttpStatusCode.Unauthorized, await SaveAsync(_factory.Browser(), $"events/{trip}"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SaveAsync(_factory.Browser(), $"trips/{trip}"));
         Assert.Equal(HttpStatusCode.Unauthorized, (await _factory.Browser().GetAsync("api/saved")).StatusCode);
 
         // Uma viagem privada em que participo, sim
-        await _ana.PostAsJsonAsync($"api/events/{trip}/sharing/members", new AddTripMemberRequest("rui", false));
-        Assert.Equal(HttpStatusCode.NoContent, await SaveAsync(_rui, $"events/{trip}"));
+        await _ana.PostAsJsonAsync($"api/trips/{trip}/sharing/members", new AddTripMemberRequest("rui", false));
+        Assert.Equal(HttpStatusCode.NoContent, await SaveAsync(_rui, $"trips/{trip}"));
         Assert.Equal(["Segredo"], await SavedAsync(_rui));
     }
 
@@ -119,7 +119,7 @@ public sealed class SavedTests : IAsyncLifetime
         var trip = await TripAsync(_ana, "Açores");
         var post = await PostAsync(_ana, "Praia");
 
-        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => SaveAsync(_rui, i % 2 == 0 ? $"events/{trip}" : $"posts/{post}")));
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => SaveAsync(_rui, i % 2 == 0 ? $"trips/{trip}" : $"posts/{post}")));
         Assert.All(results, r => Assert.Equal(HttpStatusCode.NoContent, r));
         Assert.Equal(2, (await SavedAsync(_rui)).Length);
 

@@ -1,18 +1,18 @@
 namespace Triply.Domain.Entities;
 
 /// <summary>
-/// Plan for a vacation (one per entry). The content — destination, bookings,
-/// day-by-day plan, tasks and budget — is stored as a JSON document,
-/// so adding fields to the plan does not require table changes.
+/// O plano de uma viagem (um por viagem): reservas, locais, dias, tarefas e despesas, num documento
+/// JSON. Estas partes passam a tabelas próprias ao longo da fase 4 e da fase 5.
 /// </summary>
 public sealed class VacationPlan
 {
-    /// <summary>Entry this plan belongs to (also the key).</summary>
-    public Guid EventId { get; set; }
+    /// <summary>A viagem a que pertence (também é a chave).</summary>
+    public Guid TripId { get; set; }
 
+    /// <summary>O dono da viagem.</summary>
     public Guid UserId { get; set; }
 
-    /// <summary>JSON with the <c>VacationPlanDto</c>.</summary>
+    /// <summary>JSON com o <c>VacationPlanDto</c>.</summary>
     public required string Content { get; set; }
 
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;

@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Triply.Application;
 
-/// <summary>Calendar entry returned by the API.</summary>
+/// <summary>Uma entrada do calendário. As viagens aparecem como férias (<see cref="EventType.Vacation"/>).</summary>
 public sealed record CalendarEventDto(
     Guid Id,
     string Title,
@@ -11,7 +11,7 @@ public sealed record CalendarEventDto(
     EventType Type,
     string? Notes);
 
-/// <summary>Request to create or update a calendar entry.</summary>
+/// <summary>Criar ou mudar uma entrada do calendário. Do tipo "férias", cria ou muda uma viagem.</summary>
 public sealed record SaveCalendarEventRequest(
     string Title,
     DateOnly StartDate,
@@ -38,13 +38,44 @@ public sealed record YearSummaryDto(
     int RemainingVacationDays,
     IReadOnlyList<BridgeSuggestionDto> Bridges);
 
+/// <summary>Os dados de uma viagem, como quem pede a vê.</summary>
+/// <param name="Notes">Só para quem participa: vem a null para quem a vê por ser pública.</param>
+/// <param name="Version">Muda sempre que os dados são guardados (0 = nunca mudaram).</param>
+public sealed record TripDto(
+    Guid Id,
+    string Title,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    string? Destination,
+    string? CountryCode,
+    string Currency,
+    string? Description,
+    string? Notes,
+    TripRole Role,
+    long Version);
+
+/// <summary>Criar uma viagem ou mudar os dados dela.</summary>
+/// <param name="Version">
+/// A versão que foi aberta: se já não for a atual, alguém guardou entretanto e o pedido é recusado.
+/// Sem versão, guarda sempre.
+/// </param>
+public sealed record SaveTripRequest(
+    string Title,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    string? Destination = null,
+    string? CountryCode = null,
+    string Currency = Currencies.Default,
+    string? Description = null,
+    string? Notes = null,
+    long? Version = null);
+
 /// <summary>
-/// Plan for a vacation: destination, bookings, day-by-day plan, tasks and budget.
-/// Mutable classes so the page can edit the fields directly.
+/// O plano de uma viagem: reservas, dias, tarefas, despesas e locais. São classes mutáveis para a
+/// página poder editar os campos diretamente.
 /// </summary>
 public sealed class VacationPlanDto
 {
-    public string? Destination { get; set; }
     public List<PlanBookingDto> Bookings { get; set; } = [];
     public List<PlanDayDto> Days { get; set; } = [];
     public List<PlanTaskDto> Tasks { get; set; } = [];
@@ -157,7 +188,7 @@ public sealed class PlanBookingDto
     public string? Url { get; set; }
     public string? Notes { get; set; }
 
-    /// <summary>Booking cost (€). Counted in the budget automatically.</summary>
+    /// <summary>Custo da reserva, na moeda da viagem. Conta no orçamento automaticamente.</summary>
     public decimal? Cost { get; set; }
 
     /// <summary>Budget category where this booking's cost is counted.</summary>
@@ -191,7 +222,7 @@ public sealed class PlanExpenseDto
     public decimal? Actual { get; set; }
 }
 
-/// <summary>Summary of a vacation for the "Vacations" page (every vacation, from every year).</summary>
+/// <summary>Resumo de uma viagem, para a página "As minhas viagens" (todas, de todos os anos).</summary>
 public sealed record VacationSummaryDto(
     Guid Id,
     string Title,
@@ -210,7 +241,8 @@ public sealed record VacationSummaryDto(
     TripRole Role = TripRole.Owner,
     PersonDto? Owner = null,
     int People = 0,
-    bool IsPublic = false)
+    bool IsPublic = false,
+    string Currency = Currencies.Default)
 {
     /// <summary>Someone else's trip that I was added to.</summary>
     public bool IsShared => Role is TripRole.Editor or TripRole.Viewer;

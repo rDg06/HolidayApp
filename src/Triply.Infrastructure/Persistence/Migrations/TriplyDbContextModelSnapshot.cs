@@ -183,15 +183,9 @@ namespace Triply.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date");
 
-                    b.Property<bool>("IsPublic")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
-
-                    b.Property<DateTime?>("PublishedAtUtc")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
@@ -214,13 +208,13 @@ namespace Triply.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("IsPublic", "PublishedAtUtc");
-
                     b.HasIndex("UserId", "StartDate", "EndDate");
 
                     b.ToTable("Events", null, t =>
                         {
                             t.HasCheckConstraint("CK_Events_Dates", "\"EndDate\" >= \"StartDate\"");
+
+                            t.HasCheckConstraint("CK_Events_NotATrip", "\"Type\" <> 'Vacation'");
                         });
                 });
 
@@ -261,7 +255,7 @@ namespace Triply.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid?>("EventId")
+                    b.Property<Guid?>("TripId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("UserId")
@@ -271,7 +265,7 @@ namespace Triply.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedAtUtc");
 
-                    b.HasIndex("EventId");
+                    b.HasIndex("TripId");
 
                     b.HasIndex("UserId", "CreatedAtUtc");
 
@@ -398,17 +392,84 @@ namespace Triply.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("EventId")
+                    b.Property<Guid>("TripId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("UserId", "EventId");
+                    b.HasKey("UserId", "TripId");
 
-                    b.HasIndex("EventId");
+                    b.HasIndex("TripId");
 
                     b.ToTable("SavedTrips", (string)null);
+                });
+
+            modelBuilder.Entity("Triply.Domain.Entities.Trip", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("character(2)")
+                        .IsFixedLength();
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .IsFixedLength();
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Destination")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsPublic")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("PublishedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsPublic", "PublishedAtUtc");
+
+                    b.HasIndex("UserId", "StartDate", "EndDate");
+
+                    b.ToTable("Trips", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Trips_Dates", "\"EndDate\" >= \"StartDate\"");
+                        });
                 });
 
             modelBuilder.Entity("Triply.Domain.Entities.TripComment", b =>
@@ -420,13 +481,13 @@ namespace Triply.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("EventId")
-                        .HasColumnType("uuid");
-
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
@@ -435,14 +496,14 @@ namespace Triply.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.HasIndex("EventId", "CreatedAtUtc");
+                    b.HasIndex("TripId", "CreatedAtUtc");
 
                     b.ToTable("TripComments", (string)null);
                 });
 
             modelBuilder.Entity("Triply.Domain.Entities.TripLike", b =>
                 {
-                    b.Property<Guid>("EventId")
+                    b.Property<Guid>("TripId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("UserId")
@@ -451,7 +512,7 @@ namespace Triply.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("EventId", "UserId");
+                    b.HasKey("TripId", "UserId");
 
                     b.HasIndex("UserId");
 
@@ -460,7 +521,7 @@ namespace Triply.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Triply.Domain.Entities.TripMember", b =>
                 {
-                    b.Property<Guid>("EventId")
+                    b.Property<Guid>("TripId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("UserId")
@@ -472,7 +533,7 @@ namespace Triply.Infrastructure.Persistence.Migrations
                     b.Property<bool>("CanEdit")
                         .HasColumnType("boolean");
 
-                    b.HasKey("EventId", "UserId");
+                    b.HasKey("TripId", "UserId");
 
                     b.HasIndex("UserId");
 
@@ -507,7 +568,7 @@ namespace Triply.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Triply.Domain.Entities.VacationPlan", b =>
                 {
-                    b.Property<Guid>("EventId")
+                    b.Property<Guid>("TripId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Content")
@@ -520,7 +581,7 @@ namespace Triply.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
-                    b.HasKey("EventId");
+                    b.HasKey("TripId");
 
                     b.HasIndex("UserId");
 
@@ -737,9 +798,9 @@ namespace Triply.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Triply.Domain.Entities.Post", b =>
                 {
-                    b.HasOne("Triply.Domain.Entities.CalendarEvent", null)
+                    b.HasOne("Triply.Domain.Entities.Trip", null)
                         .WithMany()
-                        .HasForeignKey("EventId")
+                        .HasForeignKey("TripId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Triply.Infrastructure.Identity.AppUser", null)
@@ -810,9 +871,9 @@ namespace Triply.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Triply.Domain.Entities.SavedTrip", b =>
                 {
-                    b.HasOne("Triply.Domain.Entities.CalendarEvent", null)
+                    b.HasOne("Triply.Domain.Entities.Trip", null)
                         .WithMany()
-                        .HasForeignKey("EventId")
+                        .HasForeignKey("TripId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -823,11 +884,20 @@ namespace Triply.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Triply.Domain.Entities.Trip", b =>
+                {
+                    b.HasOne("Triply.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Triply.Domain.Entities.TripComment", b =>
                 {
-                    b.HasOne("Triply.Domain.Entities.CalendarEvent", null)
+                    b.HasOne("Triply.Domain.Entities.Trip", null)
                         .WithMany()
-                        .HasForeignKey("EventId")
+                        .HasForeignKey("TripId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -840,9 +910,9 @@ namespace Triply.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Triply.Domain.Entities.TripLike", b =>
                 {
-                    b.HasOne("Triply.Domain.Entities.CalendarEvent", null)
+                    b.HasOne("Triply.Domain.Entities.Trip", null)
                         .WithMany()
-                        .HasForeignKey("EventId")
+                        .HasForeignKey("TripId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -855,9 +925,9 @@ namespace Triply.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Triply.Domain.Entities.TripMember", b =>
                 {
-                    b.HasOne("Triply.Domain.Entities.CalendarEvent", null)
+                    b.HasOne("Triply.Domain.Entities.Trip", null)
                         .WithMany()
-                        .HasForeignKey("EventId")
+                        .HasForeignKey("TripId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -879,9 +949,9 @@ namespace Triply.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Triply.Domain.Entities.VacationPlan", b =>
                 {
-                    b.HasOne("Triply.Domain.Entities.CalendarEvent", null)
+                    b.HasOne("Triply.Domain.Entities.Trip", null)
                         .WithOne()
-                        .HasForeignKey("Triply.Domain.Entities.VacationPlan", "EventId")
+                        .HasForeignKey("Triply.Domain.Entities.VacationPlan", "TripId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

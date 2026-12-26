@@ -35,7 +35,11 @@ internal sealed class CalendarEventConfiguration : IEntityTypeConfiguration<Cale
 {
     public void Configure(EntityTypeBuilder<CalendarEvent> builder)
     {
-        builder.ToTable("Events", t => t.HasCheckConstraint("CK_Events_Dates", "\"EndDate\" >= \"StartDate\""));
+        builder.ToTable("Events", t =>
+        {
+            t.HasCheckConstraint("CK_Events_Dates", "\"EndDate\" >= \"StartDate\"");
+            t.HasCheckConstraint("CK_Events_NotATrip", "\"Type\" <> 'Vacation'"); // as férias estão em Trips
+        });
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.Title).IsRequired().HasMaxLength(CalendarEventValidator.TitleMaxLength);
@@ -46,9 +50,30 @@ internal sealed class CalendarEventConfiguration : IEntityTypeConfiguration<Cale
 
         // Consulta típica: as entradas deste utilizador neste intervalo de datas
         builder.HasIndex(e => new { e.UserId, e.StartDate, e.EndDate });
+    }
+}
+
+internal sealed class TripConfiguration : IEntityTypeConfiguration<Trip>
+{
+    public void Configure(EntityTypeBuilder<Trip> builder)
+    {
+        builder.ToTable("Trips", t => t.HasCheckConstraint("CK_Trips_Dates", "\"EndDate\" >= \"StartDate\""));
+        builder.HasKey(t => t.Id);
+
+        builder.Property(t => t.Title).IsRequired().HasMaxLength(CalendarEventValidator.TitleMaxLength);
+        builder.Property(t => t.Destination).HasMaxLength(TripValidator.DestinationMaxLength);
+        builder.Property(t => t.CountryCode).HasMaxLength(2).IsFixedLength();
+        builder.Property(t => t.Currency).IsRequired().HasMaxLength(3).IsFixedLength();
+        builder.Property(t => t.Description).HasMaxLength(TripValidator.DescriptionMaxLength);
+        builder.Property(t => t.Notes).HasMaxLength(CalendarEventValidator.NotesMaxLength);
+
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+
+        // O calendário e "As minhas viagens"
+        builder.HasIndex(t => new { t.UserId, t.StartDate, t.EndDate });
 
         // O feed: viagens públicas de toda a gente, das mais recentes para as mais antigas
-        builder.HasIndex(e => new { e.IsPublic, e.PublishedAtUtc });
+        builder.HasIndex(t => new { t.IsPublic, t.PublishedAtUtc });
     }
 }
 
@@ -57,15 +82,15 @@ internal sealed class VacationPlanConfiguration : IEntityTypeConfiguration<Vacat
     public void Configure(EntityTypeBuilder<VacationPlan> builder)
     {
         builder.ToTable("VacationPlans");
-        builder.HasKey(p => p.EventId);
+        builder.HasKey(p => p.TripId);
 
         // O plano é um documento JSON (jsonb no PostgreSQL)
         builder.Property(p => p.Content).IsRequired().HasColumnType("jsonb");
 
-        // Apagar a entrada apaga o plano
-        builder.HasOne<CalendarEvent>()
+        // Apagar a viagem apaga o plano
+        builder.HasOne<Trip>()
             .WithOne()
-            .HasForeignKey<VacationPlan>(p => p.EventId)
+            .HasForeignKey<VacationPlan>(p => p.TripId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
@@ -105,13 +130,13 @@ internal sealed class TripMemberConfiguration : IEntityTypeConfiguration<TripMem
     public void Configure(EntityTypeBuilder<TripMember> builder)
     {
         builder.ToTable("TripMembers");
-        builder.HasKey(m => new { m.EventId, m.UserId });
+        builder.HasKey(m => new { m.TripId, m.UserId });
 
         // "Viagens a que fui adicionado"
         builder.HasIndex(m => m.UserId);
 
         // Apagar a viagem tira as pessoas dela
-        builder.HasOne<CalendarEvent>().WithMany().HasForeignKey(m => m.EventId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Trip>().WithMany().HasForeignKey(m => m.TripId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -121,11 +146,11 @@ internal sealed class TripLikeConfiguration : IEntityTypeConfiguration<TripLike>
     public void Configure(EntityTypeBuilder<TripLike> builder)
     {
         builder.ToTable("TripLikes");
-        builder.HasKey(l => new { l.EventId, l.UserId });
+        builder.HasKey(l => new { l.TripId, l.UserId });
         builder.HasIndex(l => l.UserId);
 
         // Apagar a viagem apaga os gostos dela
-        builder.HasOne<CalendarEvent>().WithMany().HasForeignKey(l => l.EventId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Trip>().WithMany().HasForeignKey(l => l.TripId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -140,11 +165,11 @@ internal sealed class TripCommentConfiguration : IEntityTypeConfiguration<TripCo
         builder.Property(c => c.Text).IsRequired().HasMaxLength(CommentValidator.TextMaxLength);
 
         // Os comentários de uma viagem por ordem, e "os meus comentários" (exportar e apagar a conta)
-        builder.HasIndex(c => new { c.EventId, c.CreatedAtUtc });
+        builder.HasIndex(c => new { c.TripId, c.CreatedAtUtc });
         builder.HasIndex(c => c.UserId);
 
         // Apagar a viagem apaga os comentários dela
-        builder.HasOne<CalendarEvent>().WithMany().HasForeignKey(c => c.EventId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Trip>().WithMany().HasForeignKey(c => c.TripId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -164,7 +189,7 @@ internal sealed class PostConfiguration : IEntityTypeConfiguration<Post>
         builder.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
 
         // Apagar a viagem não apaga a publicação: só deixa de a mencionar
-        builder.HasOne<CalendarEvent>().WithMany().HasForeignKey(p => p.EventId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<Trip>().WithMany().HasForeignKey(p => p.TripId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 
@@ -249,9 +274,9 @@ internal sealed class SavedTripConfiguration : IEntityTypeConfiguration<SavedTri
     public void Configure(EntityTypeBuilder<SavedTrip> builder)
     {
         builder.ToTable("SavedTrips");
-        builder.HasKey(s => new { s.UserId, s.EventId });
-        builder.HasIndex(s => s.EventId);
-        builder.HasOne<CalendarEvent>().WithMany().HasForeignKey(s => s.EventId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasKey(s => new { s.UserId, s.TripId });
+        builder.HasIndex(s => s.TripId);
+        builder.HasOne<Trip>().WithMany().HasForeignKey(s => s.TripId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

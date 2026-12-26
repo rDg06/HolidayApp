@@ -9,14 +9,20 @@ public interface ICalendarApi
     Task<IReadOnlyList<CalendarEventDto>> GetEventsAsync(int year, CancellationToken ct = default);
     Task<YearSummaryDto> GetSummaryAsync(int year, CancellationToken ct = default);
 
-    Task<CalendarEventDto> GetEventAsync(Guid id, CancellationToken ct = default);
     Task<CalendarEventDto> CreateEventAsync(SaveCalendarEventRequest request, CancellationToken ct = default);
     Task<CalendarEventDto> UpdateEventAsync(Guid id, SaveCalendarEventRequest request, CancellationToken ct = default);
     Task DeleteEventAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>Os dados de uma viagem que posso ver.</summary>
+    Task<TripDto> GetTripAsync(Guid id, CancellationToken ct = default);
+    Task<TripDto> CreateTripAsync(SaveTripRequest request, CancellationToken ct = default);
+    Task<TripDto> UpdateTripAsync(Guid id, SaveTripRequest request, CancellationToken ct = default);
+    Task DeleteTripAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>As minhas viagens e aquelas a que me adicionaram.</summary>
     Task<IReadOnlyList<VacationSummaryDto>> GetVacationsAsync(CancellationToken ct = default);
-    Task<VacationPlanDto> GetPlanAsync(Guid eventId, CancellationToken ct = default);
-    Task<VacationPlanDto> SavePlanAsync(Guid eventId, VacationPlanDto plan, CancellationToken ct = default);
+    Task<VacationPlanDto> GetPlanAsync(Guid tripId, CancellationToken ct = default);
+    Task<VacationPlanDto> SavePlanAsync(Guid tripId, VacationPlanDto plan, CancellationToken ct = default);
 
     Task<UserSettingsDto> GetSettingsAsync(CancellationToken ct = default);
     Task<UserSettingsDto> SaveSettingsAsync(UserSettingsDto settings, CancellationToken ct = default);
@@ -31,15 +37,15 @@ public interface ICalendarApi
     Task<AccountDto> ChangeUsernameAsync(string username, CancellationToken ct = default);
 
     /// <summary>Who sees a trip (public or private, the people in it) and what I can do.</summary>
-    Task<TripSharingDto> GetSharingAsync(Guid eventId, CancellationToken ct = default);
-    Task<TripSharingDto> SetTripPublicAsync(Guid eventId, bool isPublic, CancellationToken ct = default);
+    Task<TripSharingDto> GetSharingAsync(Guid tripId, CancellationToken ct = default);
+    Task<TripSharingDto> SetTripPublicAsync(Guid tripId, bool isPublic, CancellationToken ct = default);
 
     /// <summary>Adds someone to the trip by email or user name.</summary>
-    Task<TripSharingDto> AddTripMemberAsync(Guid eventId, string person, bool canEdit, CancellationToken ct = default);
-    Task<TripSharingDto> SetTripMemberAsync(Guid eventId, string username, bool canEdit, CancellationToken ct = default);
+    Task<TripSharingDto> AddTripMemberAsync(Guid tripId, string person, bool canEdit, CancellationToken ct = default);
+    Task<TripSharingDto> SetTripMemberAsync(Guid tripId, string username, bool canEdit, CancellationToken ct = default);
 
     /// <summary>The owner removes someone, or I leave the trip (my own user name).</summary>
-    Task RemoveTripMemberAsync(Guid eventId, string username, CancellationToken ct = default);
+    Task RemoveTripMemberAsync(Guid tripId, string username, CancellationToken ct = default);
 
     /// <summary>A page of the feed (public trips of everyone, newest first).</summary>
     Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, bool following = false, CancellationToken ct = default);

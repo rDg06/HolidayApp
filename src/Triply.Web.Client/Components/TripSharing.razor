@@ -116,7 +116,7 @@
 </section>
 
 @code {
-    [Parameter, EditorRequired] public Guid EventId { get; set; }
+    [Parameter, EditorRequired] public Guid TripId { get; set; }
     [Parameter, EditorRequired] public TripSharingDto Sharing { get; set; } = default!;
 
     /// <summary>O meu nome de utilizador (para marcar "tu" e para sair da viagem).</summary>
@@ -134,25 +134,25 @@
 
 
     private Task SetPublicAsync(bool isPublic) =>
-        isPublic == Sharing.IsPublic ? Task.CompletedTask : RunAsync(() => Api.SetTripPublicAsync(EventId, isPublic));
+        isPublic == Sharing.IsPublic ? Task.CompletedTask : RunAsync(() => Api.SetTripPublicAsync(TripId, isPublic));
 
     private async Task AddAsync()
     {
         if (string.IsNullOrWhiteSpace(_person))
             return;
 
-        if (await RunAsync(() => Api.AddTripMemberAsync(EventId, _person.Trim(), _newRole == "edit")))
+        if (await RunAsync(() => Api.AddTripMemberAsync(TripId, _person.Trim(), _newRole == "edit")))
             _person = "";
     }
 
     private Task OnRoleChangedAsync(TripMemberDto member, ChangeEventArgs e) =>
-        RunAsync(() => Api.SetTripMemberAsync(EventId, member.Username, e.Value as string == "edit"));
+        RunAsync(() => Api.SetTripMemberAsync(TripId, member.Username, e.Value as string == "edit"));
 
     private Task RemoveAsync(TripMemberDto member) =>
         RunAsync(async () =>
         {
-            await Api.RemoveTripMemberAsync(EventId, member.Username);
-            return await Api.GetSharingAsync(EventId);
+            await Api.RemoveTripMemberAsync(TripId, member.Username);
+            return await Api.GetSharingAsync(TripId);
         });
 
     private async Task LeaveAsync()
@@ -164,7 +164,7 @@
         _error = null;
         try
         {
-            await Api.RemoveTripMemberAsync(EventId, MyUsername);
+            await Api.RemoveTripMemberAsync(TripId, MyUsername);
             await OnLeft.InvokeAsync();
         }
         catch (Exception ex)

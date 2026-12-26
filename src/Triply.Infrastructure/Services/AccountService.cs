@@ -107,8 +107,7 @@ internal sealed class AccountService(
             return new ProfileDto(user.UserName ?? "", user.DisplayName, null, null, null, 0, false, avatar, IsPrivate: true, IsHidden: true, Follow: follow);
 
         // Só conta o que qualquer pessoa pode ver: o número de viagens privadas não se revela
-        var trips = await db.Events.IgnoreQueryFilters()
-            .CountAsync(e => e.UserId == user.Id && e.IsPublic && e.Type == EventType.Vacation, ct);
+        var trips = await db.Trips.IgnoreQueryFilters().CountAsync(t => t.UserId == user.Id && t.IsPublic, ct);
 
         return new ProfileDto(user.UserName ?? "", user.DisplayName, user.Bio, user.CountryCode,
             DateOnly.FromDateTime(user.CreatedAt.UtcDateTime), trips, isMe, avatar, user.IsPrivate,
@@ -227,8 +226,10 @@ internal sealed class AccountService(
 
         var events = await db.Events.IgnoreQueryFilters().AsNoTracking().Where(e => e.UserId == userId)
             .OrderBy(e => e.StartDate).ToListAsync(ct);
+        var trips = await db.Trips.IgnoreQueryFilters().AsNoTracking().Where(t => t.UserId == userId)
+            .OrderBy(t => t.StartDate).ToListAsync(ct);
         var plans = await db.VacationPlans.IgnoreQueryFilters().AsNoTracking().Where(p => p.UserId == userId)
-            .ToDictionaryAsync(p => p.EventId, p => p.Content, ct);
+            .ToDictionaryAsync(p => p.TripId, p => p.Content, ct);
 
         return new
         {
@@ -254,9 +255,22 @@ internal sealed class AccountService(
                 e.EndDate,
                 Type = e.Type.ToString(),
                 e.Notes,
-                e.IsPublic,
+            }),
+            trips = trips.Select(t => new
+            {
+                t.Id,
+                t.Title,
+                t.StartDate,
+                t.EndDate,
+                t.Destination,
+                t.CountryCode,
+                t.Currency,
+                t.Description,
+                t.Notes,
+                t.IsPublic,
+                t.PublishedAtUtc,
                 // O plano vai tal como está guardado (JSON)
-                Plan = plans.TryGetValue(e.Id, out var content) ? System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(content) : (object?)null,
+                Plan = plans.TryGetValue(t.Id, out var content) ? System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(content) : (object?)null,
             }),
             visitedPlaces = await db.VisitedPlaces.IgnoreQueryFilters().AsNoTracking().Where(p => p.UserId == userId)
                 .OrderByDescending(p => p.Year)
@@ -286,16 +300,16 @@ internal sealed class AccountService(
                 .ToListAsync(ct),
             savedTrips = await db.SavedTrips.AsNoTracking().Where(s => s.UserId == userId)
                 .OrderBy(s => s.CreatedAtUtc)
-                .Select(s => new { TripId = s.EventId, s.CreatedAtUtc })
+                .Select(s => new { TripId = s.TripId, s.CreatedAtUtc })
                 .ToListAsync(ct),
             // O que escrevi e de que gostei nas viagens (minhas e dos outros)
             comments = await db.TripComments.AsNoTracking().Where(c => c.UserId == userId)
                 .OrderBy(c => c.CreatedAtUtc)
-                .Select(c => new { TripId = c.EventId, c.Text, c.CreatedAtUtc })
+                .Select(c => new { TripId = c.TripId, c.Text, c.CreatedAtUtc })
                 .ToListAsync(ct),
             likes = await db.TripLikes.AsNoTracking().Where(l => l.UserId == userId)
                 .OrderBy(l => l.CreatedAtUtc)
-                .Select(l => new { TripId = l.EventId, l.CreatedAtUtc })
+                .Select(l => new { TripId = l.TripId, l.CreatedAtUtc })
                 .ToListAsync(ct),
         };
     }
@@ -312,7 +326,7 @@ internal sealed class AccountService(
             var urls = new List<string>();
             foreach (var photo in photos[post.Id])
                 urls.Add(await storage.GetReadUrlAsync(photo.StorageKey, ct));
-            result.Add(new { post.Id, post.Caption, TripId = post.EventId, post.CreatedAtUtc, Photos = urls });
+            result.Add(new { post.Id, post.Caption, TripId = post.TripId, post.CreatedAtUtc, Photos = urls });
         }
         return result;
     }

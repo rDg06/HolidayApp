@@ -20,8 +20,8 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
     public async Task<FeedPageDto> GetFeedAsync(int skip, string? username = null, bool following = false, CancellationToken ct = default)
     {
         var visiblePeople = access.VisiblePeople();
-        var publicTrips = db.Events.IgnoreQueryFilters().AsNoTracking()
-            .Where(e => e.IsPublic && e.Type == EventType.Vacation && visiblePeople.Contains(e.UserId));
+        var publicTrips = db.Trips.IgnoreQueryFilters().AsNoTracking()
+            .Where(e => e.IsPublic && visiblePeople.Contains(e.UserId));
         var visiblePosts = access.VisiblePosts();
         if (username is not null)
         {
@@ -48,24 +48,24 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
         var trips = access.VisibleTrips();
         var visiblePosts = access.VisiblePosts();
         return PageAsync(
-            db.SavedTrips.Where(s => s.UserId == access.Me && trips.Any(e => e.Id == s.EventId))
-                .Select(s => new Entry { Id = s.EventId, At = s.CreatedAtUtc, IsPost = false }),
+            db.SavedTrips.Where(s => s.UserId == access.Me && trips.Any(e => e.Id == s.TripId))
+                .Select(s => new Entry { Id = s.TripId, At = s.CreatedAtUtc, IsPost = false }),
             db.SavedPosts.Where(s => s.UserId == access.Me && visiblePosts.Any(p => p.Id == s.PostId))
                 .Select(s => new Entry { Id = s.PostId, At = s.CreatedAtUtc, IsPost = true }), skip, ct);
     }
 
-    public async Task<bool> SetSavedAsync(Guid eventId, bool saved, CancellationToken ct = default)
+    public async Task<bool> SetSavedAsync(Guid tripId, bool saved, CancellationToken ct = default)
     {
-        if (!await access.VisibleTrips().AnyAsync(e => e.Id == eventId, ct))
+        if (!await access.VisibleTrips().AnyAsync(e => e.Id == tripId, ct))
             return false;
 
         if (!saved)
         {
-            await db.SavedTrips.Where(s => s.EventId == eventId && s.UserId == access.Me).ExecuteDeleteAsync(ct);
+            await db.SavedTrips.Where(s => s.TripId == tripId && s.UserId == access.Me).ExecuteDeleteAsync(ct);
         }
-        else if (!await db.SavedTrips.AnyAsync(s => s.EventId == eventId && s.UserId == access.Me, ct))
+        else if (!await db.SavedTrips.AnyAsync(s => s.TripId == tripId && s.UserId == access.Me, ct))
         {
-            db.SavedTrips.Add(new SavedTrip { EventId = eventId, UserId = access.Me });
+            db.SavedTrips.Add(new SavedTrip { TripId = tripId, UserId = access.Me });
             try
             {
                 await db.SaveChangesAsync(ct);
@@ -118,20 +118,20 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
             return [];
 
         var me = access.Me;
-        var trips = await db.Events.IgnoreQueryFilters().AsNoTracking().Where(e => ids.Contains(e.Id)).ToListAsync(ct);
+        var trips = await db.Trips.IgnoreQueryFilters().AsNoTracking().Where(e => ids.Contains(e.Id)).ToListAsync(ct);
         var plans = await db.VacationPlans.IgnoreQueryFilters().AsNoTracking()
-            .Where(p => ids.Contains(p.EventId))
-            .ToDictionaryAsync(p => p.EventId, p => p.Content, ct);
+            .Where(p => ids.Contains(p.TripId))
+            .ToDictionaryAsync(p => p.TripId, p => p.Content, ct);
 
         var likes = await db.TripLikes.AsNoTracking()
-            .Where(l => ids.Contains(l.EventId))
-            .GroupBy(l => l.EventId)
+            .Where(l => ids.Contains(l.TripId))
+            .GroupBy(l => l.TripId)
             .Select(g => new { g.Key, Count = g.Count(), Mine = g.Any(l => l.UserId == me) })
             .ToDictionaryAsync(x => x.Key, ct);
 
         var commentCounts = await db.TripComments.AsNoTracking()
-            .Where(c => ids.Contains(c.EventId))
-            .GroupBy(c => c.EventId)
+            .Where(c => ids.Contains(c.TripId))
+            .GroupBy(c => c.TripId)
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
@@ -140,7 +140,7 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
         foreach (var id in ids.Where(commentCounts.ContainsKey))
         {
             var newest = await db.TripComments.AsNoTracking()
-                .Where(c => c.EventId == id)
+                .Where(c => c.TripId == id)
                 .OrderByDescending(c => c.CreatedAtUtc)
                 .Take(LatestComments)
                 .ToListAsync(ct);
@@ -151,7 +151,7 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
         var people = await access.PeopleAsync(
             trips.Select(e => e.UserId).Concat(latest.Values.SelectMany(list => list).Select(c => c.UserId)), ct);
 
-        var saved = (await db.SavedTrips.Where(s => s.UserId == me && ids.Contains(s.EventId)).Select(s => s.EventId).ToListAsync(ct)).ToHashSet();
+        var saved = (await db.SavedTrips.Where(s => s.UserId == me && ids.Contains(s.TripId)).Select(s => s.TripId).ToListAsync(ct)).ToHashSet();
 
         return trips.Select(e =>
         {
@@ -162,7 +162,7 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
                 e.Title,
                 e.StartDate,
                 e.EndDate,
-                plan.Destination,
+                e.Destination,
                 people.GetValueOrDefault(e.UserId) ?? TripAccess.Unknown,
                 e.UserId == me,
                 DateTime.SpecifyKind(e.PublishedAtUtc ?? e.CreatedAtUtc, DateTimeKind.Utc),
@@ -191,18 +191,18 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
         })
         .ToList();
 
-    public async Task<LikesDto?> SetLikeAsync(Guid eventId, bool like, CancellationToken ct = default)
+    public async Task<LikesDto?> SetLikeAsync(Guid tripId, bool like, CancellationToken ct = default)
     {
-        var (ev, _) = await access.FindAsync(eventId, ct);
+        var (ev, _) = await access.FindAsync(tripId, ct);
         if (ev is null)
             return null;
 
         var me = access.Me;
         if (like)
         {
-            if (!await db.TripLikes.AnyAsync(l => l.EventId == eventId && l.UserId == me, ct))
+            if (!await db.TripLikes.AnyAsync(l => l.TripId == tripId && l.UserId == me, ct))
             {
-                db.TripLikes.Add(new TripLike { EventId = eventId, UserId = me });
+                db.TripLikes.Add(new TripLike { TripId = tripId, UserId = me });
                 try
                 {
                     await db.SaveChangesAsync(ct);
@@ -216,31 +216,31 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
         }
         else
         {
-            await db.TripLikes.Where(l => l.EventId == eventId && l.UserId == me).ExecuteDeleteAsync(ct);
+            await db.TripLikes.Where(l => l.TripId == tripId && l.UserId == me).ExecuteDeleteAsync(ct);
         }
 
         return new LikesDto(
-            await db.TripLikes.CountAsync(l => l.EventId == eventId, ct),
+            await db.TripLikes.CountAsync(l => l.TripId == tripId, ct),
             like);
     }
 
-    public async Task<IReadOnlyList<CommentDto>?> GetCommentsAsync(Guid eventId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<CommentDto>?> GetCommentsAsync(Guid tripId, CancellationToken ct = default)
     {
-        var (ev, _) = await access.FindAsync(eventId, ct);
+        var (ev, _) = await access.FindAsync(tripId, ct);
         if (ev is null)
             return null;
 
         var comments = await db.TripComments.AsNoTracking()
-            .Where(c => c.EventId == eventId)
+            .Where(c => c.TripId == tripId)
             .OrderBy(c => c.CreatedAtUtc)
             .ToListAsync(ct);
         var people = await access.PeopleAsync(comments.Select(c => c.UserId), ct);
         return comments.Select(c => ToDto(c, ev.UserId, people)).ToList();
     }
 
-    public async Task<CommentResult> AddCommentAsync(Guid eventId, string? text, CancellationToken ct = default)
+    public async Task<CommentResult> AddCommentAsync(Guid tripId, string? text, CancellationToken ct = default)
     {
-        var (ev, _) = await access.FindAsync(eventId, ct);
+        var (ev, _) = await access.FindAsync(tripId, ct);
         if (ev is null)
             return CommentResult.NotFound;
 
@@ -249,7 +249,7 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
         if (!await access.CanPublishAsync(ct))
             return new CommentResult(SharingStatus.Forbidden, Error: TripAccess.ConfirmEmailFirst);
 
-        var comment = new TripComment { EventId = eventId, UserId = access.Me, Text = text!.Trim() };
+        var comment = new TripComment { TripId = tripId, UserId = access.Me, Text = text!.Trim() };
         db.TripComments.Add(comment);
         await db.SaveChangesAsync(ct);
 
@@ -257,13 +257,13 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
         return new CommentResult(SharingStatus.Ok, ToDto(comment, ev.UserId, people));
     }
 
-    public async Task<CommentResult> DeleteCommentAsync(Guid eventId, Guid commentId, CancellationToken ct = default)
+    public async Task<CommentResult> DeleteCommentAsync(Guid tripId, Guid commentId, CancellationToken ct = default)
     {
-        var (ev, _) = await access.FindAsync(eventId, ct);
+        var (ev, _) = await access.FindAsync(tripId, ct);
         if (ev is null)
             return CommentResult.NotFound;
 
-        var comment = await db.TripComments.FirstOrDefaultAsync(c => c.Id == commentId && c.EventId == eventId, ct);
+        var comment = await db.TripComments.FirstOrDefaultAsync(c => c.Id == commentId && c.TripId == tripId, ct);
         if (comment is null)
             return CommentResult.NotFound;
 

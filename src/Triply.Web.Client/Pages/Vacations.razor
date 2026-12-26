@@ -5,7 +5,10 @@
 
 <div class="vacations-page">
     <header class="vacations-header">
-        <h1>As minhas viagens</h1>
+        <div class="vacations-title">
+            <h1>As minhas viagens</h1>
+            <a class="btn primary" href="trips/new">Nova viagem</a>
+        </div>
         @* Os dias úteis contam só as minhas férias (não as viagens a que os amigos me adicionaram) *@
         @if (Mine.Count > 0)
         {
@@ -37,8 +40,8 @@
     {
         <div class="card empty-state">
             <h2>Ainda não tens viagens</h2>
-            <p class="muted">Marca as datas no calendário e depois planeia a viagem: reservas, locais, dias e orçamento.</p>
-            <a class="btn primary" href="calendar">Ir para o calendário</a>
+            <p class="muted">Cria a primeira e planeia-a: reservas, locais, dias e orçamento.</p>
+            <a class="btn" href="trips/new">Criar uma viagem</a>
         </div>
     }
     else
@@ -178,10 +181,10 @@
                 <div class="wide">
                     <dt>Orçamento</dt>
                     <dd>
-                        @Display.Money(v.Planned)
+                        @Display.Money(v.Planned, v.Currency)
                         @if (v.Spent > 0)
                         {
-                            <span class="@(v.Spent > v.Planned ? "muted small over" : "muted small")"> · gasto @Display.Money(v.Spent)</span>
+                            <span class="@(v.Spent > v.Planned ? "muted small over" : "muted small")"> · gasto @Display.Money(v.Spent, v.Currency)</span>
                         }
                     </dd>
                 </div>

@@ -14,7 +14,7 @@ public sealed class Post
     public string? Caption { get; set; }
 
     /// <summary>A viagem de que fala (opcional). Só aparece a quem também pode ver a viagem.</summary>
-    public Guid? EventId { get; set; }
+    public Guid? TripId { get; set; }
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

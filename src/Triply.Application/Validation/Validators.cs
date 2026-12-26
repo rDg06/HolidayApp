@@ -48,9 +48,35 @@ public static class CalendarEventValidator
     }
 }
 
-public static class VacationPlanValidator
+public static class TripValidator
 {
     public const int DestinationMaxLength = 120;
+    public const int DescriptionMaxLength = 2000;
+
+    public static Dictionary<string, string[]> Validate(SaveTripRequest request)
+    {
+        // O título, as datas e as notas têm as regras das outras entradas do calendário
+        var errors = CalendarEventValidator.Validate(
+            new SaveCalendarEventRequest(request.Title, request.StartDate, request.EndDate, EventType.Vacation, request.Notes));
+
+        if (request.Destination is { Length: > DestinationMaxLength })
+            errors[nameof(request.Destination)] = [$"O destino não pode ter mais de {DestinationMaxLength} caracteres."];
+
+        if (!string.IsNullOrWhiteSpace(request.CountryCode) && !Countries.IsValid(request.CountryCode))
+            errors[nameof(request.CountryCode)] = ["Escolhe um país da lista."];
+
+        if (!string.IsNullOrWhiteSpace(request.Currency) && !Currencies.IsValid(request.Currency))
+            errors[nameof(request.Currency)] = ["Escolhe uma moeda da lista."];
+
+        if (request.Description is { Length: > DescriptionMaxLength })
+            errors[nameof(request.Description)] = [$"A descrição não pode ter mais de {DescriptionMaxLength} caracteres."];
+
+        return errors;
+    }
+}
+
+public static class VacationPlanValidator
+{
     public const int ShortTextMaxLength = 120;
     public const int ReferenceMaxLength = 60;
     public const int UrlMaxLength = 500;
@@ -128,9 +154,6 @@ public static class VacationPlanValidator
         if (!Enum.IsDefined(plan.RouteMode))
             Add(nameof(plan.RouteMode), "Modo de percurso inválido.");
 
-        if (plan.Destination is { Length: > DestinationMaxLength })
-            Add(nameof(plan.Destination), $"O destino não pode ter mais de {DestinationMaxLength} caracteres.");
-
         if (plan.Bookings.Count > MaxBookings)
             Add(nameof(plan.Bookings), $"Não podes ter mais de {MaxBookings} reservas.");
 
@@ -149,7 +172,7 @@ public static class VacationPlanValidator
             if (!string.IsNullOrWhiteSpace(booking.Url) && !IsSafeUrl(booking.Url))
                 Add(nameof(plan.Bookings), "O link tem de começar por http:// ou https://.");
             if (booking.Cost is < 0 or > MaxAmount)
-                Add(nameof(plan.Bookings), $"O custo da reserva tem de estar entre 0 e {MaxAmount:0} €.");
+                Add(nameof(plan.Bookings), $"O custo da reserva tem de estar entre 0 e {MaxAmount:0}.");
         }
 
         if (plan.Days.Count > CalendarEventValidator.MaxDurationDays)

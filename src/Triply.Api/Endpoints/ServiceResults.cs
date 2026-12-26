@@ -8,6 +8,7 @@ internal static class ServiceResults
     {
         SharingStatus.Ok => Results.Ok(result.Value),
         SharingStatus.Forbidden => Results.Problem(title: result.Error, statusCode: StatusCodes.Status403Forbidden),
+        SharingStatus.Conflict => Results.Problem(title: result.Error, statusCode: StatusCodes.Status409Conflict),
         SharingStatus.Invalid => Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [result.Error ?? "Pedido inválido."] }),
         _ => Results.NotFound(),
     };

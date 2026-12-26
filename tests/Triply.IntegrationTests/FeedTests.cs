@@ -28,7 +28,7 @@ public sealed class FeedTests : IAsyncLifetime
             new SaveCalendarEventRequest(title, new DateOnly(2026, 8, 3), new DateOnly(2026, 8, 7), EventType.Vacation, null));
         var id = (await response.Content.ReadFromJsonAsync<CalendarEventDto>())!.Id;
         if (isPublic)
-            (await client.PutAsJsonAsync($"api/events/{id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
+            (await client.PutAsJsonAsync($"api/trips/{id}/sharing", new SetTripVisibilityRequest(true))).EnsureSuccessStatusCode();
         return id;
     }
 
@@ -39,7 +39,7 @@ public sealed class FeedTests : IAsyncLifetime
     public async Task Shows_public_trips_newest_first_with_their_map_without_private_ones()
     {
         var rome = await TripAsync(_ana, "Rome");
-        await _ana.PutAsJsonAsync($"api/events/{rome}/plan", new VacationPlanDto
+        await _ana.PutAsJsonAsync($"api/trips/{rome}/plan", new VacationPlanDto
         {
             Places = [new PlanPlaceDto { Name = "Colosseum", Latitude = 41.89, Longitude = 12.49, Notes = "Book online" }],
         });
@@ -75,12 +75,12 @@ public sealed class FeedTests : IAsyncLifetime
     {
         var rome = await TripAsync(_ana, "Rome");
 
-        await _rui.PutAsync($"api/events/{rome}/like", null);
-        await _rui.PutAsync($"api/events/{rome}/like", null); // twice: still one
-        var afterEva = await (await _eva.PutAsync($"api/events/{rome}/like", null)).Content.ReadFromJsonAsync<LikesDto>();
+        await _rui.PutAsync($"api/trips/{rome}/like", null);
+        await _rui.PutAsync($"api/trips/{rome}/like", null); // twice: still one
+        var afterEva = await (await _eva.PutAsync($"api/trips/{rome}/like", null)).Content.ReadFromJsonAsync<LikesDto>();
         Assert.Equal(new LikesDto(2, true), afterEva);
 
-        var undone = await (await _rui.DeleteAsync($"api/events/{rome}/like")).Content.ReadFromJsonAsync<LikesDto>();
+        var undone = await (await _rui.DeleteAsync($"api/trips/{rome}/like")).Content.ReadFromJsonAsync<LikesDto>();
         Assert.Equal(new LikesDto(1, false), undone);
 
         var seenByEva = Assert.Single((await FeedAsync(_eva)).Trips);
@@ -94,9 +94,9 @@ public sealed class FeedTests : IAsyncLifetime
         var rome = await TripAsync(_ana, "Rome");
         CommentDto Post(HttpResponseMessage r) => r.Content.ReadFromJsonAsync<CommentDto>().Result!;
 
-        var rui = Post(await _rui.PostAsJsonAsync($"api/events/{rome}/comments", new AddCommentRequest("  Amazing!  ")));
-        var eva = Post(await _eva.PostAsJsonAsync($"api/events/{rome}/comments", new AddCommentRequest("Take me next time")));
-        var ana = Post(await _ana.PostAsJsonAsync($"api/events/{rome}/comments", new AddCommentRequest("Thanks!")));
+        var rui = Post(await _rui.PostAsJsonAsync($"api/trips/{rome}/comments", new AddCommentRequest("  Amazing!  ")));
+        var eva = Post(await _eva.PostAsJsonAsync($"api/trips/{rome}/comments", new AddCommentRequest("Take me next time")));
+        var ana = Post(await _ana.PostAsJsonAsync($"api/trips/{rome}/comments", new AddCommentRequest("Thanks!")));
         Assert.Equal(("Amazing!", "rui", true), (rui.Text, rui.Author.Username, rui.CanDelete));
 
         // The feed has the count and the 2 newest, oldest first
@@ -105,11 +105,11 @@ public sealed class FeedTests : IAsyncLifetime
         Assert.Equal(["Take me next time", "Thanks!"], trip.LatestComments.Select(c => c.Text));
 
         // Eva cannot delete Rui's comment; Rui deletes his own; Ana (the owner) deletes Eva's
-        Assert.Equal(HttpStatusCode.Forbidden, (await _eva.DeleteAsync($"api/events/{rome}/comments/{rui.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await _rui.DeleteAsync($"api/events/{rome}/comments/{rui.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await _ana.DeleteAsync($"api/events/{rome}/comments/{eva.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _eva.DeleteAsync($"api/trips/{rome}/comments/{rui.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await _rui.DeleteAsync($"api/trips/{rome}/comments/{rui.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await _ana.DeleteAsync($"api/trips/{rome}/comments/{eva.Id}")).StatusCode);
 
-        var left = (await _eva.GetFromJsonAsync<List<CommentDto>>($"api/events/{rome}/comments"))!;
+        var left = (await _eva.GetFromJsonAsync<List<CommentDto>>($"api/trips/{rome}/comments"))!;
         Assert.Equal([(ana.Id, false)], left.Select(c => (c.Id, c.CanDelete)));
     }
 
@@ -118,8 +118,8 @@ public sealed class FeedTests : IAsyncLifetime
     {
         var rome = await TripAsync(_ana, "Rome");
 
-        var empty = await _rui.PostAsJsonAsync($"api/events/{rome}/comments", new AddCommentRequest("   "));
-        var tooLong = await _rui.PostAsJsonAsync($"api/events/{rome}/comments", new AddCommentRequest(new string('a', 501)));
+        var empty = await _rui.PostAsJsonAsync($"api/trips/{rome}/comments", new AddCommentRequest("   "));
+        var tooLong = await _rui.PostAsJsonAsync($"api/trips/{rome}/comments", new AddCommentRequest(new string('a', 501)));
 
         Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.BadRequest), (empty.StatusCode, tooLong.StatusCode));
     }
@@ -128,16 +128,16 @@ public sealed class FeedTests : IAsyncLifetime
     public async Task Private_trips_cannot_be_liked_or_commented_by_strangers_but_friends_can()
     {
         var secret = await TripAsync(_ana, "Secret", isPublic: false);
-        await _ana.PostAsJsonAsync($"api/events/{secret}/sharing/members", new AddTripMemberRequest("rui", false));
+        await _ana.PostAsJsonAsync($"api/trips/{secret}/sharing/members", new AddTripMemberRequest("rui", false));
 
-        Assert.Equal(HttpStatusCode.NotFound, (await _eva.PutAsync($"api/events/{secret}/like", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _eva.PutAsync($"api/trips/{secret}/like", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,
-            (await _eva.PostAsJsonAsync($"api/events/{secret}/comments", new AddCommentRequest("Hi"))).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await _eva.GetAsync($"api/events/{secret}/comments")).StatusCode);
+            (await _eva.PostAsJsonAsync($"api/trips/{secret}/comments", new AddCommentRequest("Hi"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _eva.GetAsync($"api/trips/{secret}/comments")).StatusCode);
 
-        Assert.Equal(HttpStatusCode.OK, (await _rui.PutAsync($"api/events/{secret}/like", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _rui.PutAsync($"api/trips/{secret}/like", null)).StatusCode);
         Assert.Equal(HttpStatusCode.OK,
-            (await _rui.PostAsJsonAsync($"api/events/{secret}/comments", new AddCommentRequest("See you there"))).StatusCode);
+            (await _rui.PostAsJsonAsync($"api/trips/{secret}/comments", new AddCommentRequest("See you there"))).StatusCode);
     }
 
     [Fact]
@@ -145,8 +145,8 @@ public sealed class FeedTests : IAsyncLifetime
     {
         var rome = await TripAsync(_ana, "Rome");
         await TripAsync(_rui, "Azores");
-        await _ana.PutAsJsonAsync($"api/events/{rome}/sharing", new SetTripVisibilityRequest(false));
-        await _ana.PutAsJsonAsync($"api/events/{rome}/sharing", new SetTripVisibilityRequest(true));
+        await _ana.PutAsJsonAsync($"api/trips/{rome}/sharing", new SetTripVisibilityRequest(false));
+        await _ana.PutAsJsonAsync($"api/trips/{rome}/sharing", new SetTripVisibilityRequest(true));
 
         Assert.Equal(["Rome", "Azores"], (await FeedAsync(_eva)).Trips.Select(t => t.Title));
     }
@@ -156,10 +156,10 @@ public sealed class FeedTests : IAsyncLifetime
     {
         var rome = await TripAsync(_ana, "Rome");
         var azores = await TripAsync(_rui, "Azores");
-        await _rui.PutAsync($"api/events/{rome}/like", null);
-        await _rui.PostAsJsonAsync($"api/events/{rome}/comments", new AddCommentRequest("Nice"));
-        await _ana.PutAsync($"api/events/{azores}/like", null);
-        await _ana.PostAsJsonAsync($"api/events/{azores}/comments", new AddCommentRequest("Lovely"));
+        await _rui.PutAsync($"api/trips/{rome}/like", null);
+        await _rui.PostAsJsonAsync($"api/trips/{rome}/comments", new AddCommentRequest("Nice"));
+        await _ana.PutAsync($"api/trips/{azores}/like", null);
+        await _ana.PostAsJsonAsync($"api/trips/{azores}/comments", new AddCommentRequest("Lovely"));
 
         (await _ana.DeleteAsync("api/me")).EnsureSuccessStatusCode();
 

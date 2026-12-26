@@ -1,0 +1,4 @@
+.trip-form { display: grid; gap: 14px; }
+.trip-form p { margin: -6px 0 0; }
+.trip-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.trip-form-actions .spacer { flex: 1; }

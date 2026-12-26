@@ -1,19 +1,18 @@
 namespace Triply.Domain.Entities;
 
 /// <summary>
-/// A person added to someone else's trip (a friend you travel with). They see the trip even
-/// when it is private and, with <see cref="CanEdit"/>, can change its plan. Only the owner
-/// can add or remove people, make the trip public or delete it.
+/// Uma pessoa adicionada à viagem de outra. Vê a viagem mesmo que seja privada e, com
+/// <see cref="CanEdit"/>, pode mudar o plano. Só o dono adiciona ou tira pessoas, torna a viagem
+/// pública ou a apaga.
 /// </summary>
 public sealed class TripMember
 {
-    /// <summary>The trip (vacation entry).</summary>
-    public Guid EventId { get; set; }
+    public Guid TripId { get; set; }
 
-    /// <summary>The person added (their account's user id).</summary>
+    /// <summary>A pessoa adicionada.</summary>
     public Guid UserId { get; set; }
 
-    /// <summary>Can change the plan (bookings, places, days, tasks, budget). Otherwise view only.</summary>
+    /// <summary>Pode mudar o plano. Senão, só vê.</summary>
     public bool CanEdit { get; set; }
 
     public DateTime AddedAtUtc { get; set; } = DateTime.UtcNow;

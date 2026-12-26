@@ -5,7 +5,7 @@
     <Info>
         @if (Total > 0)
         {
-            <span class="muted small">@Display.Money(Total)</span>
+            <span class="muted small">@Display.Money(Total, Currency)</span>
         }
     </Info>
     <ChildContent>
@@ -25,13 +25,13 @@
         <div class="spending-body">
             <div class="donut-wrap">
             <svg class="donut" viewBox="0 0 200 200" role="img"
-                 aria-label="@($"Despesas por categoria: {string.Join(", ", Ranked.Select(s => $"{Display.Label(s.Category)} {Display.Money(s.Amount)}"))}")">
+                 aria-label="@($"Despesas por categoria: {string.Join(", ", Ranked.Select(s => $"{Display.Label(s.Category)} {Display.Money(s.Amount, Currency)}"))}")">
                 @if (slices.Count == 1)
                 {
                     var only = slices[0];
                     <circle class="@SliceCss(only)" cx="100" cy="100" r="76" fill="none" stroke-width="32"
                             @onmouseenter="() => _hover = only.Category" @onmouseleave="() => _hover = null">
-                        <title>@Display.Label(only.Category): @Display.Money(only.Amount) (100%)</title>
+                        <title>@Display.Label(only.Category): @Display.Money(only.Amount, Currency) (100%)</title>
                     </circle>
                 }
                 else
@@ -41,7 +41,7 @@
                         var s = slice;
                         <path class="@SliceCss(s)" d="@s.Path"
                               @onmouseenter="() => _hover = s.Category" @onmouseleave="() => _hover = null">
-                            <title>@Display.Label(s.Category): @Display.Money(s.Amount) (@Percent(s.Category))</title>
+                            <title>@Display.Label(s.Category): @Display.Money(s.Amount, Currency) (@Percent(s.Category))</title>
                         </path>
                     }
                 }
@@ -51,7 +51,7 @@
             @* Centro: o total, ou a categoria debaixo do rato *@
             <div class="donut-center" aria-hidden="true">
                 <span class="donut-label">@(hovered is null ? "Total gasto" : Display.Label(hovered.Category))</span>
-                <span class="donut-value">@Display.Money(hovered?.Amount ?? Total)</span>
+                <span class="donut-value">@Display.Money(hovered?.Amount ?? Total, Currency)</span>
                 @if (hovered is not null)
                 {
                     <span class="donut-label">@Percent(hovered.Category)</span>
@@ -69,7 +69,7 @@
                         <tr class="@(_hover is not null && _hover != s.Category ? "dim" : null)"
                             @onmouseenter="() => _hover = s.Category" @onmouseleave="() => _hover = null">
                             <th scope="row"><span class="swatch @CategoryCss(s.Category)"></span>@Display.Label(s.Category)</th>
-                            <td>@Display.Money(s.Amount)</td>
+                            <td>@Display.Money(s.Amount, Currency)</td>
                             <td class="muted">@Percent(s.Category)</td>
                         </tr>
                     }
@@ -81,8 +81,11 @@
 </PlanSection>
 
 @code {
-    /// <summary>Spending per category, in the fixed category order (the colour follows the category, not the amount).</summary>
+    /// <summary>Gasto por categoria, na ordem fixa das categorias (a cor segue a categoria, não o valor).</summary>
     [Parameter, EditorRequired] public IReadOnlyList<CategoryAmountDto> Amounts { get; set; } = [];
+
+    /// <summary>Moeda da viagem (código ISO 4217).</summary>
+    [Parameter] public string Currency { get; set; } = Currencies.Default;
 
     private ExpenseCategory? _hover;
 

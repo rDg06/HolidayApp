@@ -53,7 +53,7 @@ public sealed class PrivacyTests : BunitContext
     {
         var sharing = new TripSharingDto(role, true, new PersonDto("ana", "Ana"), []) { OwnerIsPrivate = true };
 
-        var cut = Render<TripSharing>(p => p.Add(x => x.EventId, Guid.NewGuid()).Add(x => x.Sharing, sharing));
+        var cut = Render<TripSharing>(p => p.Add(x => x.TripId, Guid.NewGuid()).Add(x => x.Sharing, sharing));
 
         var hint = cut.Find(".sharing-hint").TextContent;
         Assert.Contains(expected, hint);

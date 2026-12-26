@@ -42,12 +42,17 @@ entrega mudar os dados guardados, os cookies ou os serviços externos, atualiza 
 própria pessoa vê. Ficaram por fazer, da secção 4.1: editar publicações, vídeos, localização e partilhas.
 Bloqueios e denúncias são da fase 7.
 
-**Fase 4 (viagens): por começar.**
+**Fase 4 (viagens): em curso, por partes** (decisão do utilizador). Feita a entidade `Trip` (`TripService`,
+`/api/trips`), que substituiu as entradas de férias. Falta a fotografia de capa e, depois, passar os dias,
+as atividades e o alojamento do JSON para tabelas. As despesas ficam para a fase 5.
 
 Já existe e não deve ser duplicado:
 
-- `CalendarEvent` (tipo `Vacation`) + `VacationPlan` (JSON) fazem hoje o papel de "viagem". A
-  entidade `Trip` da especificação substitui-os na fase 4, com uma migration.
+- `Trip` tem os dados da viagem; `VacationPlan` (JSON) tem o resto do plano, enquanto não passar a tabelas.
+- `CalendarEvent` é só para as entradas que não são viagens. No calendário, uma viagem aparece como
+  `EventType.Vacation` e desconta dias de férias: o `CalendarService` junta as duas tabelas. Marcar férias no
+  calendário cria uma viagem (decisão do utilizador).
+- Os valores do plano estão na moeda da viagem (`Trip.Currency`). Mostra-os com `Display.Money(valor, moeda)`.
 - `TripLike` e `TripComment` são os gostos e comentários das viagens; `PostLike` e `PostComment`, os das
   publicações. Na interface, os dois usam o mesmo componente (`PostReactions`).
 
