@@ -44,12 +44,19 @@ própria pessoa vê. Ficaram por fazer, da secção 4.1: editar publicações, v
 Bloqueios e denúncias são da fase 7.
 
 **Fase 4 (viagens): em curso, por partes** (decisão do utilizador). Feita a entidade `Trip` (`TripService`,
-`/api/trips`), que substituiu as entradas de férias, e a fotografia de capa (`/api/trips/{id}/cover`). Falta passar os dias,
-as atividades e o alojamento do JSON para tabelas. As despesas ficam para a fase 5.
+`/api/trips`), que substituiu as entradas de férias, e a fotografia de capa (`/api/trips/{id}/cover`). Os dias e as
+atividades já estão em tabelas (`TripDay`, `TripActivity`). A seguir, noutro PR, o alojamento: uma tabela só
+(`TripAccommodation`) que junta a reserva e o ponto no mapa do mesmo hotel (decisão do utilizador). As
+despesas ficam para a fase 5.
 
 Já existe e não deve ser duplicado:
 
-- `Trip` tem os dados da viagem; `VacationPlan` (JSON) tem o resto do plano, enquanto não passar a tabelas.
+- `Trip` tem os dados da viagem. O plano lê-se e guarda-se só pelo `TripPlans`, que junta as tabelas do
+  itinerário com o JSON de `VacationPlan` (alojamento, reservas, tarefas e despesas) num `VacationPlanDto`.
+- Os locais do mapa são atividades (decisão do utilizador): não criar outra lista. Uma atividade pode não ter
+  dia, hora nem sítio no mapa (`HasLocation`).
+- O botão "Guardar" grava o plano inteiro, com uma só versão (decisão do utilizador). Quem muda o plano ou as
+  datas bloqueia primeiro a viagem (`LockTripAsync`), dentro de uma transação.
 - `CalendarEvent` é só para as entradas que não são viagens. No calendário, uma viagem aparece como
   `EventType.Vacation` e desconta dias de férias: o `CalendarService` junta as duas tabelas. Marcar férias no
   calendário cria uma viagem (decisão do utilizador).

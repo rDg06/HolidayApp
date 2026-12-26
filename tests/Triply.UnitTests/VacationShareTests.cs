@@ -34,7 +34,7 @@ public sealed class VacationShareTests : BunitContext
         Assert.Contains("Hotel Roma", day3);
         Assert.Contains("Colosseum", day3);
         Assert.Contains("Dia livre", cut.FindAll(".share-day")[2].TextContent);
-        Assert.Contains("Metro Colosseo", cut.Find(".share-section:has(h2:contains('Outros locais'))").TextContent);
+        Assert.Contains("Metro Colosseo", cut.Find(".share-section:has(h2:contains('Outras atividades'))").TextContent);
     }
 
     [Fact]

@@ -81,7 +81,7 @@ public static class VacationPlanValidator
     public const int ReferenceMaxLength = 60;
     public const int UrlMaxLength = 500;
     public const int NotesMaxLength = 500;
-    public const int ActivitiesMaxLength = 2000;
+    public const int DayNotesMaxLength = 2000;
     public const int TaskMaxLength = 200;
     public const int MaxBookings = 50;
     public const int MaxTasks = 200;
@@ -182,8 +182,8 @@ public static class VacationPlanValidator
         {
             if (day.Place is { Length: > ShortTextMaxLength })
                 Add(nameof(plan.Days), $"O local de cada dia não pode ter mais de {ShortTextMaxLength} caracteres.");
-            if (day.Activities is { Length: > ActivitiesMaxLength })
-                Add(nameof(plan.Days), $"As atividades de cada dia não podem ter mais de {ActivitiesMaxLength} caracteres.");
+            if (day.Notes is { Length: > DayNotesMaxLength })
+                Add(nameof(plan.Days), $"As notas de cada dia não podem ter mais de {DayNotesMaxLength} caracteres.");
         }
 
         if (plan.Tasks.Count > MaxTasks)
@@ -211,7 +211,7 @@ public static class VacationPlanValidator
         }
 
         if (plan.Places.Count > MaxPlaces)
-            Add(nameof(plan.Places), $"Não podes ter mais de {MaxPlaces} locais.");
+            Add(nameof(plan.Places), $"Não podes ter mais de {MaxPlaces} atividades e locais.");
 
         foreach (var place in plan.Places)
         {
@@ -225,13 +225,21 @@ public static class VacationPlanValidator
                 Add(nameof(plan.Places), $"As notas do local não podem ter mais de {NotesMaxLength} caracteres.");
             if (!string.IsNullOrWhiteSpace(place.Url) && !IsSafeUrl(place.Url))
                 Add(nameof(plan.Places), "O link do local tem de começar por http:// ou https://.");
-            if (!double.IsFinite(place.Latitude) || place.Latitude is < -90 or > 90
-                || !double.IsFinite(place.Longitude) || place.Longitude is < -180 or > 180)
+            if (!ValidLocation(place))
                 Add(nameof(plan.Places), "Coordenadas do local inválidas.");
+            if (place.EndTime is not null && place.StartTime is null)
+                Add(nameof(plan.Places), "Para teres uma hora de fim, indica também a de início.");
         }
 
         return errors.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray());
     }
+
+    /// <summary>As duas coordenadas certas, ou nenhuma (não está no mapa).</summary>
+    private static bool ValidLocation(PlanPlaceDto place) =>
+        place.HasLocation
+            ? double.IsFinite(place.Latitude.Value) && place.Latitude is >= -90 and <= 90
+              && double.IsFinite(place.Longitude.Value) && place.Longitude is >= -180 and <= 180
+            : place.Latitude is null && place.Longitude is null;
 
     /// <summary>Só aceita links http(s), para impedir "javascript:" e semelhantes.</summary>
     public static bool IsSafeUrl(string? url) =>

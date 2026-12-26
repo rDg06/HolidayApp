@@ -110,23 +110,40 @@ public sealed class VacationPlanDto
             .ToList();
 }
 
-/// <summary>Place to visit, pinned on the map.</summary>
+/// <summary>
+/// Uma atividade do itinerário (local a visitar, transporte ou outra) ou um alojamento. O sítio no
+/// mapa é opcional.
+/// </summary>
 public sealed class PlanPlaceDto
 {
+    /// <summary>O id da atividade, dado pelo servidor ao guardar. O alojamento ainda não tem.</summary>
+    public Guid? Id { get; set; }
+
     public string Name { get; set; } = "";
-    public double Latitude { get; set; }
-    public double Longitude { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+
+    /// <summary>Está marcado no mapa.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    [System.Diagnostics.CodeAnalysis.MemberNotNullWhen(true, nameof(Latitude), nameof(Longitude))]
+    public bool HasLocation => Latitude is not null && Longitude is not null;
 
     /// <summary>
-    /// Day of the visit (shows in the day-by-day plan). For lodging it is the first day of
-    /// the stay. A transport point without a day shows on every day.
+    /// O dia (aparece no "Dia a dia"). No alojamento é o primeiro dia da estadia. Um transporte sem
+    /// dia aparece em todos os dias.
     /// </summary>
     public DateOnly? Date { get; set; }
 
-    /// <summary>Lodging only: last day of the stay (inclusive). No value = a single day.</summary>
+    /// <summary>Só no alojamento: último dia da estadia (inclusive). Sem valor, é um só dia.</summary>
     public DateOnly? EndDate { get; set; }
 
-    /// <summary>Opening hours, ticket price, tips…</summary>
+    /// <summary>A que horas começa (o alojamento não tem horas).</summary>
+    public TimeOnly? StartTime { get; set; }
+
+    /// <summary>A que horas acaba. Só com hora de início; se for menor, acaba depois da meia-noite.</summary>
+    public TimeOnly? EndTime { get; set; }
+
+    /// <summary>Horário, preço dos bilhetes, dicas…</summary>
     public string? Notes { get; set; }
 
     /// <summary>Link (official site, tickets, lodging booking…).</summary>
@@ -170,15 +187,15 @@ public sealed class PlanPlaceDto
         IsLodging && Date is { } from && from <= day && day <= (EndDate ?? from);
 
     /// <summary>
-    /// Number of each place, the same in the list, on the map and in the day-by-day plan. Only
-    /// places to visit are numbered (1, 2, 3…); lodging and transport get <c>null</c>.
+    /// O número de cada local, igual na lista, no mapa e no "Dia a dia". Só têm número (1, 2, 3…) as
+    /// visitas marcadas no mapa; o alojamento, os transportes e o que não está no mapa ficam com <c>null</c>.
     /// </summary>
     public static int?[] Numbers(IReadOnlyList<PlanPlaceDto> places)
     {
         var numbers = new int?[places.Count];
         var next = 1;
         for (var i = 0; i < places.Count; i++)
-            numbers[i] = places[i].IsVisit ? next++ : null;
+            numbers[i] = places[i] is { IsVisit: true, HasLocation: true } ? next++ : null;
         return numbers;
     }
 }
@@ -209,7 +226,7 @@ public sealed class PlanDayDto
 {
     public DateOnly Date { get; set; }
     public string? Place { get; set; }
-    public string? Activities { get; set; }
+    public string? Notes { get; set; }
 }
 
 public sealed class PlanTaskDto

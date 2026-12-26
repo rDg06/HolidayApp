@@ -34,7 +34,7 @@ public sealed class VacationPlannerTests : BunitContext
     {
         var cut = RenderPlanner();
 
-        Assert.Contains("Locais", SelectedTab(cut));
+        Assert.Contains("Atividades", SelectedTab(cut));
         Assert.NotEmpty(cut.FindAll(".place-map"));
         Assert.Contains("Roma, Itália", cut.Find(".plan-title").TextContent);
         Assert.Empty(cut.FindAll(".booking-list"));
@@ -47,7 +47,7 @@ public sealed class VacationPlannerTests : BunitContext
 
         var tabs = cut.FindAll("[role=tab]").Select(t => t.TextContent.Trim()).ToList();
         Assert.Equal(5, tabs.Count);
-        Assert.Contains(tabs, t => t.StartsWith("Locais") && t.EndsWith('1'));      // 1 visit (hotel and metro do not count)
+        Assert.Contains(tabs, t => t.StartsWith("Atividades") && t.EndsWith('1'));      // 1 visit (hotel and metro do not count)
         Assert.Contains(tabs, t => t.StartsWith("Reservas") && t.EndsWith('2'));
         Assert.Contains(tabs, t => t.StartsWith("Tarefas") && t.EndsWith("1/2"));
     }
@@ -90,7 +90,7 @@ public sealed class VacationPlannerTests : BunitContext
 
         cut.Find(".put-on-map").Click();
 
-        Assert.Contains("Locais", SelectedTab(cut));
+        Assert.Contains("Atividades", SelectedTab(cut));
         cut.WaitForAssertion(() => Assert.Contains("Hotel Trevi", cut.Find(".lodging-search").TextContent));
     }
 

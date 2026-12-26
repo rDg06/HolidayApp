@@ -3,14 +3,14 @@ using Triply.Application;
 namespace Triply.Web.Client.Formatting;
 
 /// <summary>
-/// Marker data sent to plan-map.js (planner map and share page map),
-/// so both show the same numbers, icons and colours.
+/// Os marcadores que seguem para o plan-map.js (mapa do planeador e do resumo), para os dois
+/// mostrarem os mesmos números, ícones e cores. O que não está no mapa fica de fora.
 /// </summary>
 public static class MapMarkers
 {
-    /// <param name="places">Full list (each marker's index is its position in it).</param>
-    /// <param name="visible">Which ones are shown.</param>
-    /// <param name="reference">Which are only a reference (shown, but do not pull the zoom).</param>
+    /// <param name="places">A lista completa (o índice de cada marcador é a posição nela).</param>
+    /// <param name="visible">Quais aparecem.</param>
+    /// <param name="reference">Quais são só uma referência (aparecem, mas não puxam o zoom).</param>
     public static object[] Build(
         IReadOnlyList<PlanPlaceDto> places,
         Func<PlanPlaceDto, bool> visible,
@@ -19,7 +19,7 @@ public static class MapMarkers
         var numbers = PlanPlaceDto.Numbers(places);
         return places
             .Select((p, i) => (p, i))
-            .Where(x => visible(x.p))
+            .Where(x => x.p.HasLocation && visible(x.p))
             .Select(x => (object)new
             {
                 index = x.i,

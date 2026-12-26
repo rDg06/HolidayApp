@@ -27,6 +27,9 @@ internal sealed class TripService(TriplyDbContext db, TripAccess access, IFileSt
 
     public async Task<ServiceResult<TripDto>> UpdateAsync(Guid id, SaveTripRequest request, CancellationToken ct = default)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.LockTripAsync(id, ct); // ninguém guarda o plano enquanto as datas mudam
+
         var (found, role) = await access.FindAsync(id, ct);
         if (found is null)
             return ServiceResult<TripDto>.NotFound;
@@ -49,9 +52,10 @@ internal sealed class TripService(TriplyDbContext db, TripAccess access, IFileSt
         Apply(trip, request);
         trip.UpdatedAtUtc = DateTime.UtcNow;
         if (datesChanged)
-            await VacationPlanService.FitPlanAsync(db, trip, ct);
+            await TripPlans.FitToDatesAsync(db, trip, ct);
 
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return ServiceResult<TripDto>.Ok(await ToDtoAsync(trip, role, ct));
     }
 

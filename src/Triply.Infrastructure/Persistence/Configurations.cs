@@ -83,6 +83,43 @@ internal sealed class TripConfiguration : IEntityTypeConfiguration<Trip>
     }
 }
 
+internal sealed class TripDayConfiguration : IEntityTypeConfiguration<TripDay>
+{
+    public void Configure(EntityTypeBuilder<TripDay> builder)
+    {
+        builder.ToTable("TripDays");
+        builder.HasKey(d => d.Id);
+        builder.HasIndex(d => new { d.TripId, d.Date }).IsUnique();
+
+        builder.Property(d => d.Place).HasMaxLength(VacationPlanValidator.ShortTextMaxLength);
+        builder.Property(d => d.Notes).HasMaxLength(VacationPlanValidator.DayNotesMaxLength);
+
+        builder.HasOne<Trip>().WithMany().HasForeignKey(d => d.TripId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class TripActivityConfiguration : IEntityTypeConfiguration<TripActivity>
+{
+    public void Configure(EntityTypeBuilder<TripActivity> builder)
+    {
+        builder.ToTable("TripActivities", t =>
+        {
+            t.HasCheckConstraint("CK_TripActivities_Location", "(\"Latitude\" IS NULL) = (\"Longitude\" IS NULL)");
+            t.HasCheckConstraint("CK_TripActivities_Times", "\"EndTime\" IS NULL OR \"StartTime\" IS NOT NULL");
+            t.HasCheckConstraint("CK_TripActivities_NotLodging", "\"Kind\" <> 'Lodging'");
+        });
+        builder.HasKey(a => a.Id);
+        builder.HasIndex(a => new { a.TripId, a.SortOrder });
+
+        builder.Property(a => a.Title).IsRequired().HasMaxLength(VacationPlanValidator.ShortTextMaxLength);
+        builder.Property(a => a.Kind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(a => a.Notes).HasMaxLength(VacationPlanValidator.NotesMaxLength);
+        builder.Property(a => a.Url).HasMaxLength(VacationPlanValidator.UrlMaxLength);
+
+        builder.HasOne<Trip>().WithMany().HasForeignKey(a => a.TripId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class VacationPlanConfiguration : IEntityTypeConfiguration<VacationPlan>
 {
     public void Configure(EntityTypeBuilder<VacationPlan> builder)

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Triply.Domain.Entities;
 using Triply.Domain.Holidays;
 using Triply.Infrastructure.Persistence;
@@ -14,8 +13,6 @@ internal sealed class VacationPlanService(
     TripAccess access,
     IHolidayProvider holidayProvider) : IVacationPlanService
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
     public async Task<IReadOnlyList<VacationSummaryDto>> GetVacationsAsync(CancellationToken ct = default)
     {
         // As minhas e aquelas a que me adicionaram
@@ -34,9 +31,7 @@ internal sealed class VacationPlanService(
             return [];
 
         var ids = vacations.Select(e => e.Id).ToList();
-        var plans = await db.VacationPlans.IgnoreQueryFilters().AsNoTracking()
-            .Where(p => ids.Contains(p.TripId))
-            .ToDictionaryAsync(p => p.TripId, p => Deserialize(p.Content), ct);
+        var plans = await TripPlans.LoadAsync(db, ids, ct);
 
         // Quantas pessoas tem cada viagem, e de quem são as partilhadas
         var peopleCount = await db.TripMembers.AsNoTracking()
@@ -71,8 +66,8 @@ internal sealed class VacationPlanService(
                 WorkdayCalculator.CountWorkdays(e.StartDate, e.EndDate, holidayDates),
                 e.Destination,
                 plan.Bookings.Count,
-                plan.Places.Count(p => p.IsVisit),
-                plan.Places.Count(p => p.IsVisit && p.Visited),
+                plan.Places.Count(p => p is { IsVisit: true, HasLocation: true }),
+                plan.Places.Count(p => p is { IsVisit: true, HasLocation: true, Visited: true }),
                 plan.Tasks.Count,
                 plan.Tasks.Count(t => t.Done),
                 plan.Expenses.Sum(x => x.Planned ?? 0) + bookingsTotal,
@@ -94,21 +89,19 @@ internal sealed class VacationPlanService(
     /// </summary>
     private static List<MapPointDto> MapPoints(VacationPlanDto plan, string name)
     {
-        static bool HasCoordinates(PlanPlaceDto p) => p.Latitude != 0 || p.Longitude != 0;
-
-        var lodgings = plan.Places
-            .Where(p => p.IsLodging && HasCoordinates(p))
+        var located = plan.Places.Where(p => p.HasLocation).ToList();
+        var lodgings = located
+            .Where(p => p.IsLodging)
             .OrderBy(p => p.Date ?? DateOnly.MaxValue)
-            .Select(p => new MapPointDto(p.Name, p.Latitude, p.Longitude))
+            .Select(p => new MapPointDto(p.Name, p.Latitude!.Value, p.Longitude!.Value))
             .DistinctBy(p => (Math.Round(p.Latitude, 3), Math.Round(p.Longitude, 3)))
             .ToList();
         if (lodgings.Count > 0)
             return lodgings;
 
-        var places = plan.Places.Where(HasCoordinates).ToList();
-        return places.Count == 0
+        return located.Count == 0
             ? []
-            : [new MapPointDto(name, places.Average(p => p.Latitude), places.Average(p => p.Longitude))];
+            : [new MapPointDto(name, located.Average(p => p.Latitude!.Value), located.Average(p => p.Longitude!.Value))];
     }
 
     public async Task<VacationPlanDto?> GetPlanAsync(Guid tripId, CancellationToken ct = default)
@@ -117,8 +110,7 @@ internal sealed class VacationPlanService(
         if (trip is null)
             return null;
 
-        var entity = await db.VacationPlans.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(p => p.TripId == tripId, ct);
-        var plan = entity is null ? new VacationPlanDto() : Deserialize(entity.Content);
+        var plan = (await TripPlans.LoadAsync(db, [tripId], ct)).GetValueOrDefault(tripId) ?? new VacationPlanDto { Version = 0 };
 
         // Com a referência de uma reserva (voo, hotel) dá para a mudar ou cancelar: quem só vê a
         // viagem por ser pública não a recebe.
@@ -128,14 +120,15 @@ internal sealed class VacationPlanService(
                 booking.Reference = null;
         }
 
-        // As datas da viagem podem ter mudado: os dias que ficaram de fora já não aparecem
-        plan.Days = plan.Days.Where(d => d.Date >= trip.StartDate && d.Date <= trip.EndDate).ToList();
-        plan.Version = VersionOf(entity);
         return plan;
     }
 
     public async Task<SavePlanResult> SavePlanAsync(Guid tripId, VacationPlanDto plan, CancellationToken ct = default)
     {
+        // Um de cada vez por viagem: senão, dois "Guardar" ao mesmo tempo misturavam as atividades
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.LockTripAsync(tripId, ct);
+
         var (trip, role) = await access.FindAsync(tripId, ct);
         if (trip is null)
             return SavePlanResult.NotFound;
@@ -149,110 +142,20 @@ internal sealed class VacationPlanService(
         if (errors.Count > 0)
             return SavePlanResult.Invalid(errors);
 
-        var existing = await db.VacationPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.TripId == tripId, ct);
-
         // Outra pessoa guardou depois de este plano ser aberto: não lhe apagar as alterações
-        if (plan.Version is { } version && version != VersionOf(existing))
+        var savedAt = await db.VacationPlans.IgnoreQueryFilters().Where(p => p.TripId == tripId).Select(p => (DateTime?)p.UpdatedAtUtc).FirstOrDefaultAsync(ct);
+        if (plan.Version is { } version && version != VersionOf(savedAt))
             return SavePlanResult.Outdated;
 
         var clean = Normalise(plan, trip);
-        var content = JsonSerializer.Serialize(clean, Json); // a versão não vai no conteúdo (é a hora em que foi guardado)
-        var savedAt = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
+        await TripPlans.StoreAsync(db, trip, clean, now, ct);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
-        void Apply(VacationPlan entity)
-        {
-            entity.Content = content;
-            entity.UpdatedAtUtc = savedAt;
-        }
-
-        if (existing is not null)
-        {
-            Apply(existing);
-            await db.SaveChangesAsync(ct);
-        }
-        else
-        {
-            await db.InsertOrUpdateAsync(
-                // O plano é do dono da viagem, mesmo que outra pessoa o guarde primeiro
-                new VacationPlan { TripId = tripId, UserId = trip.UserId, Content = content, UpdatedAtUtc = savedAt },
-                token => db.VacationPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.TripId == tripId, token),
-                Apply,
-                ct);
-        }
-
-        clean.Version = VersionOf(savedAt);
+        clean.Version = VersionOf(now);
         return SavePlanResult.Saved(clean);
     }
-
-    /// <summary>As datas da viagem mudaram: ajusta o plano dela, se houver. Não chama SaveChanges.</summary>
-    internal static async Task FitPlanAsync(TriplyDbContext db, Trip trip, CancellationToken ct)
-    {
-        if (await db.VacationPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.TripId == trip.Id, ct) is { } plan
-            && FitToDates(plan.Content, trip.StartDate, trip.EndDate) is { } fitted)
-        {
-            plan.Content = fitted;
-            plan.UpdatedAtUtc = DateTime.UtcNow; // versão nova: quem tiver o plano aberto recarrega-o
-        }
-    }
-
-    /// <summary>
-    /// As datas da viagem mudaram: ajusta o plano, para se poder continuar a guardar (senão, as
-    /// reservas e os locais fora das datas impediam-no até serem corrigidos à mão). Só se perdem as
-    /// notas dos dias que saíram da viagem:
-    /// <list type="bullet">
-    /// <item>As reservas e os locais com data fora da viagem ficam sem dia.</item>
-    /// <item>Um alojamento que ainda apanhe a viagem é cortado às datas dela.</item>
-    /// </list>
-    /// Devolve o conteúdo novo, ou null se nada mudou.
-    /// </summary>
-    internal static string? FitToDates(string content, DateOnly start, DateOnly end)
-    {
-        var plan = Deserialize(content);
-        var changed = false;
-        bool Outside(DateOnly date) => date < start || date > end;
-
-        foreach (var booking in plan.Bookings.Where(b => b.Date is { } d && Outside(d)))
-        {
-            booking.Date = null;
-            changed = true;
-        }
-
-        foreach (var place in plan.Places.Where(p => p.Date is not null))
-        {
-            var from = place.Date!.Value;
-            var to = place.EndDate ?? from;
-            if (to < start || from > end)
-            {
-                place.Date = null;
-                place.EndDate = null;
-                changed = true;
-                continue;
-            }
-
-            if (from < start)
-            {
-                place.Date = start;
-                changed = true;
-            }
-            if (place.EndDate is { } checkOut && checkOut > end)
-            {
-                place.EndDate = end;
-                changed = true;
-            }
-        }
-
-        var days = plan.Days.Where(d => !Outside(d.Date)).ToList();
-        if (days.Count != plan.Days.Count)
-        {
-            plan.Days = days;
-            changed = true;
-        }
-
-        return changed ? JsonSerializer.Serialize(plan, Json) : null;
-    }
-
-    /// <summary>A versão de um plano: a hora em que foi guardado (0 se ainda não existir).</summary>
-    private static long VersionOf(VacationPlan? entity) => entity is null ? 0 : VersionOf(entity.UpdatedAtUtc);
 
     /// <summary>
     /// Milissegundos desde 1970 (0 se nunca foi guardado). Cabem num número do JavaScript sem
@@ -260,19 +163,6 @@ internal sealed class VacationPlanService(
     /// </summary>
     internal static long VersionOf(DateTime? savedAtUtc) =>
         savedAtUtc is { } at ? (at.Ticks - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerMillisecond : 0;
-
-    internal static VacationPlanDto Deserialize(string content)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<VacationPlanDto>(content, Json) ?? new VacationPlanDto();
-        }
-        catch (JsonException)
-        {
-            // Conteúdo estragado não pode impedir a página de abrir
-            return new VacationPlanDto();
-        }
-    }
 
     /// <summary>Tira espaços a mais, linhas vazias e dias fora das datas da viagem.</summary>
     private static VacationPlanDto Normalise(VacationPlanDto plan, Trip trip) => new()
@@ -292,8 +182,8 @@ internal sealed class VacationPlanService(
             .ToList(),
         Days = plan.Days
             .Where(d => d.Date >= trip.StartDate && d.Date <= trip.EndDate)
-            .Select(d => new PlanDayDto { Date = d.Date, Place = Clean(d.Place), Activities = Clean(d.Activities) })
-            .Where(d => d.Place is not null || d.Activities is not null)
+            .Select(d => new PlanDayDto { Date = d.Date, Place = Clean(d.Place), Notes = Clean(d.Notes) })
+            .Where(d => d.Place is not null || d.Notes is not null)
             .DistinctBy(d => d.Date)
             .OrderBy(d => d.Date)
             .ToList(),
@@ -310,15 +200,19 @@ internal sealed class VacationPlanService(
             })
             .ToList(),
         Places = plan.Places
+            .OrderBy(p => p.IsLodging ? 0 : 1) // o alojamento primeiro, tal como é lido; o resto fica pela ordem em que está
             .Select(p => new PlanPlaceDto
             {
+                Id = p.IsLodging ? null : p.Id,
                 Name = p.Name.Trim(),
                 // 6 casas decimais ≈ 10 cm: chega
-                Latitude = Math.Round(p.Latitude, 6),
-                Longitude = Math.Round(p.Longitude, 6),
+                Latitude = p.Latitude is { } lat ? Math.Round(lat, 6) : null,
+                Longitude = p.Longitude is { } lng ? Math.Round(lng, 6) : null,
                 // O alojamento tem check-in e check-out (sem check-out = um só dia) e não tem "visitado"
                 Date = p.Date,
                 EndDate = p.IsLodging && p.Date is not null ? p.EndDate ?? p.Date : null,
+                StartTime = p.IsLodging ? null : p.StartTime,
+                EndTime = p.IsLodging ? null : p.EndTime,
                 Notes = Clean(p.Notes),
                 Url = Clean(p.Url),
                 Visited = p.IsVisit && p.Visited, // só os locais a visitar têm "visitado"

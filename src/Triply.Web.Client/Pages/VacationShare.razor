@@ -83,12 +83,12 @@
                 }
             </header>
 
-            @if (_plan.Places.Count > 0)
+            @if (_plan.Places.Any(p => p.HasLocation))
             {
                 <section class="share-section">
                     <div class="share-map" @ref="_mapElement" aria-label="Mapa da viagem"></div>
                     <ul class="plain-list share-legend" aria-label="Legenda do mapa">
-                        @foreach (var (place, number) in _plan.Places.Zip(PlanPlaceDto.Numbers(_plan.Places)))
+                        @foreach (var (place, number) in _plan.Places.Zip(PlanPlaceDto.Numbers(_plan.Places)).Where(x => x.First.HasLocation))
                         {
                             <li>
                                 <Pin Place="place" Number="number" />
@@ -105,6 +105,7 @@
                     @for (var day = _trip.StartDate; day <= _trip.EndDate; day = day.AddDays(1))
                     {
                         var d = day;
+                        var items = PlaceRoute.ItemsOn(_plan.Places, d);
                         var route = PlaceRoute.ForDay(_plan.Places, d);
                         var routed = _routes.GetValueOrDefault(d);
                         var bookings = _plan.Bookings.Where(b => b.Date == d && !string.IsNullOrWhiteSpace(b.Name)).ToList();
@@ -139,28 +140,33 @@
                                 </ul>
                             }
 
-                            @if (route.Count > 0)
+                            @if (items.Count > 0)
                             {
                                 <ol class="plain-list share-items share-route">
-                                    @for (var i = 0; i < route.Count; i++)
+                                    @foreach (var item in items)
                                     {
-                                        var stop = route[i];
+                                        // O que não está no mapa não faz parte do percurso (i = -1)
+                                        var i = route.FindIndex(s => ReferenceEquals(s.Place, item));
                                         var leg = routed is not null && i > 0 ? routed.Legs[i - 1] : null;
                                         <li>
-                                            <Pin Place="stop.Place" Number="NumberOf(stop.Place)" />
+                                            <Pin Place="item" Number="NumberOf(item)" />
                                             <span>
-                                                @stop.Place.Name
+                                                @if (Display.Times(item) is { } times)
+                                                {
+                                                    <span class="muted">@($"{times} · ")</span>
+                                                }
+                                                @item.Name
                                                 @if (leg is not null)
                                                 {
                                                     <span class="muted small"> · @Display.Km(leg.Distance / 1000) · @Display.Duration(leg.Duration)</span>
                                                 }
-                                                else if (stop.KmFromPrevious is { } km)
+                                                else if (i > 0 && route[i].KmFromPrevious is { } km)
                                                 {
                                                     <span class="muted small"> · @Display.Km(km)</span>
                                                 }
-                                                @if (_showNotes && !string.IsNullOrWhiteSpace(stop.Place.Notes))
+                                                @if (_showNotes && !string.IsNullOrWhiteSpace(item.Notes))
                                                 {
-                                                    <span class="share-note">@stop.Place.Notes</span>
+                                                    <span class="share-note">@item.Notes</span>
                                                 }
                                             </span>
                                         </li>
@@ -168,12 +174,12 @@
                                 </ol>
                             }
 
-                            @if (!string.IsNullOrWhiteSpace(notes?.Activities))
+                            @if (!string.IsNullOrWhiteSpace(notes?.Notes))
                             {
-                                <p class="share-activities">@notes.Activities</p>
+                                <p class="share-activities">@notes.Notes</p>
                             }
 
-                            @if (route.Count == 0 && bookings.Count == 0 && string.IsNullOrWhiteSpace(notes?.Place) && string.IsNullOrWhiteSpace(notes?.Activities))
+                            @if (items.Count == 0 && bookings.Count == 0 && string.IsNullOrWhiteSpace(notes?.Place) && string.IsNullOrWhiteSpace(notes?.Notes))
                             {
                                 <p class="muted small">Dia livre.</p>
                             }
@@ -186,7 +192,7 @@
             @if (noDay.Count > 0)
             {
                 <section class="share-section">
-                    <h2>Outros locais</h2>
+                    <h2>Outras atividades e locais</h2>
                     <ul class="plain-list share-items">
                         @foreach (var place in noDay)
                         {
@@ -315,7 +321,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_mapCreated || _plan is not { Places.Count: > 0 })
+        if (_mapCreated || _plan?.Places.Any(p => p.HasLocation) != true)
             return;
 
         _mapCreated = true;

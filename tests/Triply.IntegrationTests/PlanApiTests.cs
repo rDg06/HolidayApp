@@ -247,8 +247,8 @@ public sealed class PlanApiTests : IAsyncLifetime
             [
                 new PlanPlaceDto { Name = "Hotel Faro", IsLodging = true, Date = new DateOnly(2026, 8, 3), EndDate = new DateOnly(2026, 8, 8), Visited = true },
                 new PlanPlaceDto { Name = "Lagos house", IsLodging = true, Date = new DateOnly(2026, 8, 8) }, // no end: a single day
-                new PlanPlaceDto { Name = "Beach", Date = new DateOnly(2026, 8, 4), EndDate = new DateOnly(2026, 8, 6), Visited = true },
-                new PlanPlaceDto { Name = "Lighthouse" },
+                new PlanPlaceDto { Name = "Beach", Date = new DateOnly(2026, 8, 4), EndDate = new DateOnly(2026, 8, 6), Visited = true, Latitude = 37, Longitude = -7.9 },
+                new PlanPlaceDto { Name = "Lighthouse", Latitude = 37.1, Longitude = -7.9 },
             ],
         });
 

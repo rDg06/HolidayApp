@@ -49,7 +49,7 @@ public static class Routing
         if (Cache.TryGetValue(key, out var cached))
             return cached;
 
-        var points = stops.Select(s => new[] { s.Latitude, s.Longitude }).ToArray();
+        var points = stops.Select(s => new[] { s.Latitude!.Value, s.Longitude!.Value }).ToArray();
         var result = await module.InvokeAsync<RouteResult?>("route", points, mode.ToString());
         if (result is not null && result.Legs.Count != stops.Count - 1)
             result = null; // incomplete answer: keep the straight line

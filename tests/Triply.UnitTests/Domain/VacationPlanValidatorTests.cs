@@ -119,9 +119,9 @@ public class VacationPlanValidatorTests
     {
         PlanPlaceDto[] places =
         [
-            new() { Name = "Colosseum" },
-            new() { Name = "Hotel", IsLodging = true },
-            new() { Name = "Pantheon" },
+            new() { Name = "Colosseum", Latitude = 41.9, Longitude = 12.5 },
+            new() { Name = "Hotel", IsLodging = true, Latitude = 41.9, Longitude = 12.5 },
+            new() { Name = "Pantheon", Latitude = 41.9, Longitude = 12.5 },
 
         ];
 

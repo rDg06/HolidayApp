@@ -3,6 +3,8 @@
 .place-fields { display: grid; gap: 6px; flex: 1; min-width: 0; }
 .place-row { display: flex; align-items: center; gap: 6px; }
 .place-row > .input { flex: 1; min-width: 0; }
+.place-row:has(> select) { flex-wrap: wrap; }
+.place-row > select.input { min-width: 125px; } /* o dia lê-se inteiro no telemóvel */
 .place-row .check { gap: 6px; white-space: nowrap; }
 .place-item.visited .place-row:first-child > .input { color: var(--muted); text-decoration: line-through; }
 .place-item.visited .place-number { background: var(--muted); }
@@ -92,3 +94,11 @@
 /* Where the place lands when dropped */
 .place-item.drop-before { box-shadow: inset 0 3px 0 -1px var(--c-primary); }
 .place-item.drop-after { box-shadow: inset 0 -3px 0 -1px var(--c-primary); }
+
+/* Hora: aparece por baixo do dia; muda-se nos detalhes */
+.place-time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.time-field { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
+.time-field .input { flex: 1; min-width: 0; }
+
+/* Ainda sem sítio no mapa */
+.place-number.no-location { background: transparent; border: 1px dashed currentColor; color: var(--muted); }

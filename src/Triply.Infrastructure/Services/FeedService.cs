@@ -119,9 +119,7 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
 
         var me = access.Me;
         var trips = await db.Trips.IgnoreQueryFilters().AsNoTracking().Where(e => ids.Contains(e.Id)).ToListAsync(ct);
-        var plans = await db.VacationPlans.IgnoreQueryFilters().AsNoTracking()
-            .Where(p => ids.Contains(p.TripId))
-            .ToDictionaryAsync(p => p.TripId, p => p.Content, ct);
+        var plans = await TripPlans.LoadAsync(db, ids, ct);
 
         var likes = await db.TripLikes.AsNoTracking()
             .Where(l => ids.Contains(l.TripId))
@@ -159,7 +157,7 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
 
         return trips.Select(e =>
         {
-            var plan = plans.TryGetValue(e.Id, out var content) ? VacationPlanService.Deserialize(content) : new VacationPlanDto();
+            var plan = plans.GetValueOrDefault(e.Id) ?? new VacationPlanDto();
             var like = likes.GetValueOrDefault(e.Id);
             return new FeedTripDto(
                 e.Id,
@@ -180,9 +178,9 @@ internal sealed class FeedService(TriplyDbContext db, TripAccess access, PostSer
         }).ToDictionary(t => t.Id);
     }
 
-    /// <summary>What the map needs (no notes or links: the feed only shows the map).</summary>
+    /// <summary>O que o mapa precisa (sem notas, links nem horas: o feed só mostra o mapa).</summary>
     private static List<PlanPlaceDto> MapOnly(List<PlanPlaceDto> places) => places
-        .Where(p => p.Latitude != 0 || p.Longitude != 0)
+        .Where(p => p.HasLocation)
         .Take(MapPlaces)
         .Select(p => new PlanPlaceDto
         {

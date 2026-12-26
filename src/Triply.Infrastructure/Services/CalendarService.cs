@@ -61,6 +61,17 @@ internal sealed class CalendarService(
 
     public async Task<ServiceResult<CalendarEventDto>> UpdateEventAsync(Guid id, SaveCalendarEventRequest request, CancellationToken ct = default)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.LockTripAsync(id, ct); // ninguém guarda o plano enquanto as datas mudam
+
+        var result = await UpdateLockedAsync(id, request, ct);
+        if (result.Status == SharingStatus.Ok)
+            await transaction.CommitAsync(ct);
+        return result;
+    }
+
+    private async Task<ServiceResult<CalendarEventDto>> UpdateLockedAsync(Guid id, SaveCalendarEventRequest request, CancellationToken ct)
+    {
         if (await db.Trips.FirstOrDefaultAsync(t => t.Id == id, ct) is { } trip)
             return request.Type == EventType.Vacation ? await UpdateTripAsync(trip, request, ct) : await ToEventAsync(trip, request, ct);
 
@@ -91,7 +102,7 @@ internal sealed class CalendarService(
         Apply(trip, request);
         trip.UpdatedAtUtc = DateTime.UtcNow;
         if (datesChanged)
-            await VacationPlanService.FitPlanAsync(db, trip, ct);
+            await TripPlans.FitToDatesAsync(db, trip, ct);
 
         await db.SaveChangesAsync(ct);
         return ServiceResult<CalendarEventDto>.Ok(trip.ToDto());

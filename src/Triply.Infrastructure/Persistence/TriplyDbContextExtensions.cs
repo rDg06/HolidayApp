@@ -42,4 +42,11 @@ internal static class TriplyDbContextExtensions
             await db.SaveChangesAsync(ct);
         }
     }
+
+    /// <summary>
+    /// Bloqueia a viagem até ao fim da transação: quem quiser guardar o plano ou mudar as datas dela ao
+    /// mesmo tempo espera, e depois já vê a versão nova.
+    /// </summary>
+    public static Task LockTripAsync(this TriplyDbContext db, Guid tripId, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Trips" WHERE "Id" = {tripId} FOR UPDATE""", ct);
 }

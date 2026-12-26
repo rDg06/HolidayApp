@@ -37,6 +37,10 @@ public sealed class TriplyDbContext(DbContextOptions<TriplyDbContext> options, I
     /// </summary>
     public DbSet<TripMember> TripMembers => Set<TripMember>();
 
+    /// <summary>O itinerário. Sem filtro por utilizador, tal como <see cref="TripMembers"/>.</summary>
+    public DbSet<TripDay> TripDays => Set<TripDay>();
+    public DbSet<TripActivity> TripActivities => Set<TripActivity>();
+
     /// <summary>
     /// Gostos e comentários nas viagens. Não têm filtro por utilizador, porque quem vê a viagem
     /// também os vê.

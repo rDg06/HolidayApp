@@ -184,7 +184,54 @@ public sealed class PlaceMapTests : BunitContext
         await cut.InvokeAsync(() => cut.Instance.OnMapClick(48.85, 2.34));
 
         Assert.Equal(Nov(6), places[^1].Date);
-        Assert.Equal("Local 5", places[^1].Name); // lodgings do not count for the number
+        Assert.Equal("Local 4", places[^1].Name); // o número que vai ter no mapa: o alojamento e o que não está no mapa não contam
+    }
+
+    [Fact]
+    public async Task An_activity_without_a_place_goes_on_the_chosen_day_and_can_be_put_on_the_map()
+    {
+        var places = Trip();
+        var cut = RenderMap(places);
+        ClickChip(cut, "ter, 3 nov");
+
+        cut.Find(".add-activity").Click();
+
+        var added = places[^1];
+        Assert.Equal((Nov(3), false), (added.Date, added.HasLocation));
+        Assert.Equal(2, cut.FindAll(".leg").Count); // não entra no percurso
+
+        // O próximo clique no mapa marca-a, em vez de juntar um local novo
+        cut.Find("button[aria-label='Marcar Nova atividade no mapa']").Click();
+        await cut.InvokeAsync(() => cut.Instance.OnMapClick(41.88, 12.47));
+
+        Assert.Same(added, places[^1]);
+        Assert.Equal((41.88, 12.47), (added.Latitude, added.Longitude));
+        Assert.Equal(3, cut.FindAll(".leg").Count);
+
+        // Já está marcada: agora sim, junta outro
+        var count = places.Count;
+        await cut.InvokeAsync(() => cut.Instance.OnMapClick(41.87, 12.46));
+        Assert.Equal(count + 1, places.Count);
+    }
+
+    [Fact]
+    public void The_end_time_needs_a_start_and_the_time_shows_on_the_list()
+    {
+        var places = Trip();
+        var cut = RenderMap(places);
+        cut.Find("button[aria-label='Hora, notas e link de Louvre']").Click();
+        Assert.True(cut.Find("input[aria-label='Hora de fim de Louvre']").HasAttribute("disabled"));
+
+        cut.Find("input[aria-label='Hora de início de Louvre']").Change("10:00:00"); // como o Blazor o recebe do browser
+        cut.Find("input[aria-label='Hora de fim de Louvre']").Change("12:30:00");
+        Assert.Equal((new TimeOnly(10, 0), new TimeOnly(12, 30)), (places[5].StartTime, places[5].EndTime));
+
+        cut.Find("button[aria-label='Hora, notas e link de Louvre']").Click();
+        Assert.Equal("10:00–12:30", cut.Find(".place-time").TextContent);
+
+        cut.Find("button[aria-label='Hora, notas e link de Louvre']").Click();
+        cut.Find("input[aria-label='Hora de início de Louvre']").Change("");
+        Assert.Null(places[5].EndTime);
     }
 
     [Fact]
@@ -193,7 +240,7 @@ public sealed class PlaceMapTests : BunitContext
         var places = Trip();
         var cut = RenderMap(places);
 
-        cut.Find("button[aria-label='Notas e link de Louvre']").Click();
+        cut.Find("button[aria-label='Hora, notas e link de Louvre']").Click();
         cut.Find("textarea[aria-label='Notas de Louvre']").Change("Closed on Tuesdays");
         cut.Find("input[aria-label='Link de Louvre']").Change("https://www.louvre.fr");
 
